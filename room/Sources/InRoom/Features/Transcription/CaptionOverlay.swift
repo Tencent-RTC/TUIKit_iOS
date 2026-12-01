@@ -3,146 +3,15 @@ import SnapKit
 import Combine
 import AtomicXCore
 
-private final class CaptionRowView: UIView {
-
-    private(set) var speakerUserId: String?
-    private(set) var segmentId: String?
-
-    private let onTimeout: (CaptionRowView) -> Void
-    private var boundMessage: TranscriberMessage?
-    private var prefixText = ""
-    private var fullText = ""
-    private var hideWorkItem: DispatchWorkItem?
-    private let avatar = RoomAvatar()
-    private let nameLabel = UILabel()
-    private let loading = RoomLoadingDotsView()
-    private let sourceLabel = TypewriterLabel()
-    private let translationLabel = TypewriterLabel()
-
-    init(onTimeout: @escaping (CaptionRowView) -> Void) {
-        self.onTimeout = onTimeout
-        super.init(frame: .zero)
-        setupViews()
-        setupConstraints()
-        setupStyles()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    func bind(message: TranscriberMessage) {
-        if isBound(message) { return }
-        hideWorkItem?.cancel()
-        let userId = message.speakerUserId
-        if speakerUserId == nil {
-            speakerUserId = userId
-            segmentId = message.segmentId
-        } else if segmentId != message.segmentId {
-            prefixText = fullText
-            segmentId = message.segmentId
-        }
-        fullText = prefixText + message.sourceText
-        let speakerName = message.speakerUserName.isEmpty ? userId : message.speakerUserName
-        avatar.text = speakerName
-        nameLabel.text = speakerName
-        let isTranscribing = !message.isCompleted
-        sourceLabel.updateText(contentId: userId, text: fullText, isStreaming: isTranscribing)
-        let translatedText = message.translationTexts.values.first ?? ""
-        let showTranslation = !translatedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        translationLabel.isHidden = !showTranslation
-        translationLabel.updateText(
-            contentId: message.segmentId,
-            text: translatedText,
-            isStreaming: showTranslation && isTranscribing
-        )
-        loading.isHidden = !isTranscribing
-        boundMessage = message
-        if message.isCompleted { scheduleTimeout() }
-    }
-
-    func stopAnimations() {
-        hideWorkItem?.cancel()
-        hideWorkItem = nil
-        sourceLabel.stopAnimations()
-        translationLabel.stopAnimations()
-        loading.isHidden = true
-    }
-
-    private func isBound(_ message: TranscriberMessage) -> Bool {
-        guard let boundMessage else { return false }
-        return boundMessage.segmentId == message.segmentId
-            && boundMessage.speakerUserId == message.speakerUserId
-            && boundMessage.speakerUserName == message.speakerUserName
-            && boundMessage.sourceText == message.sourceText
-            && boundMessage.translationTexts == message.translationTexts
-            && boundMessage.timestamp == message.timestamp
-            && boundMessage.isCompleted == message.isCompleted
-    }
-
-    private func scheduleTimeout() {
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.onTimeout(self)
-        }
-        hideWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: workItem)
-    }
-
-    private func setupViews() {
-        let spacer = UIView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        spacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let header = UIStackView(arrangedSubviews: [nameLabel, loading, spacer])
-        header.axis = .horizontal
-        header.spacing = 6
-        header.alignment = .center
-        header.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 28)
-        header.isLayoutMarginsRelativeArrangement = true
-        let content = UIStackView(arrangedSubviews: [header, sourceLabel, translationLabel])
-        content.axis = .vertical
-        content.spacing = 3
-        let row = UIStackView(arrangedSubviews: [avatar, content])
-        row.axis = .horizontal
-        row.alignment = .top
-        row.spacing = 6
-        addSubview(row)
-        row.snp.makeConstraints { $0.edges.equalToSuperview() }
-    }
-
-    private func setupConstraints() {
-        avatar.snp.makeConstraints { $0.size.equalTo(16) }
-        loading.snp.makeConstraints { $0.size.equalTo(CGSize(width: 15, height: 12)) }
-        nameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        loading.setContentHuggingPriority(.required, for: .horizontal)
-    }
-
-    private func setupStyles() {
-        nameLabel.textColor = .roomKitCaptionName
-        nameLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        nameLabel.lineBreakMode = .byTruncatingTail
-        sourceLabel.textColor = .roomKitFgOnMedia
-        sourceLabel.font = .systemFont(ofSize: 16)
-        sourceLabel.showCaret = true
-        sourceLabel.showLastLineOnly = true
-        translationLabel.textColor = .roomKitCaptionTranslation
-        translationLabel.font = .systemFont(ofSize: 13)
-        translationLabel.numberOfLines = 1
-        translationLabel.lineBreakMode = .byTruncatingHead
-    }
-}
-
 final class CaptionOverlay: UIView {
 
-    var onOpen: (() -> Void)?
-    var onClose: (() -> Void)?
+    var onShowTranscriptList: (() -> Void)?
 
-    private let roomID: String
-    private let rowStack = UIStackView()
-    private var rows: [CaptionRowView] = []
+    private let rowsContainer = UIStackView()
+    private var rowViews: [CaptionRowView] = []
     private let closeButton = UIButton(type: .custom)
     private var storeCancellables = Set<AnyCancellable>()
+    private let roomID: String
     private var isTranscriptionRunning = false
 
     init(roomID: String) {
@@ -151,7 +20,7 @@ final class CaptionOverlay: UIView {
         setupViews()
         setupConstraints()
         setupStyles()
-        subscribe()
+        setupBindings()
     }
 
     @available(*, unavailable)
@@ -161,19 +30,23 @@ final class CaptionOverlay: UIView {
 
     func prepareForReuse() {
         storeCancellables.removeAll()
-        rows.forEach { $0.stopAnimations() }
+        rowViews.forEach { $0.hide() }
     }
 
     private func setupViews() {
-        addSubview(rowStack)
+        addSubview(rowsContainer)
         addSubview(closeButton)
-        let tap = UITapGestureRecognizer(target: self, action: #selector(openTranscript))
-        addGestureRecognizer(tap)
-        closeButton.addTarget(self, action: #selector(closeTranscription), for: .touchUpInside)
+        for _ in 0..<2 {
+            let row = CaptionRowView { [weak self] row in
+                self?.hideRow(row)
+            }
+            rowViews.append(row)
+            rowsContainer.addArrangedSubview(row)
+        }
     }
 
     private func setupConstraints() {
-        rowStack.snp.makeConstraints {
+        rowsContainer.snp.makeConstraints {
             $0.top.equalToSuperview().inset(10)
             $0.bottom.equalToSuperview().inset(11)
             $0.leading.trailing.equalToSuperview().inset(12)
@@ -183,6 +56,7 @@ final class CaptionOverlay: UIView {
             $0.trailing.equalToSuperview().offset(4)
             $0.size.equalTo(44)
         }
+        closeButton.imageView?.snp.makeConstraints { $0.size.equalTo(14) }
     }
 
     private func setupStyles() {
@@ -194,8 +68,8 @@ final class CaptionOverlay: UIView {
         layer.shadowOpacity = 0.12
         layer.shadowRadius = 32
         layer.shadowOffset = .zero
-        rowStack.axis = .vertical
-        rowStack.spacing = 7
+        rowsContainer.axis = .vertical
+        rowsContainer.spacing = 7
         let closeImage = RoomKitResources.image(named:"roomkit_icon_close")?.withRenderingMode(.alwaysTemplate)
         closeButton.setImage(closeImage, for: .normal)
         closeButton.tintColor = .roomKitFgOnMedia.withAlphaComponent(0.95)
@@ -203,7 +77,10 @@ final class CaptionOverlay: UIView {
         isHidden = true
     }
 
-    private func subscribe() {
+    private func setupBindings() {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(showTranscript))
+        addGestureRecognizer(tap)
+        closeButton.addTarget(self, action: #selector(stopTranscription), for: .touchUpInside)
         let state = AITranscriberStore.create(roomID: roomID).state
         state.subscribe(StatePublisherSelector(keyPath: \TranscriberState.realtimeMessageList))
             .receive(on: DispatchQueue.main)
@@ -220,49 +97,152 @@ final class CaptionOverlay: UIView {
             .store(in: &storeCancellables)
     }
 
+    @objc private func stopTranscription() {
+        AITranscriberStore.create(roomID: roomID).stopTranscription { result in
+            if case .failure(let error) = result {
+                ErrorLocalized.showError(code: error.code, message: error.message)
+            }
+        }
+    }
+
+    @objc private func showTranscript() {
+        onShowTranscriptList?()
+    }
+
     private func showMessages(_ messages: [TranscriberMessage]) {
         var seenUserIds = Set<String>()
-        let latestBySpeaker = messages.reversed().filter { seenUserIds.insert($0.speakerUserId).inserted }
-        let latestMessages = latestBySpeaker.filter { message in
-            !message.isCompleted || rows.contains { $0.segmentId == message.segmentId }
-        }.prefix(2).reversed()
-        let latestUserIds = Set(latestMessages.map { $0.speakerUserId })
-        rows.filter { row in
-            guard let speakerUserId = row.speakerUserId else { return true }
-            return !latestUserIds.contains(speakerUserId)
-        }.forEach { removeRow($0) }
+        let latestMessages = messages.reversed().filter { seenUserIds.insert($0.speakerUserId).inserted }.prefix(2)
         for message in latestMessages {
-            if let boundRow = rows.first(where: { $0.speakerUserId == message.speakerUserId }) {
-                boundRow.bind(message: message)
-                continue
+            let boundRow = rowViews.first(where: { $0.speakerUserId == message.speakerUserId })
+            let emptyRow = rowViews.first(where: { !$0.hasMessage })
+            let earliestRow = rowViews.min {
+                ($0.messageTimestamp ?? Int64.min) < ($1.messageTimestamp ?? Int64.min)
             }
-            let newRow = CaptionRowView { [weak self] row in
-                self?.removeRow(row)
-            }
-            rows.append(newRow)
-            rowStack.addArrangedSubview(newRow)
-            newRow.bind(message: message)
+            (boundRow ?? emptyRow ?? earliestRow)?.bind(message: message, roomID: roomID)
         }
         updateVisibility()
     }
 
-    private func removeRow(_ row: CaptionRowView) {
-        row.stopAnimations()
-        rows.removeAll { $0 === row }
-        rowStack.removeArrangedSubview(row)
-        row.removeFromSuperview()
+    private func updateVisibility() {
+        isHidden = !isTranscriptionRunning || !rowViews.contains { $0.hasMessage }
+    }
+
+    private func hideRow(_ row: CaptionRowView) {
+        row.hide()
         updateVisibility()
     }
 
-    private func updateVisibility() {
-        isHidden = !isTranscriptionRunning || rows.isEmpty
+}
+
+private final class CaptionRowView: UIView {
+
+    private(set) var speakerUserId: String?
+    var hasMessage: Bool { boundMessage != nil }
+    var messageTimestamp: Int64? { boundMessage?.timestamp }
+
+    private let onTimeout: (CaptionRowView) -> Void
+    private var boundMessage: TranscriberMessage?
+    private var timeoutRunnable: DispatchWorkItem?
+    private let avatar = RoomAvatar()
+    private let name = UILabel()
+    private let source = UILabel()
+    private let translation = UILabel()
+    private let loading = RoomLoadingDotsView()
+    private let row = UIStackView()
+
+    init(onTimeout: @escaping (CaptionRowView) -> Void) {
+        self.onTimeout = onTimeout
+        super.init(frame: .zero)
+        setupViews()
+        setupConstraints()
+        setupStyles()
     }
 
-    @objc private func openTranscript() {
-        onOpen?()
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 
-    @objc private func closeTranscription() {
-        onClose?()
+    func bind(message: TranscriberMessage, roomID: String) {
+        if boundMessage?.timestamp == message.timestamp { return }
+        let userId = message.speakerUserId
+        speakerUserId = userId
+        let speakerName = message.speakerUserName.isEmpty ? userId : message.speakerUserName
+        avatar.text = speakerName
+        name.text = speakerName
+        source.text = message.sourceText
+        let translationText = translatedText(message, roomID: roomID)
+        let showTranslation = !translationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        translation.isHidden = !showTranslation
+        translation.text = translationText
+        loading.isHidden = message.isCompleted
+        boundMessage = message
+        isHidden = false
+        scheduleTimeout()
+    }
+
+    func hide() {
+        timeoutRunnable?.cancel()
+        timeoutRunnable = nil
+        boundMessage = nil
+        speakerUserId = nil
+        loading.isHidden = true
+        isHidden = true
+    }
+
+    private func scheduleTimeout() {
+        timeoutRunnable?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.onTimeout(self)
+        }
+        timeoutRunnable = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: workItem)
+    }
+
+    private func setupViews() {
+        let spacer = UIView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        spacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let header = UIStackView(arrangedSubviews: [name, loading, spacer])
+        header.axis = .horizontal
+        header.spacing = 6
+        header.alignment = .center
+        header.layoutMargins = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 28)
+        header.isLayoutMarginsRelativeArrangement = true
+        let content = UIStackView(arrangedSubviews: [header, source, translation])
+        content.axis = .vertical
+        content.spacing = 3
+        row.addArrangedSubview(avatar)
+        row.addArrangedSubview(content)
+        row.axis = .horizontal
+        row.alignment = .top
+        row.spacing = 6
+        addSubview(row)
+    }
+
+    private func setupConstraints() {
+        row.snp.makeConstraints { $0.edges.equalToSuperview() }
+        avatar.snp.makeConstraints { $0.size.equalTo(16) }
+        name.snp.makeConstraints { $0.height.equalTo(16) }
+        loading.snp.makeConstraints { $0.size.equalTo(CGSize(width: 15, height: 12)) }
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        loading.setContentHuggingPriority(.required, for: .horizontal)
+    }
+
+    private func setupStyles() {
+        name.textColor = .roomKitCaptionName
+        name.font = .systemFont(ofSize: 11, weight: .medium)
+        name.lineBreakMode = .byTruncatingTail
+        source.textColor = .roomKitFgOnMedia
+        source.font = .systemFont(ofSize: 15)
+        source.numberOfLines = 5
+        source.lineBreakMode = .byTruncatingTail
+        translation.textColor = .roomKitCaptionTranslation
+        translation.font = .systemFont(ofSize: 12.75)
+        translation.numberOfLines = 5
+        translation.lineBreakMode = .byTruncatingTail
+        loading.setDotColor(.roomKitCaptionTranscribing)
+        isHidden = true
     }
 }

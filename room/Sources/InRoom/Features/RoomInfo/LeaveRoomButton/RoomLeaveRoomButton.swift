@@ -103,6 +103,7 @@ final class RoomLeaveRoomButton: UIControl {
     }
 
     private func leave(_ kind: Kind) {
+        AITranscriberStore.create(roomID: roomID).stopTranscription(completion: nil)
         let completion: CompletionClosure = { [weak self] _ in
             DispatchQueue.main.async {
                 RoomToast.show(kind == .endAll ? .mainEnded : .mainLeft)

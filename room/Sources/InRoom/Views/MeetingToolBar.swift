@@ -25,12 +25,16 @@ final class MeetingToolBar: UIView {
     weak var routerContext: RouterContext? {
         didSet { wireFeatureButtons() }
     }
+    var onShowTranscriptList: (() -> Void)? {
+        didSet { wireFeatureButtons() }
+    }
 
     private let roomID: String
     private let micButton: RoomMicButton
     private let camButton: RoomCameraButton
     private let speakerButton = RoomSpeakerButton()
     private let partButton: RoomParticipantButton
+    private let chatButton: RoomChatButton
     private let screenShareButton: RoomScreenShareButton
     private let recordingButton: RoomRecordingButton
     private let captionButton: CaptionButton
@@ -57,6 +61,7 @@ final class MeetingToolBar: UIView {
         self.micButton = RoomMicButton(roomID: roomID)
         self.camButton = RoomCameraButton(roomID: roomID)
         self.partButton = RoomParticipantButton(roomID: roomID)
+        self.chatButton = RoomChatButton(roomID: roomID)
         self.screenShareButton = RoomScreenShareButton(roomID: roomID)
         self.recordingButton = RoomRecordingButton(roomID: roomID)
         self.captionButton = CaptionButton(roomID: roomID)
@@ -70,10 +75,6 @@ final class MeetingToolBar: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    func showTranscript() {
-        captionButton.showTranscript(in: self)
     }
 
     func stopTranscription() {
@@ -124,6 +125,7 @@ final class MeetingToolBar: UIView {
             camButton,
             speakerButton,
             partButton,
+            chatButton,
             screenShareButton,
         ]
         buttons.append(captionButton)
@@ -168,6 +170,7 @@ final class MeetingToolBar: UIView {
     }
 
     private func wireFeatureButtons() {
+        chatButton.routerContext = routerContext
         screenShareButton.routerContext = routerContext
         recordingButton.routerContext = routerContext
         captionButton.routerContext = routerContext
@@ -175,6 +178,7 @@ final class MeetingToolBar: UIView {
         screenShareButton.onRequestDismiss = { [weak self] in self?.dismissMorePopup() }
         recordingButton.onRequestDismiss = { [weak self] in self?.dismissMorePopup() }
         captionButton.onRequestDismiss = { [weak self] in self?.dismissMorePopup() }
+        captionButton.onShowTranscriptList = onShowTranscriptList
         settingsButton.onRequestDismiss = { [weak self] in self?.dismissMorePopup() }
     }
 }
@@ -190,6 +194,7 @@ private extension MeetingToolBar {
             item.routerContext = routerContext
             item.onRequestDismiss = { [weak self] in self?.dismissMorePopup() }
         }
+        items.compactMap { $0 as? CaptionButton }.forEach { $0.onShowTranscriptList = onShowTranscriptList }
         let grid = makeMoreMenuContent(items: items)
         let content = UIView()
         content.addSubview(grid)
@@ -221,7 +226,7 @@ private extension MeetingToolBar {
 
     private func makeOverflowItems() -> [UIView] {
         guard needsMoreButton else { return [] }
-        var items: [UIView] = [CaptionButton(roomID: roomID)]
+        var items: [UIView] = [RoomScreenShareButton(roomID: roomID), CaptionButton(roomID: roomID)]
         if recordingButton.isAvailable {
             items.append(RoomRecordingButton(roomID: roomID))
         }

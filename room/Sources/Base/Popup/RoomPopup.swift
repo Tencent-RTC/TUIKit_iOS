@@ -69,6 +69,7 @@ public final class RoomPopup: UIView {
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleContentTap(_:)))
         tap.cancelsTouchesInView = false
+        tap.delegate = self
         panelView.addGestureRecognizer(tap)
     }
 
@@ -287,6 +288,10 @@ final class RoomKeyboardGuide: NSObject {
 }
 
 extension RoomPopup: UIGestureRecognizerDelegate {
+
+    public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        !(touch.view is UIControl)
+    }
 
     public override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer else {

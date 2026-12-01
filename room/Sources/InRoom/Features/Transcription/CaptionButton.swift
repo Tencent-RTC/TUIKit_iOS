@@ -13,16 +13,16 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
         }
     }
     var onRequestDismiss: (() -> Void)?
+    var onShowTranscriptList: (() -> Void)?
 
     private let roomID: String
     private let container = UIStackView()
     private let iconBox = UIView()
-    private let iconView = UIImageView()
-    private let titleLabel = UILabel()
+    private let icon = UIImageView()
+    private let label = UILabel()
     private var storeCancellables = Set<AnyCancellable>()
     private var isRunning = false
     private var actionPopup: RoomPopup?
-    private var transcriptPopup: RoomPopup?
 
     init(roomID: String) {
         self.roomID = roomID
@@ -31,7 +31,6 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
         setupConstraints()
         setupStyles()
         setupBindings()
-        subscribe()
     }
 
     @available(*, unavailable)
@@ -43,50 +42,26 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
         let box = showsTitle ? Self.menuIconBoxSize : Self.buttonSize
         return CGSize(
             width: box,
-            height: showsTitle ? box + Self.titleSpacing + titleLabel.intrinsicContentSize.height : box
+            height: showsTitle ? box + Self.titleSpacing + label.intrinsicContentSize.height : box
         )
     }
 
     func prepareForReuse() {
         storeCancellables.removeAll()
         actionPopup?.dismiss()
-        transcriptPopup?.dismiss()
-    }
-
-    func showTranscript(in host: UIView? = nil) {
-        transcriptPopup?.dismiss()
-        let content = TranscriptListView(roomID: roomID)
-        let popup = RoomPopup()
-        popup.onDismiss = { [weak popup] _ in
-            popup?.removeFromSuperview()
-        }
-        popup.contentView.addSubview(content)
-        content.snp.makeConstraints { $0.edges.equalToSuperview() }
-        transcriptPopup = popup
-        popup.show(in: host ?? self)
-        content.snp.makeConstraints { $0.height.equalTo(UIScreen.main.bounds.height * 0.84) }
-    }
-
-    func stopTranscription() {
-        AITranscriberStore.create(roomID: roomID).stopTranscription { result in
-            if case .failure(let error) = result {
-                ErrorLocalized.showError(code: error.code, message: error.message)
-            }
-        }
     }
 
     private func setupViews() {
-        iconBox.addSubview(iconView)
+        iconBox.addSubview(icon)
         container.addArrangedSubview(iconBox)
-        container.addArrangedSubview(titleLabel)
+        container.addArrangedSubview(label)
         addSubview(container)
-        addTarget(self, action: #selector(handleClick), for: .touchUpInside)
     }
 
     private func setupConstraints() {
         container.snp.makeConstraints { $0.edges.equalToSuperview() }
         iconBox.snp.makeConstraints { $0.size.equalTo(Self.buttonSize) }
-        iconView.snp.makeConstraints {
+        icon.snp.makeConstraints {
             $0.center.equalToSuperview()
             $0.size.equalTo(Self.iconSize)
         }
@@ -99,46 +74,37 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
         container.alignment = .center
         container.spacing = Self.titleSpacing
         container.isUserInteractionEnabled = false
-        iconView.contentMode = .scaleAspectFit
-        titleLabel.text = RoomKitResources.localizedString("roomkit_caption_entry")
-        titleLabel.font = .systemFont(ofSize: 11)
-        titleLabel.textAlignment = .center
-        titleLabel.isHidden = !showsTitle
-        accessibilityLabel = titleLabel.text
-        updateRunningState()
+        icon.contentMode = .scaleAspectFit
+        label.text = RoomKitResources.localizedString("roomkit_caption_entry")
+        label.font = .systemFont(ofSize: 11)
+        label.textAlignment = .center
+        label.isHidden = !showsTitle
+        accessibilityLabel = label.text
+        updateButton()
     }
 
     private func setupBindings() {
-    }
-
-    private func subscribe() {
+        addTarget(self, action: #selector(handleClick), for: .touchUpInside)
         AITranscriberStore.create(roomID: roomID).state
             .subscribe(StatePublisherSelector(keyPath: \TranscriberState.isTranscriptionRunning))
             .receive(on: DispatchQueue.main)
             .sink { [weak self] running in
                 self?.isRunning = running
-                self?.updateRunningState()
+                self?.updateButton()
             }
             .store(in: &storeCancellables)
     }
 
     private func applyTitleVisibility() {
-        titleLabel.isHidden = !showsTitle
+        label.isHidden = !showsTitle
         let box = showsTitle ? Self.menuIconBoxSize : Self.buttonSize
         iconBox.snp.remakeConstraints { $0.size.equalTo(box) }
         iconBox.layer.cornerRadius = box / 2
-        iconView.snp.remakeConstraints {
+        icon.snp.remakeConstraints {
             $0.center.equalToSuperview()
             $0.size.equalTo(showsTitle ? Self.menuIconSize : Self.iconSize)
         }
         invalidateIntrinsicContentSize()
-    }
-
-    private func updateRunningState() {
-        iconView.image = RoomKitResources.image(named: "roomkit_icon_caption")?.withRenderingMode(.alwaysTemplate)
-        iconView.tintColor = isRunning ? .roomKitAccent : .roomKitFgPrimary
-        titleLabel.textColor = isRunning ? .roomKitAccent : .roomKitFgSecondary
-        if !isRunning { actionPopup?.dismiss() }
     }
 
     private func startTranscription() {
@@ -151,8 +117,22 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
         }
     }
 
+    func stopTranscription() {
+        AITranscriberStore.create(roomID: roomID).stopTranscription { result in
+            if case .failure(let error) = result {
+                ErrorLocalized.showError(code: error.code, message: error.message)
+            }
+        }
+    }
+
+    private func updateButton() {
+        icon.image = RoomKitResources.image(named: "roomkit_icon_caption")?.withRenderingMode(.alwaysTemplate)
+        icon.tintColor = isRunning ? .roomKitAccent : .roomKitFgSecondary
+        label.textColor = .roomKitFgSecondary
+        if !isRunning { actionPopup?.dismiss() }
+    }
+
     private func showActions() {
-        onRequestDismiss?()
         actionPopup?.dismiss()
         let popup = RoomPopup()
         popup.panelBackgroundColor = .clear
@@ -221,7 +201,7 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
     }
 
     @objc private func openFullTranscript() {
-        showTranscript(in: actionPopup)
+        onShowTranscriptList?()
         actionPopup?.dismiss()
     }
 

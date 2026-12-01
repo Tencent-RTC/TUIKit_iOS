@@ -60,10 +60,13 @@ extension UIColor {
     public static let roomKitFgIcon = UIColor(argbHex: 0xFF3A393A)
     public static let roomKitToggleOff = UIColor(argbHex: 0xFFE5E5EA)
     public static let roomKitSharePlaceholderBg = UIColor(argbHex: 0xFFF4F4F4)
+    public static let roomChatOwnBubble = UIColor(argbHex: 0x1F0071E3)
+    public static let roomChatOtherBubble = UIColor(argbHex: 0x0A1C1B1C)
     public static let roomKitCaptionOverlay = UIColor(argbHex: 0x94101218)
     public static let roomKitCaptionBorder = UIColor(argbHex: 0x14FFFFFF)
     public static let roomKitCaptionName = UIColor(argbHex: 0xEBFFFFFF)
     public static let roomKitCaptionTranslation = UIColor(argbHex: 0x9EFFFFFF)
+    public static let roomKitCaptionTranscribing = UIColor(argbHex: 0x80FFFFFF)
 }
 
 extension UIColor {

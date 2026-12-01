@@ -3,8 +3,8 @@ import SnapKit
 
 final class RoomLoadingDotsView: UIView {
 
-    var dotColor: UIColor = .roomKitFgTertiary {
-        didSet { dots.forEach { $0.backgroundColor = dotColor } }
+    func setDotColor(_ color: UIColor) {
+        dots.forEach { $0.backgroundColor = color }
     }
 
     private let dots = (0..<3).map { _ in UIView() }
@@ -56,7 +56,7 @@ final class RoomLoadingDotsView: UIView {
     private func setupStyles() {
         isUserInteractionEnabled = false
         dots.forEach {
-            $0.backgroundColor = dotColor
+            $0.backgroundColor = .roomKitFgTertiary
             $0.layer.cornerRadius = 1.5
         }
     }
