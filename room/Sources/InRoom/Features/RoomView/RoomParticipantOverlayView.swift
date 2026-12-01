@@ -86,7 +86,7 @@ final class RoomParticipantOverlayView: UIView {
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)
-        return hit === self ? nil : hit
+        return hit is UIControl ? hit : nil
     }
 
     private func setupConstraints() {
@@ -268,6 +268,11 @@ extension RoomParticipantOverlayView {
         updateBadges()
         updatePlaceholder(streamType: streamType, hasVideoStream: hasVideoStream)
     }
+
+    func updateVolume(_ volume: Int, microphoneOn: Bool) {
+        speakingBorder.isHidden = !(microphoneOn && volume > 0)
+        micLevel.setVolume(microphoneOn ? volume : 0)
+    }
 }
 
 extension RoomParticipantOverlayView {
@@ -335,9 +340,9 @@ extension RoomParticipantOverlayView {
 }
 
 extension String {
-    fileprivate static var roomViewMe: String { RoomKitResources.localizedString("roomkit.room_view.me") }
-    fileprivate static var roomViewOwner: String { RoomKitResources.localizedString("roomkit.room_view.owner") }
-    fileprivate static var roomViewAdmin: String { RoomKitResources.localizedString("roomkit.room_view.admin") }
+    fileprivate static var roomViewMe: String { RoomKitResources.localizedString("roomkit.participants.me") }
+    fileprivate static var roomViewOwner: String { RoomKitResources.localizedString("roomkit.participants.owner") }
+    fileprivate static var roomViewAdmin: String { RoomKitResources.localizedString("roomkit.participants.admin") }
     fileprivate static var roomViewMicOnHint: String { RoomKitResources.localizedString("roomkit.room_view.mic_on_hint") }
     fileprivate static var roomViewMicOffHint: String { RoomKitResources.localizedString("roomkit.room_view.mic_off_hint") }
     fileprivate static var roomViewSharingScreen: String { RoomKitResources.localizedString("roomkit.room_view.sharing_screen") }

@@ -35,6 +35,8 @@ public final class MeetingView: UIView {
     private var cancellableSet = Set<AnyCancellable>()
     private var invitationDialogs: [DeviceType: RoomDialog] = [:]
     private var recordingDialog: RoomDialog?
+    private var transcriptPopup: RoomPopup?
+    private var transcriptContent: TranscriptListView?
 
     private let topBar: MeetingTopBar
     private let roomView: RoomView
@@ -123,8 +125,8 @@ public final class MeetingView: UIView {
 
     private func setupBindings() {
         topBar.popoverHost = self
-        captionOverlay.onOpen = { [weak self] in self?.toolBar.showTranscript() }
-        captionOverlay.onClose = { [weak self] in self?.toolBar.stopTranscription() }
+        toolBar.onShowTranscriptList = { [weak self] in self?.showTranscript() }
+        captionOverlay.onShowTranscriptList = { [weak self] in self?.showTranscript() }
         participantStore.participantEventPublisher
             .receive(on: RunLoop.main)
             .sink { [weak self] in self?.handleParticipantEvent($0) }
@@ -134,6 +136,26 @@ public final class MeetingView: UIView {
             .receive(on: RunLoop.main)
             .sink { [weak self] in self?.handleRoomEvent($0) }
             .store(in: &cancellableSet)
+    }
+
+    private func showTranscript() {
+        if transcriptContent == nil {
+            let content = TranscriptListView(roomID: roomID)
+            let popup = RoomPopup()
+            popup.onDismiss = { [weak popup] _ in
+                popup?.removeFromSuperview()
+            }
+            popup.contentView.addSubview(content)
+            content.snp.makeConstraints {
+                $0.edges.equalToSuperview()
+                $0.height.equalTo(UIScreen.main.bounds.height * 0.84)
+            }
+            transcriptContent = content
+            transcriptPopup = popup
+        }
+        if let transcriptPopup, transcriptPopup.superview == nil {
+            transcriptPopup.show(in: self)
+        }
     }
 
     private func quickStart(options: CreateRoomOptions) {
@@ -242,6 +264,8 @@ public final class MeetingView: UIView {
     }
 
     private func closeMeetingPage() {
+        transcriptContent?.prepareForReuse()
+        transcriptPopup?.dismiss()
         if let coordinator = routerContext?.navigationController?.transitionCoordinator {
             coordinator.animate(alongsideTransition: nil) { [weak self] _ in
                 self?.popToRootSkippingIntermediateTransition()
@@ -422,8 +446,10 @@ public final class MeetingView: UIView {
                 .title(RoomKitResources.localizedString(.recordingNoticeTitle))
                 .message(RoomKitResources.localizedFormat(.recordingNoticeContent, operatorUser.displayName))
                 .secondaryAction(RoomKitResources.localizedString(.recordingNoticeLeave)) { [weak self] in
+                    guard let self else { return }
+                    AITranscriberStore.create(roomID: self.roomID).stopTranscription(completion: nil)
                     RoomStore.shared.leaveRoom(completion: nil)
-                    self?.closeMeetingPage()
+                    self.closeMeetingPage()
                 }
                 .primaryAction(RoomKitResources.localizedString(.recordingNoticeConfirm))
                 .show()

@@ -1,6 +1,118 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "roomkit.chat.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "聊天" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Chat" } }
+      }
+    },
+    "roomkit.chat.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无消息" } },
+        "en": { "stringUnit": { "state": "translated", "value": "No messages yet" } }
+      }
+    },
+    "roomkit.chat.image_preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "图片预览" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Image preview" } }
+      }
+    },
+    "roomkit.chat.input_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "说点什么..." } },
+        "en": { "stringUnit": { "state": "translated", "value": "Say something..." } }
+      }
+    },
+    "roomkit.chat.sending": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "发送中…" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Sending…" } }
+      }
+    },
+    "roomkit.chat.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重发" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Resend" } }
+      }
+    },
+    "roomkit.chat.jump_latest": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "回到最新消息" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Jump to latest" } }
+      }
+    },
+    "roomkit.chat.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复制" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copy" } }
+      }
+    },
+    "roomkit.chat.recall": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "撤回" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Recall" } }
+      }
+    },
+    "roomkit.chat.delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "删除" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Delete" } }
+      }
+    },
+    "roomkit.chat.resend_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "确定重新发送这条消息?" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Resend this message?" } }
+      }
+    },
+    "roomkit.chat.you_recalled": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "你撤回了一条消息" } },
+        "en": { "stringUnit": { "state": "translated", "value": "You recalled a message" } }
+      }
+    },
+    "roomkit.chat.recalled": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@ 撤回了一条消息" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@ recalled a message" } }
+      }
+    },
+    "roomkit.chat.reedit": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "重新编辑" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Re-edit" } }
+      }
+    },
+    "roomkit.chat.muted_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "你已被禁言" } },
+        "en": { "stringUnit": { "state": "translated", "value": "You have been muted" } }
+      }
+    },
+    "roomkit.chat.muted_all_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全员禁言中" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Everyone is muted" } }
+      }
+    },
     "roomkit.chat.muted": {
       "extractionState": "manual",
       "localizations": {
@@ -3350,23 +3462,6 @@
         }
       }
     },
-    "roomkit.room_view.owner": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主持人"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Host"
-          }
-        }
-      }
-    },
     "roomkit.room_view.page_number": {
       "extractionState": "manual",
       "localizations": {
@@ -3811,6 +3906,20 @@
         "en": { "stringUnit": { "state": "translated", "value": "Search captions" } }
       }
     },
+    "roomkit_caption_show_bilingual": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "字幕显示双语" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Show bilingual captions" } }
+      }
+    },
+    "roomkit_room_common_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "返回" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Back" } }
+      }
+    },
     "roomkit_caption_settings_native": {
       "extractionState": "manual",
       "localizations": {
@@ -3865,6 +3974,34 @@
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "字幕设置" } },
         "en": { "stringUnit": { "state": "translated", "value": "Caption settings" } }
+      }
+    },
+    "roomkit_transcription_copy_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复制全部字幕" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copy all captions" } }
+      }
+    },
+    "roomkit_transcription_copy_results": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复制搜索结果" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copy search results" } }
+      }
+    },
+    "roomkit_transcription_copied_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已复制全部 %1$@ 条转写" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copied all %1$@ transcripts" } }
+      }
+    },
+    "roomkit_transcription_copied_results": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已复制 %1$@ 条匹配的转写" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copied %1$@ matching transcripts" } }
       }
     },
     "roomkit_transcription_empty_hint": {

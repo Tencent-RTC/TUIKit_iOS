@@ -6,11 +6,17 @@ import AtomicXCore
 final class TranscriptListView: UIView {
 
     private let roomID: String
-    private let searchField = UITextField()
+    private let searchInput = UITextField()
     private let tableView = UITableView(frame: .zero, style: .plain)
     private let emptyView = UIView()
-    private let emptyLabel = UILabel()
+    private let emptyText = UILabel()
+    private let emptyImage = UIImageView()
+    private let emptyStack = UIStackView()
+    private let toolbar = UIStackView()
+    private let root = UIStackView()
     private let jumpButton = UIButton(type: .custom)
+    private lazy var copyButton = makeToolbarButton("roomkit_icon_copy")
+    private lazy var settingsButton = makeToolbarButton("roomkit_icon_settings")
     private var storeCancellables = Set<AnyCancellable>()
     private var messages: [TranscriberMessage] = []
     private var displayedMessages: [TranscriberMessage] = []
@@ -23,7 +29,6 @@ final class TranscriptListView: UIView {
         setupConstraints()
         setupStyles()
         setupBindings()
-        subscribe()
     }
 
     @available(*, unavailable)
@@ -39,7 +44,7 @@ final class TranscriptListView: UIView {
         let titleLabel = UILabel()
         titleLabel.text = RoomKitResources.localizedString("roomkit_caption_entry")
         titleLabel.textColor = .roomKitFgPrimary
-        titleLabel.font = .systemFont(ofSize: 16, weight: .bold)
+        titleLabel.font = .systemFont(ofSize: 15, weight: .bold)
         let header = UIStackView(arrangedSubviews: [titleLabel])
         header.layoutMargins = UIEdgeInsets(top: 4, left: 16, bottom: 12, right: 16)
         header.isLayoutMarginsRelativeArrangement = true
@@ -53,86 +58,101 @@ final class TranscriptListView: UIView {
         let searchIconContainer = UIView(frame: CGRect(x: 0, y: 0, width: 32, height: 32))
         searchIconContainer.isUserInteractionEnabled = false
         searchIconContainer.addSubview(searchIcon)
-        searchField.leftView = searchIconContainer
-        searchField.leftViewMode = .always
-        let copyButton = makeToolbarButton("roomkit_icon_copy", action: #selector(copyTranscript))
-        let settingsButton = makeToolbarButton("roomkit_icon_settings", action: #selector(openSettings))
-        let toolbar = UIStackView(arrangedSubviews: [searchField, copyButton, settingsButton])
+        searchInput.leftView = searchIconContainer
+        searchInput.leftViewMode = .always
+        toolbar.addArrangedSubview(searchInput)
+        toolbar.addArrangedSubview(copyButton)
+        toolbar.addArrangedSubview(settingsButton)
         toolbar.axis = .horizontal
         toolbar.alignment = .center
         toolbar.spacing = 4
         toolbar.setCustomSpacing(0, after: copyButton)
         toolbar.layoutMargins = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 10)
         toolbar.isLayoutMarginsRelativeArrangement = true
-        toolbar.snp.makeConstraints { $0.height.equalTo(44) }
-        searchField.snp.makeConstraints { $0.height.equalTo(32) }
-        copyButton.snp.makeConstraints { $0.size.equalTo(32) }
-        settingsButton.snp.makeConstraints { $0.size.equalTo(32) }
 
-        let emptyImage = UIImageView(image: RoomKitResources.image(named:"roomkit_icon_caption")?.withRenderingMode(.alwaysTemplate))
+        emptyImage.image = RoomKitResources.image(named:"roomkit_icon_caption")?.withRenderingMode(.alwaysTemplate)
         emptyImage.tintColor = .roomKitFgTertiary
         emptyImage.contentMode = .scaleAspectFit
         emptyImage.alpha = 0.5
-        emptyLabel.text = RoomKitResources.localizedString("roomkit_transcription_empty_hint")
-        emptyLabel.textColor = .roomKitFgTertiary
-        emptyLabel.font = .systemFont(ofSize: 13)
-        emptyLabel.textAlignment = .center
-        emptyLabel.numberOfLines = 0
-        let emptyStack = UIStackView(arrangedSubviews: [emptyImage, emptyLabel])
+        emptyText.text = RoomKitResources.localizedString("roomkit_transcription_empty_hint")
+        emptyText.textColor = .roomKitFgTertiary
+        emptyText.font = .systemFont(ofSize: 11)
+        emptyText.textAlignment = .center
+        emptyText.numberOfLines = 0
+        emptyStack.addArrangedSubview(emptyImage)
+        emptyStack.addArrangedSubview(emptyText)
         emptyStack.axis = .vertical
         emptyStack.spacing = 8
         emptyStack.alignment = .center
         emptyView.addSubview(emptyStack)
-        emptyStack.snp.makeConstraints { $0.center.equalToSuperview() }
-        emptyImage.snp.makeConstraints { $0.size.equalTo(26) }
 
         tableView.register(TranscriptCell.self, forCellReuseIdentifier: "TranscriptCell")
-        jumpButton.setImage(RoomKitResources.image(named:"roomkit_icon_arrow_down")?.withRenderingMode(.alwaysTemplate), for: .normal)
-        jumpButton.tintColor = .roomKitAccent
+        jumpButton.setImage(RoomKitResources.image(named: "roomkit_icon_collapse")?.withRenderingMode(.alwaysTemplate), for: .normal)
+        jumpButton.imageView?.contentMode = .scaleAspectFit
+        jumpButton.tintColor = .roomKitFgIcon
 
-        let root = UIStackView(arrangedSubviews: [header, toolbar, tableView])
+        root.addArrangedSubview(header)
+        root.addArrangedSubview(toolbar)
+        root.addArrangedSubview(tableView)
         root.axis = .vertical
         addSubview(root)
         addSubview(emptyView)
         addSubview(jumpButton)
-        root.snp.makeConstraints { $0.edges.equalToSuperview() }
     }
 
     private func setupConstraints() {
+        toolbar.snp.makeConstraints { $0.height.equalTo(44) }
+        searchInput.snp.makeConstraints { $0.height.equalTo(32) }
+        copyButton.snp.makeConstraints { $0.size.equalTo(32) }
+        settingsButton.snp.makeConstraints { $0.size.equalTo(32) }
+        copyButton.imageView?.snp.makeConstraints { $0.size.equalTo(16) }
+        settingsButton.imageView?.snp.makeConstraints { $0.size.equalTo(16) }
+        emptyStack.snp.makeConstraints { $0.center.equalToSuperview() }
+        emptyImage.snp.makeConstraints { $0.size.equalTo(26) }
+        jumpButton.imageView?.snp.makeConstraints { $0.size.equalTo(14) }
+        root.snp.makeConstraints { $0.edges.equalToSuperview() }
         emptyView.snp.makeConstraints {
             $0.edges.equalTo(tableView)
         }
         jumpButton.snp.makeConstraints {
-            $0.trailing.equalToSuperview().offset(-10)
-            $0.bottom.equalToSuperview().offset(-10)
-            $0.size.equalTo(48)
+            $0.trailing.equalToSuperview().offset(-16)
+            $0.bottom.equalToSuperview().offset(-20)
+            $0.size.equalTo(28)
         }
     }
 
     private func setupStyles() {
         backgroundColor = .roomKitBgSurface
-        searchField.font = .systemFont(ofSize: 13)
-        searchField.textColor = .roomKitFgPrimary
-        searchField.attributedPlaceholder = NSAttributedString(
+        searchInput.font = .systemFont(ofSize: 11)
+        searchInput.textColor = .roomKitFgPrimary
+        searchInput.attributedPlaceholder = NSAttributedString(
             string: RoomKitResources.localizedString("roomkit_caption_search_native"),
             attributes: [
-                .font: UIFont.systemFont(ofSize: 13),
+                .font: UIFont.systemFont(ofSize: 11),
                 .foregroundColor: UIColor.roomKitFgTertiary,
             ]
         )
-        searchField.backgroundColor = .roomKitBgSurface
-        searchField.layer.cornerRadius = 16
-        searchField.layer.borderWidth = 1
-        searchField.layer.borderColor = UIColor.roomKitBorder.cgColor
-        searchField.tintColor = .roomKitAccent
+        searchInput.backgroundColor = .roomKitBgSurface
+        searchInput.layer.cornerRadius = 16
+        searchInput.layer.borderWidth = 1
+        searchInput.layer.borderColor = UIColor.roomKitBorder.cgColor
+        searchInput.tintColor = .roomKitAccent
+        searchInput.inputAccessoryView = makeKeyboardToolbar()
         tableView.backgroundColor = .clear
         tableView.separatorStyle = .none
+        tableView.scrollsToTop = false
         tableView.contentInset = UIEdgeInsets(top: 8, left: 0, bottom: 4, right: 0)
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 96
         tableView.keyboardDismissMode = .onDrag
-        jumpButton.backgroundColor = .roomKitAccentSoft
-        jumpButton.layer.cornerRadius = 24
+        jumpButton.backgroundColor = .roomKitBgSurface
+        jumpButton.layer.cornerRadius = 14
+        jumpButton.layer.borderWidth = 1
+        jumpButton.layer.borderColor = UIColor.roomKitBorder.cgColor
+        jumpButton.layer.shadowColor = UIColor.black.cgColor
+        jumpButton.layer.shadowOpacity = 0.18
+        jumpButton.layer.shadowRadius = 4
+        jumpButton.layer.shadowOffset = CGSize(width: 0, height: 2)
         emptyView.backgroundColor = .roomKitBgSurface
         emptyView.isHidden = true
         jumpButton.isHidden = true
@@ -141,52 +161,61 @@ final class TranscriptListView: UIView {
     private func setupBindings() {
         tableView.dataSource = self
         tableView.delegate = self
-        searchField.addTarget(self, action: #selector(updateSearch), for: .editingChanged)
+        searchInput.addTarget(self, action: #selector(updateSearch), for: .editingChanged)
+        copyButton.addTarget(self, action: #selector(copyTranscript), for: .touchUpInside)
+        settingsButton.addTarget(self, action: #selector(showSettings), for: .touchUpInside)
         jumpButton.addTarget(self, action: #selector(scrollToLatest), for: .touchUpInside)
+        AITranscriberStore.create(roomID: roomID).state
+            .subscribe(StatePublisherSelector(keyPath: \TranscriberState.realtimeMessageList))
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] messages in
+                self?.messages = messages
+                self?.updateMessages()
+            }
+            .store(in: &storeCancellables)
+    }
+
+    private func makeToolbarButton(_ icon: String) -> UIButton {
+        let button = UIButton(type: .custom)
+        button.setImage(RoomKitResources.image(named:icon)?.withRenderingMode(.alwaysTemplate), for: .normal)
+        button.imageView?.contentMode = .scaleAspectFit
+        button.tintColor = .roomKitFgSecondary
+        return button
+    }
+
+    private func makeKeyboardToolbar() -> UIToolbar {
         let toolbar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 0, height: 44))
         toolbar.items = [
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
             UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(dismissKeyboard)),
         ]
-        searchField.inputAccessoryView = toolbar
+        return toolbar
     }
 
-    private func subscribe() {
-        AITranscriberStore.create(roomID: roomID).state
-            .subscribe(StatePublisherSelector(keyPath: \TranscriberState.realtimeMessageList))
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] messages in
-                self?.updateMessages(messages)
-            }
-            .store(in: &storeCancellables)
-    }
-
-    private func makeToolbarButton(_ icon: String, action: Selector) -> UIButton {
-        let button = UIButton(type: .custom)
-        button.setImage(RoomKitResources.image(named:icon)?.withRenderingMode(.alwaysTemplate), for: .normal)
-        button.imageView?.contentMode = .scaleAspectFit
-        button.imageView?.snp.makeConstraints { $0.size.equalTo(16) }
-        button.tintColor = .roomKitFgSecondary
-        button.addTarget(self, action: action, for: .touchUpInside)
-        return button
-    }
-
-    private func updateMessages(_ messages: [TranscriberMessage]) {
-        self.messages = messages
-        updateData()
-    }
-
-    private func updateData(scrollToTop: Bool = false) {
+    private func updateMessages(scrollToTop: Bool = false) {
         let nextMessages = messages.filter { matches($0) }
         let hasSameStructure = nextMessages.map(\.segmentId) == displayedMessages.map(\.segmentId)
         displayedMessages = nextMessages
         let isAtBottom = tableView.contentOffset.y >= tableView.contentSize.height - tableView.bounds.height - 1
         let isEmpty = displayedMessages.isEmpty
         emptyView.isHidden = !isEmpty
-        emptyLabel.text = RoomKitResources.localizedString(
-            searchWords.isEmpty ? "roomkit_transcription_empty_hint" : "roomkit_transcription_no_match"
+        let emptyParagraphStyle = NSMutableParagraphStyle()
+        emptyParagraphStyle.minimumLineHeight = 18.7
+        emptyParagraphStyle.maximumLineHeight = 18.7
+        emptyParagraphStyle.alignment = .center
+        emptyText.attributedText = NSAttributedString(
+            string: RoomKitResources.localizedString(
+                searchWords.isEmpty ? "roomkit_transcription_empty_hint" : "roomkit_transcription_no_match"
+            ),
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 11),
+                .foregroundColor: UIColor.roomKitFgTertiary,
+                .paragraphStyle: emptyParagraphStyle,
+            ]
         )
-        jumpButton.isHidden = displayedMessages.isEmpty || searchWords.isEmpty
+        copyButton.accessibilityLabel = RoomKitResources.localizedString(
+            searchWords.isEmpty ? "roomkit_transcription_copy_all" : "roomkit_transcription_copy_results"
+        )
         if hasSameStructure {
             updateVisibleCells()
             UIView.performWithoutAnimation {
@@ -202,22 +231,35 @@ final class TranscriptListView: UIView {
             tableView.layoutIfNeeded()
             scrollToLatest()
         }
+        tableView.layoutIfNeeded()
+        updateJumpVisibility()
+    }
+
+    private func updateJumpVisibility() {
+        let visibleBottom = tableView.contentOffset.y + tableView.bounds.height
+        let contentBottom = tableView.contentSize.height + tableView.contentInset.bottom
+        let canScrollDown = !displayedMessages.isEmpty && visibleBottom < contentBottom - 1
+        jumpButton.isHidden = !canScrollDown
+    }
+
+    @objc private func scrollToLatest() {
+        guard !displayedMessages.isEmpty else { return }
+        tableView.scrollToRow(at: IndexPath(row: displayedMessages.count - 1, section: 0), at: .bottom, animated: true)
     }
 
     private func updateVisibleCells() {
         for case let cell as TranscriptCell in tableView.visibleCells {
             guard let indexPath = tableView.indexPath(for: cell), indexPath.row < displayedMessages.count else { continue }
-            cell.bind(message: displayedMessages[indexPath.row], highlighted: highlighted)
+            cell.bind(message: displayedMessages[indexPath.row], roomID: roomID, highlighted: highlighted)
         }
     }
 
     private func matches(_ message: TranscriberMessage) -> Bool {
         guard !searchWords.isEmpty else { return true }
-        let name = message.speakerUserName.isEmpty ? message.speakerUserId : message.speakerUserName
-        let translation = message.translationTexts.values.first ?? ""
-        return name.range(of: searchWords, options: .caseInsensitive) != nil
-            || message.sourceText.range(of: searchWords, options: .caseInsensitive) != nil
-            || translation.range(of: searchWords, options: .caseInsensitive) != nil
+        return message.sourceText.range(of: searchWords, options: .caseInsensitive) != nil
+            || message.translationTexts.values.contains {
+                $0.range(of: searchWords, options: .caseInsensitive) != nil
+            }
     }
 
     private func highlighted(_ text: String) -> NSAttributedString {
@@ -234,22 +276,23 @@ final class TranscriptListView: UIView {
     }
 
     @objc private func updateSearch() {
-        searchWords = searchField.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        updateData(scrollToTop: true)
+        searchWords = searchInput.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        updateMessages(scrollToTop: true)
     }
 
     @objc private func copyTranscript() {
         let text = displayedMessages.map { message in
             let name = message.speakerUserName.isEmpty ? message.speakerUserId : message.speakerUserName
-            let translation = message.translationTexts.values.first ?? ""
-            return "\(captionTime(message.timestamp)) \(name)\n\(message.sourceText)" + (translation.isEmpty ? "" : "\n\(translation)")
-        }.joined(separator: "\n\n")
-        guard !text.isEmpty else { return }
+            let translationText = translatedText(message, roomID: roomID)
+            let translationSuffix = translationText.isEmpty ? "" : "\n\(translationText)"
+            return "[\(transcriptTime(message.timestamp))] \(name)：\(message.sourceText)\(translationSuffix)"
+        }.joined(separator: "\n")
         UIPasteboard.general.string = text
-        RoomToast.show(RoomKitResources.localizedString("roomkit_caption_copied"))
+        let key = searchWords.isEmpty ? "roomkit_transcription_copied_all" : "roomkit_transcription_copied_results"
+        RoomToast.show(RoomKitResources.localizedFormat(key, "\(displayedMessages.count)"))
     }
 
-    @objc private func openSettings() {
+    @objc private func showSettings() {
         let content = TranscriptSettingsView(roomID: roomID)
         let popup = RoomPopup()
         popup.onDismiss = { [weak popup] _ in
@@ -263,13 +306,8 @@ final class TranscriptListView: UIView {
         popup.show(in: self)
     }
 
-    @objc private func scrollToLatest() {
-        guard !displayedMessages.isEmpty else { return }
-        tableView.scrollToRow(at: IndexPath(row: displayedMessages.count - 1, section: 0), at: .bottom, animated: true)
-    }
-
     @objc private func dismissKeyboard() {
-        searchField.resignFirstResponder()
+        searchInput.resignFirstResponder()
     }
 
 }
@@ -283,25 +321,30 @@ extension TranscriptListView: UITableViewDataSource, UITableViewDelegate {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "TranscriptCell", for: indexPath) as! TranscriptCell
         let message = displayedMessages[indexPath.row]
-        cell.bind(message: message, highlighted: highlighted)
+        cell.bind(message: message, roomID: roomID, highlighted: highlighted)
         return cell
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        updateJumpVisibility()
     }
 }
 
 private final class TranscriptCell: UITableViewCell {
 
     private let avatar = RoomAvatar()
-    private let nameLabel = UILabel()
-    private let timeLabel = UILabel()
+    private let name = UILabel()
+    private let time = UILabel()
     private let headerStack = UIStackView()
     private let rowStack = UIStackView()
     private let bubbleView = UIView()
-    private let sourceLabel = TypewriterLabel()
+    private let source = UILabel()
     private let sourceLoading = RoomLoadingDotsView()
-    private let translationLabel = TypewriterLabel()
+    private let translation = UILabel()
     private let translationLoading = RoomLoadingDotsView()
-    private let translationStack = UIStackView()
+    private let translationContainer = UIStackView()
     private let translationDivider = UIView()
+    private let contentStack = UIStackView()
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -317,81 +360,95 @@ private final class TranscriptCell: UITableViewCell {
 
     func bind(
         message: TranscriberMessage,
-        highlighted: @escaping (String) -> NSAttributedString
+        roomID: String,
+        highlighted: (String) -> NSAttributedString
     ) {
         avatar.text = message.speakerUserName.isEmpty ? message.speakerUserId : message.speakerUserName
-        nameLabel.text = avatar.text
-        timeLabel.text = captionTime(message.timestamp)
-        sourceLabel.formatText = highlighted
-        translationLabel.formatText = highlighted
+        name.text = avatar.text
+        time.text = transcriptTime(message.timestamp)
         let isTranscribing = !message.isCompleted
-        sourceLabel.updateText(contentId: message.segmentId, text: message.sourceText, isStreaming: isTranscribing)
+        source.attributedText = formattedText(source, text: message.sourceText, lineHeight: 20.15, highlighted: highlighted)
         sourceLoading.isHidden = !isTranscribing
-        let translation = message.translationTexts.values.first ?? ""
-        let showTranslation = !translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let translationText = translatedText(message, roomID: roomID)
+        let showTranslation = !translationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         translationDivider.isHidden = !showTranslation
-        translationStack.isHidden = !showTranslation
-        translationLabel.updateText(
-            contentId: message.segmentId,
-            text: translation,
-            isStreaming: showTranslation && isTranscribing
-        )
+        translationContainer.isHidden = !showTranslation
+        translation.attributedText = formattedText(translation, text: translationText, lineHeight: 16.5, highlighted: highlighted)
         translationLoading.isHidden = !showTranslation || !isTranscribing
     }
 
+    private func formattedText(
+        _ label: UILabel,
+        text: String,
+        lineHeight: CGFloat,
+        highlighted: (String) -> NSAttributedString
+    ) -> NSAttributedString {
+        let mutableText = NSMutableAttributedString(attributedString: highlighted(text))
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.minimumLineHeight = lineHeight
+        paragraphStyle.maximumLineHeight = lineHeight
+        paragraphStyle.lineBreakMode = label.lineBreakMode
+        let range = NSRange(location: 0, length: mutableText.length)
+        mutableText.addAttributes([
+            .font: label.font as Any,
+            .foregroundColor: label.textColor as Any,
+            .paragraphStyle: paragraphStyle,
+        ], range: range)
+        return mutableText
+    }
+
     private func setupViews() {
-        headerStack.addArrangedSubview(nameLabel)
-        headerStack.addArrangedSubview(timeLabel)
+        headerStack.addArrangedSubview(name)
+        headerStack.addArrangedSubview(time)
         headerStack.addArrangedSubview(UIView())
         headerStack.axis = .horizontal
-        headerStack.spacing = 6
-        headerStack.alignment = .center
+        headerStack.spacing = 8
+        headerStack.alignment = .firstBaseline
 
         let sourceSpacer = UIView()
         sourceSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         sourceSpacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let sourceStack = UIStackView(arrangedSubviews: [sourceLabel, sourceLoading, sourceSpacer])
+        let sourceStack = UIStackView(arrangedSubviews: [source, sourceLoading, sourceSpacer])
         sourceStack.axis = .horizontal
         sourceStack.alignment = .bottom
         sourceStack.spacing = 4
-        sourceLoading.snp.makeConstraints { $0.height.equalTo(15) }
         let translationSpacer = UIView()
         translationSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         translationSpacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        translationStack.addArrangedSubview(translationLabel)
-        translationStack.addArrangedSubview(translationLoading)
-        translationStack.addArrangedSubview(translationSpacer)
-        translationStack.axis = .horizontal
-        translationStack.alignment = .bottom
-        translationStack.spacing = 4
-        translationLoading.snp.makeConstraints { $0.height.equalTo(13) }
+        translationContainer.addArrangedSubview(translation)
+        translationContainer.addArrangedSubview(translationLoading)
+        translationContainer.addArrangedSubview(translationSpacer)
+        translationContainer.axis = .horizontal
+        translationContainer.alignment = .bottom
+        translationContainer.spacing = 4
         translationDivider.backgroundColor = .roomKitBorder
-        translationDivider.snp.makeConstraints { $0.height.equalTo(1) }
-        let contentStack = UIStackView(arrangedSubviews: [sourceStack, translationDivider, translationStack])
+        contentStack.addArrangedSubview(sourceStack)
+        contentStack.addArrangedSubview(translationDivider)
+        contentStack.addArrangedSubview(translationContainer)
         contentStack.axis = .vertical
-        contentStack.spacing = 10
+        contentStack.spacing = 5
         bubbleView.addSubview(contentStack)
-        contentStack.snp.makeConstraints { $0.edges.equalToSuperview().inset(UIEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)) }
 
         rowStack.axis = .vertical
         rowStack.spacing = 4
         rowStack.addArrangedSubview(headerStack)
         rowStack.addArrangedSubview(bubbleView)
-        headerStack.layoutMargins = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 0)
-        headerStack.isLayoutMarginsRelativeArrangement = true
         contentView.addSubview(avatar)
         contentView.addSubview(rowStack)
     }
 
     private func setupConstraints() {
+        sourceLoading.snp.makeConstraints { $0.height.equalTo(15) }
+        translationLoading.snp.makeConstraints { $0.height.equalTo(13) }
+        translationDivider.snp.makeConstraints { $0.height.equalTo(1) }
+        contentStack.snp.makeConstraints { $0.edges.equalToSuperview().inset(UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)) }
         avatar.snp.makeConstraints {
             $0.leading.equalToSuperview().offset(16)
-            $0.top.equalToSuperview()
-            $0.size.equalTo(32)
+            $0.top.equalToSuperview().offset(2)
+            $0.size.equalTo(24)
         }
-        headerStack.snp.makeConstraints { $0.height.equalTo(20) }
         rowStack.snp.makeConstraints {
-            $0.leading.equalToSuperview().offset(56)
+            $0.leading.equalToSuperview().offset(48)
             $0.trailing.equalToSuperview().offset(-16)
             $0.bottom.equalToSuperview().offset(-10)
             $0.top.equalToSuperview()
@@ -401,24 +458,24 @@ private final class TranscriptCell: UITableViewCell {
     private func setupStyles() {
         selectionStyle = .none
         backgroundColor = .clear
-        nameLabel.textColor = .roomKitFgSecondary
-        nameLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        timeLabel.textColor = .roomKitFgTertiary
-        timeLabel.font = .systemFont(ofSize: 12)
-        sourceLabel.font = .systemFont(ofSize: 15)
-        sourceLabel.textColor = .roomKitFgPrimary
-        sourceLabel.numberOfLines = 0
-        translationLabel.font = .systemFont(ofSize: 13)
-        translationLabel.textColor = .roomKitFgSecondary
-        translationLabel.numberOfLines = 0
+        name.textColor = .roomKitFgPrimary
+        name.font = .systemFont(ofSize: 11, weight: .semibold)
+        time.textColor = .roomKitFgTertiary
+        time.font = .systemFont(ofSize: 11)
+        source.font = .systemFont(ofSize: 13)
+        source.textColor = .roomKitFgPrimary
+        source.numberOfLines = 0
+        translation.font = .systemFont(ofSize: 11)
+        translation.textColor = .roomKitFgSecondary
+        translation.numberOfLines = 0
         bubbleView.backgroundColor = .roomKitBgHover
         bubbleView.layer.cornerRadius = 12
-        sourceLoading.dotColor = .roomKitFgTertiary
-        translationLoading.dotColor = .roomKitFgTertiary
+        sourceLoading.setDotColor(.roomKitFgTertiary)
+        translationLoading.setDotColor(.roomKitFgTertiary)
     }
 }
 
-private func captionTime(_ timestamp: Int64) -> String {
+private func transcriptTime(_ timestamp: Int64) -> String {
     let formatter = DateFormatter()
     formatter.dateFormat = "HH:mm"
     return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000))

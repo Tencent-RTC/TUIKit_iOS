@@ -13,6 +13,7 @@ class RoomParticipantCell: UICollectionViewCell {
     private var networkQuality: NetworkQuality?
     private var isPlaying = false
     private var renderer: RoomParticipantView?
+    private var rendererUserID: String?
 
     private let videoContainer = UIView()
     private let overlayView = RoomParticipantOverlayView()
@@ -34,7 +35,7 @@ class RoomParticipantCell: UICollectionViewCell {
     }
 
     deinit {
-        renderer?.setActive(isActive: false)
+        setRendererActive(false)
     }
 
     override func didMoveToWindow() {
@@ -80,15 +81,18 @@ extension RoomParticipantCell {
            old.microphoneStatus == participant.microphoneStatus,
            old.cameraStatus == participant.cameraStatus,
            old.screenShareStatus == participant.screenShareStatus,
-           isLocal == nextIsLocal,
-           self.volume == nextVolume {
+           isLocal == nextIsLocal {
+            let volumeChanged = self.volume != nextVolume
+            if volumeChanged {
+                overlayView.updateVolume(nextVolume, microphoneOn: participant.microphoneStatus == .on)
+                self.volume = nextVolume
+            }
             self.participant = participant
             return
         }
 
         let identityChanged = self.participant?.userID != participant.userID || isLocal != nextIsLocal
         let hadVideo = self.participant.map(hasVideoStream) ?? false
-        if identityChanged { releaseRenderer() }
 
         self.participant = participant
         isLocal = nextIsLocal
@@ -113,7 +117,8 @@ extension RoomParticipantCell {
 
     private func release() {
         isPlaying = false
-        releaseRenderer()
+        setRendererActive(false)
+        setVideoContainerHidden(true)
         participant = nil
         isLocal = false
         volume = 0
@@ -123,34 +128,49 @@ extension RoomParticipantCell {
 
 private extension RoomParticipantCell {
 
+    func setRendererActive(_ active: Bool) {
+        guard let renderer else { return }
+        renderer.setActive(isActive: active)
+    }
+
+    func setVideoContainerHidden(_ hidden: Bool) {
+        guard videoContainer.isHidden != hidden else { return }
+        videoContainer.isHidden = hidden
+    }
+
     func updatePlayback() {
         guard let participant, bounds.width > 0, bounds.height > 0, hasVideoStream(participant) else {
-            releaseRenderer()
+            setRendererActive(false)
+            setVideoContainerHidden(true)
             return
         }
+        if let renderer, rendererUserID != participant.userID {
+            setRendererActive(false)
+            renderer.removeFromSuperview()
+            self.renderer = nil
+            rendererUserID = nil
+        }
         if renderer == nil { createRenderer(participant) }
-        renderer?.setActive(isActive: isPlaying)
+        setVideoContainerHidden(false)
+        setRendererActive(isPlaying)
     }
 
     func createRenderer(_ participant: RoomParticipant) {
         let videoView = RoomParticipantView(streamType: streamType, participant: participant)
         renderer = videoView
+        rendererUserID = participant.userID
         videoContainer.addSubview(videoView)
         videoView.snp.makeConstraints { $0.edges.equalToSuperview() }
-        videoView.setActive(isActive: false)
+        setRendererActive(false)
         configureRenderer(videoView)
         videoView.updateStreamType(streamType: streamType)
         videoView.updateParticipant(participant: participant)
     }
-
-    func releaseRenderer() {
-        renderer?.setActive(isActive: false)
-        renderer?.removeFromSuperview()
-        renderer = nil
-    }
 }
 
 final class RoomParticipantCameraCell: RoomParticipantCell {
+
+    static let reuseIdentifier = "RoomParticipantCameraCell"
 
     override var streamType: VideoStreamType { .camera }
     override var cellBackgroundColor: UIColor { UIColor.roomKitBgCanvas }
@@ -165,6 +185,8 @@ final class RoomParticipantCameraCell: RoomParticipantCell {
 }
 
 final class RoomParticipantScreenShareCell: RoomParticipantCell {
+
+    static let reuseIdentifier = "RoomParticipantScreenShareCell"
 
     override var streamType: VideoStreamType { .screen }
     override var cellBackgroundColor: UIColor { UIColor.roomKitBgInverse }
