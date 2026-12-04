@@ -150,8 +150,6 @@
 "app.home.join_meeting" = "Join the meeting";
 "app.home.schedule_meeting" = "Schedule meeting";
 "app.home.agenda" = "Schedule";
-"app.home.agenda_empty" = "No upcoming meetings";
-"app.home.coming_soon" = "Coming soon";
 "app.pre.mic_on" = "Turn on microphone";
 "app.pre.speaker_on" = "Turn on speaker";
 "app.pre.camera_on" = "Turn on video";
