@@ -1281,7 +1281,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue sharing"
+            "value": "Share"
           }
         }
       }
@@ -4037,6 +4037,721 @@
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "开启双语字幕" } },
         "en": { "stringUnit": { "state": "translated", "value": "Bilingual captions" } }
+      }
+    },
+    "roomkit.calendar_empty_day": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "当天暂无会议安排" } },
+        "en": { "stringUnit": { "state": "translated", "value": "No meetings on this day" } }
+      }
+    },
+    "roomkit.calendar_empty_recent": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无近期会议" } },
+        "en": { "stringUnit": { "state": "translated", "value": "No upcoming meetings" } }
+      }
+    },
+    "roomkit.calendar_enter": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "进入" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Enter" } }
+      }
+    },
+    "roomkit.calendar_fri": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "周五" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Fri" } }
+      }
+    },
+    "roomkit.calendar_join": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "加入" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Join" } }
+      }
+    },
+    "roomkit.calendar_loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "加载中…" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Loading…" } }
+      }
+    },
+    "roomkit.calendar_login_to_view": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "登录后查看" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Sign in to view" } }
+      }
+    },
+    "roomkit.calendar_mon": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "周一" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Mon" } }
+      }
+    },
+    "roomkit.calendar_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "更多" } },
+        "en": { "stringUnit": { "state": "translated", "value": "More" } }
+      }
+    },
+    "roomkit.calendar_owner": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "主持人" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Host" } }
+      }
+    },
+    "roomkit.calendar_sat": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "周六" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Sat" } }
+      }
+    },
+    "roomkit.calendar_share": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "分享" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Share" } }
+      }
+    },
+    "roomkit.calendar_status_live": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "进行中" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Live" } }
+      }
+    },
+    "roomkit.calendar_status_soon": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "待开始" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Upcoming" } }
+      }
+    },
+    "roomkit.calendar_status_upcoming": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "待加入" } },
+        "en": { "stringUnit": { "state": "translated", "value": "To join" } }
+      }
+    },
+    "roomkit.calendar_sun": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "周日" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Sun" } }
+      }
+    },
+    "roomkit.calendar_thu": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "周四" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Thu" } }
+      }
+    },
+    "roomkit.calendar_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "本周日程" } },
+        "en": { "stringUnit": { "state": "translated", "value": "This week" } }
+      }
+    },
+    "roomkit.calendar_today": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "今天" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Today" } }
+      }
+    },
+    "roomkit.calendar_tomorrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "明天" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Tomorrow" } }
+      }
+    },
+    "roomkit.calendar_tue": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "周二" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Tue" } }
+      }
+    },
+    "roomkit.calendar_wed": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "周三" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Wed" } }
+      }
+    },
+    "roomkit.invitation_link": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议链接" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Link" } }
+      }
+    },
+    "roomkit.invitation_room_id": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议号" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Meeting ID" } }
+      }
+    },
+    "roomkit.invitation_room_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议主题" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Meeting topic" } }
+      }
+    },
+    "roomkit.invitation_time": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议时间" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Time" } }
+      }
+    },
+    "roomkit.pre_room_add_member": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "添加" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Add" } }
+      }
+    },
+    "roomkit.pre_room_back": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "返回" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Back" } }
+      }
+    },
+    "roomkit.pre_room_copy_invite": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复制邀请" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copy invite" } }
+      }
+    },
+    "roomkit.pre_room_edit_meeting_info": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "修改会议信息" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Edit meeting" } }
+      }
+    },
+    "roomkit.pre_room_invite_copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "邀请信息已复制" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Invitation copied" } }
+      }
+    },
+    "roomkit.pre_room_edit_meeting_success": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "修改会议信息成功" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Meeting updated" } }
+      }
+    },
+    "roomkit.pre_room_meeting_name": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议名称" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Meeting name" } }
+      }
+    },
+    "roomkit.pre_room_save_meeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "保存" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Save" } }
+      }
+    },
+    "roomkit.schedule_attendee_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未找到相关联系人" } },
+        "en": { "stringUnit": { "state": "translated", "value": "No matching contacts" } }
+      }
+    },
+    "roomkit.schedule_cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "取消" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Cancel" } }
+      }
+    },
+    "roomkit.schedule_default_topic": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@的临时房间" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@\\'s temporary room" } }
+      }
+    },
+    "roomkit.schedule_duration": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时长" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Duration" } }
+      }
+    },
+    "roomkit.schedule_duration_hour": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@ 小时" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@ hour" } }
+      }
+    },
+    "roomkit.schedule_duration_hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@ 小时" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@ hours" } }
+      }
+    },
+    "roomkit.schedule_duration_minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@ 分钟" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@ min" } }
+      }
+    },
+    "roomkit.schedule_error_topic": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议主题须为 %@–%@ 个字符" } },
+        "en": { "stringUnit": { "state": "translated", "value": "The topic must be %@–%@ characters." } }
+      }
+    },
+    "roomkit.schedule_hour_unit": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时" } },
+        "en": { "stringUnit": { "state": "translated", "value": "" } }
+      }
+    },
+    "roomkit.schedule_minute_unit": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "分" } },
+        "en": { "stringUnit": { "state": "translated", "value": "" } }
+      }
+    },
+    "roomkit.schedule_meeting_cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "取消会议成功" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Meeting cancelled successfully" } }
+      }
+    },
+    "roomkit.schedule_members_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "%@ 人" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@ people" } }
+      }
+    },
+    "roomkit.schedule_members_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "等 %@ 人" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@ people" } }
+      }
+    },
+    "roomkit.schedule_mute_video": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全体禁画" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Stop all video" } }
+      }
+    },
+    "roomkit.schedule_option_mute_all": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "全体静音" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Mute all" } }
+      }
+    },
+    "roomkit.schedule_participants": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "参与成员" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Participants" } }
+      }
+    },
+    "roomkit.schedule_participants_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "参与成员（%@）" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Participants (%@)" } }
+      }
+    },
+    "roomkit.schedule_password": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议密码" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Meeting password" } }
+      }
+    },
+    "roomkit.schedule_password_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请输入6位数字密码" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Enter a 6-digit password" } }
+      }
+    },
+    "roomkit.schedule_pick_contacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择联系人" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Select contacts" } }
+      }
+    },
+    "roomkit.schedule_room_password": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "房间密码" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Room password" } }
+      }
+    },
+    "roomkit.schedule_share_title_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议详情" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Meeting details" } }
+      }
+    },
+    "roomkit.schedule_start_time": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "开始时间" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Start time" } }
+      }
+    },
+    "roomkit.schedule_timezone": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时区" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Time zone" } }
+      }
+    },
+    "roomkit.schedule_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "预约会议" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Schedule meeting" } }
+      }
+    },
+    "roomkit.schedule_topic_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "给会议起个名字…" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Give the meeting a name…" } }
+      }
+    },
+    "roomkit.schedule_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "确定" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Confirm" } }
+      }
+    },
+    "roomkit.schedule_confirm_with_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "确定 (%@)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Confirm (%@)" } }
+      }
+    },
+    "roomkit.schedule_date_time_pattern": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "yyyy年M月d日 HH:mm" } },
+        "en": { "stringUnit": { "state": "translated", "value": "MMM d, yyyy HH:mm" } }
+      }
+    },
+    "roomkit.schedule_date_group_pattern": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "M月d日 EEE" } },
+        "en": { "stringUnit": { "state": "translated", "value": "M/d EEE" } }
+      }
+    },
+    "roomkit.schedule_picker_date_pattern": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "M月d日 EEE" } },
+        "en": { "stringUnit": { "state": "translated", "value": "M/d EEE" } }
+      }
+    },
+    "roomkit.schedule_time_pattern": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "HH:mm" } },
+        "en": { "stringUnit": { "state": "translated", "value": "HH:mm" } }
+      }
+    },
+    "roomkit.schedule_copy_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "复制失败" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Copy failed" } }
+      }
+    },
+    "roomkit.schedule_selected_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "已选 %@ 人" } },
+        "en": { "stringUnit": { "state": "translated", "value": "%@ selected" } }
+      }
+    },
+    "roomkit.schedule_remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Remove" } }
+      }
+    },
+    "roomkit.schedule_no_contacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无数据" } },
+        "en": { "stringUnit": { "state": "translated", "value": "No data" } }
+      }
+    },
+    "roomkit.schedule_no_members": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "未找到相关成员" } },
+        "en": { "stringUnit": { "state": "translated", "value": "No matching members" } }
+      }
+    },
+    "roomkit.schedule_start_before_now": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "开始时间需晚于当前时间" } },
+        "en": { "stringUnit": { "state": "translated", "value": "The start time must be later than the current time" } }
+      }
+    },
+    "roomkit.schedule_label_separator": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "：" } },
+        "en": { "stringUnit": { "state": "translated", "value": ": " } }
+      }
+    },
+    "roomkit.calendar_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无会议" } },
+        "en": { "stringUnit": { "state": "translated", "value": "No meetings yet" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm01_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-01:00 (亚速尔群岛)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-01:00 (Azores)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm02_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-02:00 (中大西洋)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-02:00 (Mid-Atlantic)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm03_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-03:00 (布宜诺斯艾利斯)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-03:00 (Buenos Aires)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm04_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-04:00 (哈利法克斯)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-04:00 (Halifax)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm05_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-05:00 (纽约)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-05:00 (New York)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm06_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-06:00 (芝加哥)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-06:00 (Chicago)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm07_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-07:00 (丹佛)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-07:00 (Denver)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm08_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-08:00 (洛杉矶)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-08:00 (Los Angeles)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm09_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-09:00 (阿拉斯加)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-09:00 (Alaska)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm10_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-10:00 (夏威夷)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-10:00 (Hawaii)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm11_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-11:00 (萨摩亚)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-11:00 (Samoa)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcm12_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC-12:00 (贝克岛)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC-12:00 (Baker Island)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp00_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+00:00 (伦敦)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+00:00 (London)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp01_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+01:00 (柏林)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+01:00 (Berlin)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp02_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+02:00 (开罗)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+02:00 (Cairo)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp03_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+03:00 (莫斯科)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+03:00 (Moscow)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp04_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+04:00 (迪拜)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+04:00 (Dubai)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp05_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+05:00 (卡拉奇)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+05:00 (Karachi)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp05_30": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+05:30 (孟买)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+05:30 (Mumbai)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp06_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+06:00 (达卡)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+06:00 (Dhaka)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp07_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+07:00 (曼谷)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+07:00 (Bangkok)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp08_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+08:00 (北京)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+08:00 (Beijing)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp09_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+09:00 (东京)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+09:00 (Tokyo)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp10_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+10:00 (悉尼)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+10:00 (Sydney)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp11_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+11:00 (所罗门群岛)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+11:00 (Solomon Islands)" } }
+      }
+    },
+    "roomkit.schedule_tz_utcp12_00": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "UTC+12:00 (奥克兰)" } },
+        "en": { "stringUnit": { "state": "translated", "value": "UTC+12:00 (Auckland)" } }
+      }
+    }
+,
+    "roomkit.pre_room_edit_meeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "修改会议" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Edit meeting" } }
+      }
+    },
+    "roomkit.pre_room_cancel_meeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "取消会议" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Cancel meeting" } }
       }
     }
   },

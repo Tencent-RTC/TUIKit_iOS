@@ -16,6 +16,14 @@ final class RoomRecordingButton: UIControl {
         }
     }
 
+    var menuTitleMaxWidth: CGFloat = 0 {
+        didSet {
+            guard oldValue != menuTitleMaxWidth else { return }
+            titleLabel.preferredMaxLayoutWidth = menuTitleMaxWidth
+            invalidateIntrinsicContentSize()
+        }
+    }
+
     private let roomID: String
     private var isRecording = false
     private var cancellableSet = Set<AnyCancellable>()
@@ -32,9 +40,12 @@ final class RoomRecordingButton: UIControl {
 
     override var intrinsicContentSize: CGSize {
         let box = showsTitle ? Self.menuIconBoxSize : Self.buttonSize
+        guard showsTitle else { return CGSize(width: box, height: box) }
+        let width = menuTitleMaxWidth > 0 ? menuTitleMaxWidth : CGFloat.greatestFiniteMagnitude
+        let titleSize = titleLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         return CGSize(
-            width: box,
-            height: showsTitle ? box + Self.titleSpacing + titleLabel.intrinsicContentSize.height : box
+            width: max(box, ceil(titleSize.width)),
+            height: box + Self.titleSpacing + ceil(titleSize.height)
         )
     }
 
@@ -90,6 +101,9 @@ final class RoomRecordingButton: UIControl {
         titleLabel.font = .systemFont(ofSize: 11)
         titleLabel.textColor = UIColor.roomKitFgSecondary
         titleLabel.textAlignment = .center
+        titleLabel.numberOfLines = 0
+        titleLabel.lineBreakMode = .byWordWrapping
+        titleLabel.preferredMaxLayoutWidth = menuTitleMaxWidth
         titleLabel.isHidden = !showsTitle
         applyState(isRecording: false)
         applyTheme()
@@ -109,6 +123,7 @@ extension RoomRecordingButton {
 
     private func applyTitleVisibility() {
         titleLabel.isHidden = !showsTitle
+        titleLabel.preferredMaxLayoutWidth = menuTitleMaxWidth
         let box = showsTitle ? Self.menuIconBoxSize : Self.buttonSize
         iconBox.snp.remakeConstraints { $0.size.equalTo(box) }
         iconBox.layer.cornerRadius = box / 2
@@ -126,6 +141,7 @@ extension RoomRecordingButton {
         iconView.tintColor = isRecording ? UIColor.roomKitDanger : UIColor.roomKitFgPrimary
         titleLabel.text = isRecording ? .recordingStop : .recordingStart
         accessibilityLabel = titleLabel.text
+        invalidateIntrinsicContentSize()
     }
 
     private func observeRecordingStatus() {

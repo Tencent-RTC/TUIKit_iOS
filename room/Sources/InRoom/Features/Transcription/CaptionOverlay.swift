@@ -7,6 +7,7 @@ final class CaptionOverlay: UIView {
 
     var onShowTranscriptList: (() -> Void)?
 
+    private let cardView = UIView()
     private let rowsContainer = UIStackView()
     private var rowViews: [CaptionRowView] = []
     private let closeButton = UIButton(type: .custom)
@@ -33,9 +34,15 @@ final class CaptionOverlay: UIView {
         rowViews.forEach { $0.hide() }
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        cardView.layer.shadowPath = UIBezierPath(roundedRect: cardView.bounds, cornerRadius: 12).cgPath
+    }
+
     private func setupViews() {
-        addSubview(rowsContainer)
-        addSubview(closeButton)
+        addSubview(cardView)
+        cardView.addSubview(rowsContainer)
+        cardView.addSubview(closeButton)
         for _ in 0..<2 {
             let row = CaptionRowView { [weak self] row in
                 self?.hideRow(row)
@@ -46,6 +53,11 @@ final class CaptionOverlay: UIView {
     }
 
     private func setupConstraints() {
+        cardView.snp.makeConstraints {
+            $0.top.equalToSuperview().inset(14)
+            $0.bottom.equalToSuperview().inset(12)
+            $0.leading.trailing.equalToSuperview().inset(9)
+        }
         rowsContainer.snp.makeConstraints {
             $0.top.equalToSuperview().inset(10)
             $0.bottom.equalToSuperview().inset(11)
@@ -60,14 +72,15 @@ final class CaptionOverlay: UIView {
     }
 
     private func setupStyles() {
-        backgroundColor = .roomKitCaptionOverlay
-        layer.cornerRadius = 12
-        layer.borderWidth = 1
-        layer.borderColor = UIColor.roomKitCaptionBorder.cgColor
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.12
-        layer.shadowRadius = 32
-        layer.shadowOffset = .zero
+        clipsToBounds = true
+        cardView.backgroundColor = .roomKitCaptionOverlay
+        cardView.layer.cornerRadius = 12
+        cardView.layer.borderWidth = 1
+        cardView.layer.borderColor = UIColor.roomKitCaptionBorder.cgColor
+        cardView.layer.shadowColor = UIColor.black.cgColor
+        cardView.layer.shadowOpacity = 0.22
+        cardView.layer.shadowRadius = 12
+        cardView.layer.shadowOffset = CGSize(width: 0, height: 8)
         rowsContainer.axis = .vertical
         rowsContainer.spacing = 7
         let closeImage = RoomKitResources.image(named:"roomkit_icon_close")?.withRenderingMode(.alwaysTemplate)

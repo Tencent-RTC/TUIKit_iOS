@@ -358,6 +358,11 @@ private final class TranscriptCell: UITableViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        bubbleView.applyRoomKitCornerRadii(topLeft: 4, topRight: 12, bottomLeft: 12, bottomRight: 12)
+    }
+
     func bind(
         message: TranscriberMessage,
         roomID: String,
@@ -469,7 +474,6 @@ private final class TranscriptCell: UITableViewCell {
         translation.textColor = .roomKitFgSecondary
         translation.numberOfLines = 0
         bubbleView.backgroundColor = .roomKitBgHover
-        bubbleView.layer.cornerRadius = 12
         sourceLoading.setDotColor(.roomKitFgTertiary)
         translationLoading.setDotColor(.roomKitFgTertiary)
     }

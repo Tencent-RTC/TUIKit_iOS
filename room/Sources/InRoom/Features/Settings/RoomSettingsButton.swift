@@ -14,6 +14,14 @@ final class RoomSettingsButton: UIControl {
         }
     }
 
+    var menuTitleMaxWidth: CGFloat = 0 {
+        didSet {
+            guard oldValue != menuTitleMaxWidth else { return }
+            titleLabel.preferredMaxLayoutWidth = menuTitleMaxWidth
+            invalidateIntrinsicContentSize()
+        }
+    }
+
     private let container = UIStackView()
     private let iconBox = UIView()
     private let iconView = UIImageView()
@@ -21,9 +29,12 @@ final class RoomSettingsButton: UIControl {
 
     override var intrinsicContentSize: CGSize {
         let box = showsTitle ? Self.menuIconBoxSize : Self.buttonSize
+        guard showsTitle else { return CGSize(width: box, height: box) }
+        let width = menuTitleMaxWidth > 0 ? menuTitleMaxWidth : CGFloat.greatestFiniteMagnitude
+        let titleSize = titleLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         return CGSize(
-            width: box,
-            height: showsTitle ? box + Self.titleSpacing + titleLabel.intrinsicContentSize.height : box
+            width: max(box, ceil(titleSize.width)),
+            height: box + Self.titleSpacing + ceil(titleSize.height)
         )
     }
 
@@ -82,6 +93,9 @@ final class RoomSettingsButton: UIControl {
         titleLabel.font = .systemFont(ofSize: 11)
         titleLabel.textColor = UIColor.roomKitFgSecondary
         titleLabel.textAlignment = .center
+        titleLabel.numberOfLines = 0
+        titleLabel.lineBreakMode = .byWordWrapping
+        titleLabel.preferredMaxLayoutWidth = menuTitleMaxWidth
         titleLabel.isHidden = !showsTitle
         accessibilityLabel = .settingsTitle
         applyTheme()
@@ -100,6 +114,7 @@ extension RoomSettingsButton {
 
     private func applyTitleVisibility() {
         titleLabel.isHidden = !showsTitle
+        titleLabel.preferredMaxLayoutWidth = menuTitleMaxWidth
         let box = showsTitle ? Self.menuIconBoxSize : Self.buttonSize
         iconBox.snp.remakeConstraints { $0.size.equalTo(box) }
         iconBox.layer.cornerRadius = box / 2

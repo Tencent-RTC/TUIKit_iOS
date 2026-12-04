@@ -5,6 +5,7 @@ import AtomicXCore
 
 protocol MeetingToolBarPopupItem: AnyObject {
     var showsTitle: Bool { get set }
+    var menuTitleMaxWidth: CGFloat { get set }
     var routerContext: RouterContext? { get set }
     var onRequestDismiss: (() -> Void)? { get set }
 }
@@ -20,6 +21,7 @@ final class MeetingToolBar: UIView {
     private static let menuColumnCount = 4
     private static let menuRowSpacing: CGFloat = 4
     private static let menuCellVerticalInset: CGFloat = 10
+    private static let menuCellHorizontalInset: CGFloat = 2
     private static let menuInsets = UIEdgeInsets(top: 6, left: 30, bottom: 14, right: 30)
 
     weak var routerContext: RouterContext? {
@@ -239,6 +241,13 @@ private extension MeetingToolBar {
         grid.axis = .vertical
         grid.alignment = .fill
         grid.spacing = Self.menuRowSpacing
+        let availableWidth = (window?.bounds.width ?? UIScreen.main.bounds.width)
+            - Self.menuInsets.left - Self.menuInsets.right
+        let titleMaxWidth = max(
+            0,
+            floor(availableWidth / CGFloat(Self.menuColumnCount)) - Self.menuCellHorizontalInset * 2
+        )
+        items.compactMap { $0 as? MeetingToolBarPopupItem }.forEach { $0.menuTitleMaxWidth = titleMaxWidth }
         items.forEach { ($0 as? MeetingToolBarPopupItem)?.showsTitle = true }
         var index = 0
         while index < items.count {
@@ -253,9 +262,8 @@ private extension MeetingToolBar {
                 item.snp.makeConstraints {
                     $0.top.equalToSuperview().offset(Self.menuCellVerticalInset)
                     $0.bottom.equalToSuperview().offset(-Self.menuCellVerticalInset)
-                    $0.leading.equalToSuperview().offset(2)
-                    $0.trailing.lessThanOrEqualToSuperview().offset(-2)
-                    $0.width.equalTo(item.intrinsicContentSize.width)
+                    $0.leading.equalToSuperview().offset(Self.menuCellHorizontalInset)
+                    $0.trailing.equalToSuperview().offset(-Self.menuCellHorizontalInset)
                 }
                 row.addArrangedSubview(cell)
             }

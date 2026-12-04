@@ -13,6 +13,7 @@ extension UIColor {
 
     public static let roomKitBgCanvas = UIColor(argbHex: 0xFFF5F4F5)
     public static let roomKitBgSurface = UIColor(argbHex: 0xFFFFFFFF)
+    public static let roomKitBgSurface2 = UIColor(argbHex: 0xFFEFEEEF)
     public static let roomKitBgHover = UIColor(argbHex: 0x0F1C1B1C)
     public static let roomKitBgPress = UIColor(argbHex: 0x1F1C1B1C)
     public static let roomKitBorder = UIColor(argbHex: 0x171C1B1C)
@@ -63,7 +64,7 @@ extension UIColor {
     public static let roomChatOwnBubble = UIColor(argbHex: 0x1F0071E3)
     public static let roomChatOtherBubble = UIColor(argbHex: 0x0A1C1B1C)
     public static let roomKitCaptionOverlay = UIColor(argbHex: 0x94101218)
-    public static let roomKitCaptionBorder = UIColor(argbHex: 0x14FFFFFF)
+    public static let roomKitCaptionBorder = UIColor(argbHex: 0x1FFFFFFF)
     public static let roomKitCaptionName = UIColor(argbHex: 0xEBFFFFFF)
     public static let roomKitCaptionTranslation = UIColor(argbHex: 0x9EFFFFFF)
     public static let roomKitCaptionTranscribing = UIColor(argbHex: 0x80FFFFFF)
