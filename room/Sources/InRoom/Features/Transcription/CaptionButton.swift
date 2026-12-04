@@ -12,6 +12,13 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
             applyTitleVisibility()
         }
     }
+    var menuTitleMaxWidth: CGFloat = 0 {
+        didSet {
+            guard oldValue != menuTitleMaxWidth else { return }
+            label.preferredMaxLayoutWidth = menuTitleMaxWidth
+            invalidateIntrinsicContentSize()
+        }
+    }
     var onRequestDismiss: (() -> Void)?
     var onShowTranscriptList: (() -> Void)?
 
@@ -40,9 +47,12 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
 
     override var intrinsicContentSize: CGSize {
         let box = showsTitle ? Self.menuIconBoxSize : Self.buttonSize
+        guard showsTitle else { return CGSize(width: box, height: box) }
+        let width = menuTitleMaxWidth > 0 ? menuTitleMaxWidth : CGFloat.greatestFiniteMagnitude
+        let titleSize = label.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         return CGSize(
-            width: box,
-            height: showsTitle ? box + Self.titleSpacing + label.intrinsicContentSize.height : box
+            width: max(box, ceil(titleSize.width)),
+            height: box + Self.titleSpacing + ceil(titleSize.height)
         )
     }
 
@@ -78,6 +88,9 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
         label.text = RoomKitResources.localizedString("roomkit_caption_entry")
         label.font = .systemFont(ofSize: 11)
         label.textAlignment = .center
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        label.preferredMaxLayoutWidth = menuTitleMaxWidth
         label.isHidden = !showsTitle
         accessibilityLabel = label.text
         updateButton()
@@ -97,6 +110,7 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
 
     private func applyTitleVisibility() {
         label.isHidden = !showsTitle
+        label.preferredMaxLayoutWidth = menuTitleMaxWidth
         let box = showsTitle ? Self.menuIconBoxSize : Self.buttonSize
         iconBox.snp.remakeConstraints { $0.size.equalTo(box) }
         iconBox.layer.cornerRadius = box / 2

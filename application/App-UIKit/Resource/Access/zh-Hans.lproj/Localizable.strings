@@ -150,8 +150,6 @@
 "app.home.join_meeting" = "加入会议";
 "app.home.schedule_meeting" = "预约会议";
 "app.home.agenda" = "日程";
-"app.home.agenda_empty" = "暂无近期会议";
-"app.home.coming_soon" = "敬请期待";
 "app.pre.mic_on" = "打开麦克风";
 "app.pre.speaker_on" = "开启扬声器";
 "app.pre.camera_on" = "开启视频";

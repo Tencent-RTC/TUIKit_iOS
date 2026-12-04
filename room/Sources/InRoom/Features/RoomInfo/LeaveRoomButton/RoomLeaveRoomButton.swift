@@ -107,7 +107,7 @@ final class RoomLeaveRoomButton: UIControl {
         let completion: CompletionClosure = { [weak self] _ in
             DispatchQueue.main.async {
                 RoomToast.show(kind == .endAll ? .mainEnded : .mainLeft)
-                self?.routerContext?.popToRoot(animated: true)
+                self?.routerContext?.pop(animated: true)
             }
         }
         switch kind {

@@ -102,9 +102,8 @@ public final class MeetingView: UIView {
         }
 
         captionOverlay.snp.makeConstraints {
-            $0.leading.equalTo(roomView).offset(10)
-            $0.trailing.equalTo(roomView).offset(-10)
-            $0.bottom.equalTo(roomView).offset(-12)
+            $0.leading.trailing.equalTo(roomView)
+            $0.bottom.equalTo(roomView)
             $0.top.greaterThanOrEqualTo(roomView)
         }
         
@@ -266,27 +265,7 @@ public final class MeetingView: UIView {
     private func closeMeetingPage() {
         transcriptContent?.prepareForReuse()
         transcriptPopup?.dismiss()
-        if let coordinator = routerContext?.navigationController?.transitionCoordinator {
-            coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-                self?.popToRootSkippingIntermediateTransition()
-            }
-        } else {
-            popToRootSkippingIntermediateTransition()
-        }
-    }
-
-    private func popToRootSkippingIntermediateTransition() {
-        guard let navigationController = routerContext?.navigationController else {
-            routerContext?.popToRoot(animated: true)
-            return
-        }
-        let stack = navigationController.viewControllers
-        guard stack.count > 2, let root = stack.first, let top = stack.last else {
-            navigationController.popToRootViewController(animated: true)
-            return
-        }
-        navigationController.setViewControllers([root, top], animated: false)
-        navigationController.popViewController(animated: true)
+        routerContext?.pop(animated: true)
     }
 
     // RoomEvent

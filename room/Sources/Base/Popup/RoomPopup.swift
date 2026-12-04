@@ -29,6 +29,12 @@ public final class RoomPopup: UIView {
         didSet { applyHandleBarVisibility() }
     }
 
+    public var handleAreaHeight: CGFloat = 20 {
+        didSet { applyHandleBarVisibility() }
+    }
+
+    public var heightFraction: CGFloat?
+
     public private(set) var isDismissing = false
 
     private let dimmingView = UIControl()
@@ -81,7 +87,8 @@ public final class RoomPopup: UIView {
             handleAreaHeightConstraint = $0.height.equalTo(20).constraint
         }
         handleBar.snp.makeConstraints {
-            $0.center.equalToSuperview()
+            $0.centerX.equalToSuperview()
+            $0.top.equalToSuperview().offset(8)
             $0.size.equalTo(CGSize(width: 36, height: 4))
         }
         contentView.snp.makeConstraints {
@@ -109,7 +116,7 @@ public final class RoomPopup: UIView {
 
     private func applyHandleBarVisibility() {
         handleArea.isHidden = !showsHandleBar
-        handleAreaHeightConstraint?.update(offset: showsHandleBar ? 20 : 0)
+        handleAreaHeightConstraint?.update(offset: showsHandleBar ? handleAreaHeight : 0)
     }
 
     private func setupBindings() {
@@ -131,6 +138,14 @@ public final class RoomPopup: UIView {
         if heightCapConstraint == nil, let capTarget = superview {
             contentView.snp.makeConstraints {
                 heightCapConstraint = $0.height.lessThanOrEqualTo(capTarget.snp.height).multipliedBy(0.9).constraint
+            }
+            if let heightFraction {
+                panelView.snp.makeConstraints {
+                    $0.height.equalTo(capTarget.snp.height).multipliedBy(heightFraction)
+                }
+                contentView.snp.makeConstraints {
+                    $0.bottom.equalTo(panelView.safeAreaLayoutGuide.snp.bottom).offset(-34)
+                }
             }
         }
         container.layoutIfNeeded()
@@ -163,6 +178,7 @@ public final class RoomPopup: UIView {
         isUserInteractionEnabled = false
         let finish = {
             self.removeFromSuperview()
+            self.heightCapConstraint = nil
             completion?()
         }
         let offset = max(bounds.height - panelView.frame.minY, panelView.bounds.height)

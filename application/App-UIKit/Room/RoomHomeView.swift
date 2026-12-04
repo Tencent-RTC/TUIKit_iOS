@@ -6,7 +6,9 @@ import AtomicXCore
 
 public final class RoomHomeView: UIView {
 
-    public weak var routerContext: RouterContext?
+    public weak var routerContext: RouterContext? {
+        didSet { agendaListView.routerContext = routerContext }
+    }
     private var cancellableSet = Set<AnyCancellable>()
 
     private let avatar = RoomAvatar()
@@ -22,10 +24,7 @@ public final class RoomHomeView: UIView {
     private let schedulePanel = UIView()
     private let agendaTitleBar = UIView()
     private let agendaTitleLabel = UILabel()
-    private let agendaEmptyContainer = UIView()
-    private let agendaEmptyStack = UIStackView()
-    private let agendaEmptyArt = UIImageView()
-    private let agendaEmptyLabel = UILabel()
+    private let agendaListView = RoomScheduledListView()
 
     private var profilePopup: RoomHomeProfilePopup?
 
@@ -78,12 +77,9 @@ public final class RoomHomeView: UIView {
         entryStack.addArrangedSubview(scheduleEntry)
         addSubview(entryStack)
 
-        agendaEmptyStack.addArrangedSubview(agendaEmptyArt)
-        agendaEmptyStack.addArrangedSubview(agendaEmptyLabel)
-        agendaEmptyContainer.addSubview(agendaEmptyStack)
         schedulePanel.addSubview(agendaTitleBar)
         schedulePanel.addSubview(agendaTitleLabel)
-        schedulePanel.addSubview(agendaEmptyContainer)
+        schedulePanel.addSubview(agendaListView)
         addSubview(schedulePanel)
     }
 
@@ -107,7 +103,7 @@ public final class RoomHomeView: UIView {
             $0.top.equalTo(entryStack.snp.bottom).offset(28)
             $0.leading.equalToSuperview().offset(12)
             $0.trailing.equalToSuperview().offset(-12)
-            $0.bottom.equalTo(safeAreaLayoutGuide).offset(-16)
+            $0.bottom.equalTo(safeAreaLayoutGuide).offset(-8)
         }
 
         agendaTitleBar.snp.makeConstraints {
@@ -117,24 +113,13 @@ public final class RoomHomeView: UIView {
         }
         agendaTitleLabel.snp.makeConstraints {
             $0.top.equalToSuperview().offset(14)
+            $0.height.equalTo(20)
             $0.leading.equalTo(agendaTitleBar.snp.trailing).offset(8)
             $0.trailing.lessThanOrEqualToSuperview().offset(-16)
         }
-        agendaEmptyContainer.snp.makeConstraints {
+        agendaListView.snp.makeConstraints {
             $0.top.equalTo(agendaTitleLabel.snp.bottom).offset(8)
             $0.leading.trailing.bottom.equalToSuperview()
-        }
-        agendaEmptyStack.snp.makeConstraints {
-            $0.top.greaterThanOrEqualToSuperview().offset(12)
-            $0.centerX.equalToSuperview()
-            $0.centerY.equalToSuperview().offset(-26)
-            $0.leading.greaterThanOrEqualToSuperview().offset(20)
-            $0.trailing.lessThanOrEqualToSuperview().offset(-20)
-        }
-        agendaEmptyArt.snp.makeConstraints {
-            $0.width.equalTo(schedulePanel).multipliedBy(0.78).priority(.high)
-            $0.width.lessThanOrEqualTo(232)
-            $0.height.equalTo(agendaEmptyArt.snp.width).multipliedBy(0.5)
         }
     }
 
@@ -151,12 +136,6 @@ public final class RoomHomeView: UIView {
         agendaTitleBar.layer.cornerRadius = 1.5
         agendaTitleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         agendaTitleLabel.text = .homeAgenda
-
-        agendaEmptyArt.contentMode = .scaleAspectFit
-        agendaEmptyStack.axis = .vertical
-        agendaEmptyStack.alignment = .center
-        agendaEmptyStack.spacing = 12
-        agendaEmptyLabel.numberOfLines = 0
 
         NotificationCenter.default.addObserver(self, selector: #selector(handleLanguageChanged),
                                                name: RoomKitResources.languageDidChangeNotification, object: nil)
@@ -245,23 +224,7 @@ public final class RoomHomeView: UIView {
     }
 
     @objc private func handleScheduleTap() {
-        RoomToast.show(.homeComingSoon)
-    }
-
-    private func updateAgendaEmptyText() {
-        let lineHeight = 15 * 1.3
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .center
-        paragraph.minimumLineHeight = lineHeight
-        paragraph.maximumLineHeight = lineHeight
-        agendaEmptyLabel.attributedText = NSAttributedString(
-            string: .homeAgendaEmpty,
-            attributes: [
-                .font: UIFont.systemFont(ofSize: 15),
-                .foregroundColor: UIColor.roomKitFgSecondary,
-                .paragraphStyle: paragraph,
-            ]
-        )
+        routerContext?.push(RoomScheduleViewController(), animated: true)
     }
 
     @objc private func handleAvatarTap() {
@@ -286,8 +249,6 @@ public final class RoomHomeView: UIView {
         schedulePanel.backgroundColor = UIColor.roomKitBgSurface
         agendaTitleBar.backgroundColor = UIColor.roomKitAccent
         agendaTitleLabel.textColor = UIColor.roomKitFgPrimary
-        agendaEmptyArt.image = UIImage(named: "roomkit_illustration_agenda_empty")
-        updateAgendaEmptyText()
     }
 
     @objc private func handleLanguageChanged() {
@@ -296,7 +257,6 @@ public final class RoomHomeView: UIView {
             label.text = titles[index]
         }
         agendaTitleLabel.text = .homeAgenda
-        updateAgendaEmptyText()
     }
 
     private func observeUserInfo() {
@@ -321,10 +281,8 @@ public final class RoomHomeView: UIView {
 }
 
 extension String {
-    fileprivate static var homeComingSoon: String { NSLocalizedString("app.home.coming_soon", comment: "") }
     fileprivate static var homeQuickMeeting: String { NSLocalizedString("app.home.quick_meeting", comment: "") }
     fileprivate static var homeJoinMeeting: String { NSLocalizedString("app.home.join_meeting", comment: "") }
     fileprivate static var homeScheduleMeeting: String { NSLocalizedString("app.home.schedule_meeting", comment: "") }
     fileprivate static var homeAgenda: String { NSLocalizedString("app.home.agenda", comment: "") }
-    fileprivate static var homeAgendaEmpty: String { NSLocalizedString("app.home.agenda_empty", comment: "") }
 }

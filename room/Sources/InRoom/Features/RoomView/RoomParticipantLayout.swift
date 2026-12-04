@@ -172,7 +172,7 @@ extension RoomParticipantLayout {
 extension RoomParticipantLayout {
 
     private static func contentBounds(in size: CGSize) -> CGRect {
-        let edge = min(8, min(size.width, size.height) / 8)
+        let edge = min(13, min(size.width, size.height) / 8)
         return CGRect(origin: .zero, size: size).insetBy(dx: edge, dy: edge)
     }
 
@@ -209,7 +209,7 @@ extension RoomParticipantLayout {
 
     private static func gridRects(count: Int, columns: Int, rows: Int, in size: CGSize) -> [CGRect] {
         let maxSpacing = min(size.width, size.height) / 8
-        let edgeInset = min(8, maxSpacing)
+        let edgeInset = min(13, maxSpacing)
         let itemGap = min(4, maxSpacing)
         let widthPerColumn = (size.width - edgeInset * 2 - itemGap * CGFloat(columns - 1)) / CGFloat(columns)
         let heightPerRow = (size.height - edgeInset * 2 - itemGap * CGFloat(rows - 1)) / CGFloat(rows)
