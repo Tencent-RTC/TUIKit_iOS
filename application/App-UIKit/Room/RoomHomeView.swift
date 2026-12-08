@@ -24,7 +24,7 @@ public final class RoomHomeView: UIView {
     private let schedulePanel = UIView()
     private let agendaTitleBar = UIView()
     private let agendaTitleLabel = UILabel()
-    private let agendaListView = RoomScheduledListView()
+    private let agendaListView = RoomScheduleListView()
 
     private var profilePopup: RoomHomeProfilePopup?
 

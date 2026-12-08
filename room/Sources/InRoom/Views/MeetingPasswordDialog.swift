@@ -318,7 +318,7 @@ private final class EyeToggleButton: UIControl {
 private extension String {
     static var joinPasswordTitle: String { RoomKitResources.localizedString("roomkit.join.password_title") }
     static var joinPasswordPlaceholder: String { RoomKitResources.localizedString("roomkit.join.password_placeholder") }
-    static var joinWrongPassword: String { RoomKitResources.localizedString("roomkit.join.wrong_password") }
+    static var joinWrongPassword: String { RoomKitResources.localizedString("roomkit.entry.failure.wrong_password") }
     static var joinConfirm: String { RoomKitResources.localizedString("roomkit.join.confirm") }
     static var commonCancel: String { RoomKitResources.localizedString("roomkit.common.cancel") }
 }
