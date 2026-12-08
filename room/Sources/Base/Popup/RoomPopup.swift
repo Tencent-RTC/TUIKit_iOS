@@ -94,8 +94,8 @@ public final class RoomPopup: UIView {
         contentView.snp.makeConstraints {
             $0.top.equalTo(handleArea.snp.bottom)
             $0.leading.trailing.equalToSuperview()
-            $0.bottom.lessThanOrEqualTo(safeAreaLayoutGuide.snp.bottom)
-            $0.bottom.equalToSuperview().inset(34).priority(.high)
+            $0.bottom.lessThanOrEqualTo(safeAreaLayoutGuide.snp.bottom).priority(.high)
+            $0.bottom.equalToSuperview().inset(34).priority(.medium)
         }
     }
 
@@ -136,15 +136,21 @@ public final class RoomPopup: UIView {
         container.addSubview(self)
         snp.remakeConstraints { $0.edges.equalToSuperview() }
         if heightCapConstraint == nil, let capTarget = superview {
+            let capFraction = (heightFraction ?? 0) >= 1 ? 1 : 0.9
             contentView.snp.makeConstraints {
-                heightCapConstraint = $0.height.lessThanOrEqualTo(capTarget.snp.height).multipliedBy(0.9).constraint
+                heightCapConstraint = $0.height.lessThanOrEqualTo(capTarget.snp.height).multipliedBy(capFraction).constraint
             }
             if let heightFraction {
+                panelView.layer.cornerRadius = heightFraction >= 1 ? 0 : 16
                 panelView.snp.makeConstraints {
                     $0.height.equalTo(capTarget.snp.height).multipliedBy(heightFraction)
                 }
-                contentView.snp.makeConstraints {
-                    $0.bottom.equalTo(panelView.safeAreaLayoutGuide.snp.bottom).offset(-34)
+                if heightFraction >= 1 {
+                    contentView.snp.makeConstraints { $0.bottom.equalToSuperview() }
+                } else {
+                    contentView.snp.makeConstraints {
+                        $0.bottom.equalTo(panelView.safeAreaLayoutGuide.snp.bottom).offset(-34)
+                    }
                 }
             }
         }
@@ -159,6 +165,10 @@ public final class RoomPopup: UIView {
     private static func fullScreenContainer(for host: UIView) -> UIView {
         var controller = host.window?.rootViewController
         while let current = controller {
+            if let presented = current.presentedViewController, !presented.isBeingDismissed {
+                controller = presented
+                continue
+            }
             if let navigation = current as? UINavigationController {
                 controller = navigation.topViewController
                 continue

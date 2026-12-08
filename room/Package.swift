@@ -24,7 +24,7 @@ let package = Package(
                 .product(name: "SnapKit", package: "SnapKit"),
             ],
             path: ".",
-            exclude: ["README.md", "Package.swift"],
+            exclude: ["TUIRoomKit.podspec", "README.md", "Package.swift"],
             resources: [
                 .process("Resources/TUIRoomKitIcons.xcassets"),
                 .process("Resources/TUIRoomKitLocalized.xcstrings"),

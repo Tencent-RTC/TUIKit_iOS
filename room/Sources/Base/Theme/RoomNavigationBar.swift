@@ -1,7 +1,7 @@
-import SnapKit
 import UIKit
+import SnapKit
 
-final class RoomScheduleNavigationBar: UIView {
+final class RoomNavigationBar: UIView {
 
     var title: String? {
         get { titleLabel.text }
@@ -55,5 +55,7 @@ final class RoomScheduleNavigationBar: UIView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 }

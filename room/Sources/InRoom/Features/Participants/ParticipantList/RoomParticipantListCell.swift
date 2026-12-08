@@ -154,7 +154,7 @@ private final class RoomTagLabel: UILabel {
 
 private extension String {
     static var participantsMe: String { RoomKitResources.localizedString("roomkit.participants.me") }
-    static var participantsOwner: String { RoomKitResources.localizedString("roomkit.participants.owner") }
+    static var participantsOwner: String { RoomKitResources.localizedString("roomkit.common.host") }
     static var participantsAdmin: String { RoomKitResources.localizedString("roomkit.participants.admin") }
     static var participantsSharing: String { RoomKitResources.localizedString("roomkit.participants.sharing") }
 }

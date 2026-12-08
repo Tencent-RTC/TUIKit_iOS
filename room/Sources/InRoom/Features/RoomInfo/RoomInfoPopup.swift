@@ -316,7 +316,7 @@ extension RoomInfoPopup {
 }
 
 private extension String {
-    static var roomViewOwner: String { RoomKitResources.localizedString("roomkit.participants.owner") }
+    static var roomViewOwner: String { RoomKitResources.localizedString("roomkit.common.host") }
     static var roomInfoRoomId: String { RoomKitResources.localizedString("roomkit.room_info.room_id") }
     static var roomInfoPassword: String { RoomKitResources.localizedString("roomkit.room_info.password") }
     static var roomInfoInvitation: String { RoomKitResources.localizedString("roomkit.room_info.invitation") }

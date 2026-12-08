@@ -1,20 +1,23 @@
 import SnapKit
 import UIKit
 
-final class RoomSchedulePicker: NSObject {
+public final class RoomWheelPicker: NSObject {
 
-    struct Item {
-        let value: String
-        let label: String
+    public struct Item {
+        public let value: String
+        public let label: String
+        public init(value: String, label: String) {
+            self.value = value
+            self.label = label
+        }
     }
 
-    struct Column {
-        let items: [Item]
-        let selectedValue: String
-        let flex: CGFloat
-        let suffix: String
-
-        init(items: [Item], selectedValue: String, flex: CGFloat = 1, suffix: String = "") {
+    public struct Column {
+        public let items: [Item]
+        public let selectedValue: String
+        public let flex: CGFloat
+        public let suffix: String
+        public init(items: [Item], selectedValue: String, flex: CGFloat = 1, suffix: String = "") {
             self.items = items
             self.selectedValue = selectedValue
             self.flex = flex
@@ -23,7 +26,6 @@ final class RoomSchedulePicker: NSObject {
     }
 
     private final class WheelView: UIPickerView {
-
         func hideSystemDecorationsLater() {
             DispatchQueue.main.async { [weak self] in self?.hideSystemDecorations() }
         }
@@ -43,15 +45,14 @@ final class RoomSchedulePicker: NSObject {
         }
     }
 
-    var onConfirm: (([String]) -> Void)?
-
+    public var onConfirm: (([String]) -> Void)?
     private let popup = RoomPopup()
     private let pickerView = WheelView()
     private let titleLabel = UILabel()
     private var columns: [Column] = []
     private var contentWidth = UIScreen.main.bounds.width
 
-    override init() {
+    public override init() {
         super.init()
         pickerView.dataSource = self
         pickerView.delegate = self
@@ -60,7 +61,7 @@ final class RoomSchedulePicker: NSObject {
         setupContent()
     }
 
-    func show(title: String, columns: [Column], in host: UIView) {
+    public func show(title: String, columns: [Column], in host: UIView) {
         guard !columns.isEmpty, columns.allSatisfy({ !$0.items.isEmpty }) else { return }
         self.columns = columns
         contentWidth = host.bounds.width > 0 ? host.bounds.width : UIScreen.main.bounds.width
@@ -73,12 +74,12 @@ final class RoomSchedulePicker: NSObject {
         popup.show(in: host)
     }
 
-    func dismiss() { popup.dismiss() }
+    public func dismiss() { popup.dismiss() }
 
     private func setupContent() {
         let header = UIView()
-        let cancelButton = actionButton(title: RoomKitResources.localizedString("roomkit.schedule_cancel"), isConfirm: false)
-        let confirmButton = actionButton(title: RoomKitResources.localizedString("roomkit.schedule_done"), isConfirm: true)
+        let cancelButton = actionButton(title: RoomKitResources.localizedString("roomkit.common.cancel"), isConfirm: false)
+        let confirmButton = actionButton(title: RoomKitResources.localizedString("roomkit.common.confirm"), isConfirm: true)
         cancelButton.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
         confirmButton.addTarget(self, action: #selector(handleConfirm), for: .touchUpInside)
         titleLabel.font = .systemFont(ofSize: 15, weight: .medium)
@@ -135,22 +136,22 @@ final class RoomSchedulePicker: NSObject {
     }
 }
 
-extension RoomSchedulePicker: UIPickerViewDataSource, UIPickerViewDelegate {
+extension RoomWheelPicker: UIPickerViewDataSource, UIPickerViewDelegate {
 
-    func numberOfComponents(in pickerView: UIPickerView) -> Int { columns.count }
+    public func numberOfComponents(in pickerView: UIPickerView) -> Int { columns.count }
 
-    func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int {
+    public func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int {
         columns[component].items.count
     }
 
-    func pickerView(_ pickerView: UIPickerView, widthForComponent component: Int) -> CGFloat {
+    public func pickerView(_ pickerView: UIPickerView, widthForComponent component: Int) -> CGFloat {
         let total = columns.reduce(CGFloat(0)) { $0 + $1.flex }
         return max(0, (contentWidth - 24) * columns[component].flex / total)
     }
 
-    func pickerView(_ pickerView: UIPickerView, rowHeightForComponent component: Int) -> CGFloat { 48 }
+    public func pickerView(_ pickerView: UIPickerView, rowHeightForComponent component: Int) -> CGFloat { 48 }
 
-    func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
+    public func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
         let label = (view as? UILabel) ?? UILabel()
         label.textAlignment = .center
         label.attributedText = rowText(row, inComponent: component,
@@ -159,7 +160,7 @@ extension RoomSchedulePicker: UIPickerViewDataSource, UIPickerViewDelegate {
         return label
     }
 
-    func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
+    public func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
         for index in 0..<columns[component].items.count {
             styleRow(index, inComponent: component, on: pickerView)
         }

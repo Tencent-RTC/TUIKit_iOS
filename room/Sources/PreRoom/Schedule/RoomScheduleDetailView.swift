@@ -3,12 +3,11 @@ import Combine
 import SnapKit
 import UIKit
 
-final class RoomScheduledDetailView: UIView {
+final class RoomScheduleDetailView: UIView {
 
     weak var routerContext: RouterContext?
-
     private let roomID: String
-    private let navigation = RoomScheduleNavigationBar()
+    private let navigation = RoomNavigationBar()
     private let roomNameLabel = UILabel()
     private let hostAvatar = RoomAvatar()
     private let hostNameLabel = UILabel()
@@ -25,10 +24,13 @@ final class RoomScheduledDetailView: UIView {
     private let passwordLabel = UILabel()
     private let copyInviteButton = UIButton(type: .custom)
     private let enterButton = UIButton(type: .custom)
+
     private var roomInfo: RoomInfo?
     private var attendees: [RoomUser] = []
+    private var allMembers: [RoomUser] = []
     private var cancellableSet = Set<AnyCancellable>()
     private var popover: RoomPopover?
+    private var memberList: RoomSelectedUserListView?
     private var requestGeneration = 0
     private var isLoadingRoomInfo = false
     private var isCancelling = false
@@ -37,6 +39,7 @@ final class RoomScheduledDetailView: UIView {
     init(roomID: String, roomInfo: RoomInfo? = nil) {
         self.roomID = roomID
         self.roomInfo = roomInfo
+        self.attendees = roomInfo?.scheduleAttendees ?? []
         super.init(frame: .zero)
         setupViews()
         setupConstraints()
@@ -49,7 +52,9 @@ final class RoomScheduledDetailView: UIView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -58,6 +63,7 @@ final class RoomScheduledDetailView: UIView {
             requestGeneration += 1
             isLoadingRoomInfo = false
             closeMenu()
+            memberList?.dismiss()
             return
         }
         setupStoreBindings()
@@ -82,6 +88,7 @@ final class RoomScheduledDetailView: UIView {
         addSubview(navigation)
         let scrollView = UIScrollView()
         scrollView.showsVerticalScrollIndicator = false
+        scrollView.delaysContentTouches = false
         addSubview(scrollView)
         let contentStack = UIStackView()
         contentStack.axis = .vertical
@@ -96,7 +103,7 @@ final class RoomScheduledDetailView: UIView {
         infoCard.addArrangedSubview(makeMembersRow())
         let invitationCard = makeCard()
         configureCopyButton(roomIDCopyButton, action: #selector(copyRoomID))
-        let roomIDRow = makeValueRow(title: RoomKitResources.localizedString("roomkit.invitation_room_id"), valueLabel: roomIDLabel, copyButton: roomIDCopyButton)
+        let roomIDRow = makeValueRow(title: RoomKitResources.localizedString("roomkit.room_info.room_id"), valueLabel: roomIDLabel, copyButton: roomIDCopyButton)
         invitationCard.addArrangedSubview(roomIDRow)
         configurePasswordRow()
         invitationCard.addArrangedSubview(passwordRow)
@@ -119,6 +126,7 @@ final class RoomScheduledDetailView: UIView {
 
     private func setupStyles() {
         backgroundColor = .roomKitBgCanvas
+        membersControl.isHidden = true
         hostAvatar.snp.makeConstraints { $0.size.equalTo(24) }
         memberAvatarStack.axis = .horizontal
         memberAvatarStack.spacing = -6
@@ -216,7 +224,7 @@ final class RoomScheduledDetailView: UIView {
         hostStack.axis = .horizontal
         hostStack.alignment = .center
         hostStack.spacing = 4
-        row.addArrangedSubview(makeTitleLabel(RoomKitResources.localizedString("roomkit.calendar_owner")))
+        row.addArrangedSubview(makeTitleLabel(RoomKitResources.localizedString("roomkit.common.host")))
         row.addArrangedSubview(hostStack)
         row.snp.makeConstraints { $0.height.equalTo(56) }
         return row
@@ -235,7 +243,7 @@ final class RoomScheduledDetailView: UIView {
         valueStack.snp.makeConstraints { $0.leading.equalTo(titleLabel.snp.trailing).offset(16); $0.centerY.equalToSuperview() }
         chevron.snp.makeConstraints { $0.leading.equalTo(valueStack.snp.trailing).offset(4); $0.trailing.centerY.equalToSuperview(); $0.size.equalTo(16) }
         membersControl.snp.makeConstraints { $0.height.equalTo(56) }
-        membersControl.addTarget(self, action: #selector(openAttendees), for: .touchUpInside)
+        membersControl.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openAttendees)))
         return membersControl
     }
 
@@ -259,44 +267,31 @@ final class RoomScheduledDetailView: UIView {
         let generation = requestGeneration
         RoomStore.shared.getRoomInfo(roomID: roomID) { [weak self] result in
             DispatchQueue.main.async {
+                if case .failure(let error) = result { ErrorLocalized.showError(code: error.code, message: error.message) }
                 guard let self, generation == self.requestGeneration else { return }
                 self.isLoadingRoomInfo = false
-                guard self.window != nil else { return }
-                switch result {
-                case .success(let info):
-                    self.roomInfo = info
-                    self.attendees = info.scheduleAttendees
-                    self.updateRoomInfo()
-                    self.loadAttendees(generation)
-                case .failure(let error): ErrorLocalized.showError(code: error.code, message: error.message)
-                }
+                guard self.window != nil, case .success(let info) = result else { return }
+                self.roomInfo = info
+                self.attendees = info.scheduleAttendees
+                self.updateRoomInfo()
+                self.loadAttendees(generation)
             }
         }
     }
 
     private func loadAttendees(_ generation: Int) {
-        var allAttendees: [RoomUser] = []
-        var cursors = Set<String>()
-        func loadPage(_ cursor: String?) {
-            RoomStore.shared.getScheduledAttendees(roomID: roomID, cursor: cursor) { [weak self] result in
-                DispatchQueue.main.async {
-                    guard let self, self.window != nil, generation == self.requestGeneration, !self.isCancelling else { return }
-                    switch result {
-                    case .success((let users, let nextCursor)):
-                        allAttendees.append(contentsOf: users)
-                        if !nextCursor.isEmpty && cursors.insert(nextCursor).inserted {
-                            loadPage(nextCursor)
-                        } else {
-                            var seen = Set<String>()
-                            self.attendees = allAttendees.filter { seen.insert($0.userID).inserted }
-                            self.updateMembers()
-                        }
-                    case .failure(let error): ErrorLocalized.showError(code: error.code, message: error.message)
-                    }
+        RoomStore.shared.getScheduledAttendees(roomID: roomID, cursor: nil) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self, self.window != nil, generation == self.requestGeneration, !self.isCancelling else { return }
+                switch result {
+                case .success((let users, _)):
+                    self.attendees = users
+                    self.updateMembers()
+                case .failure(let error):
+                    ErrorLocalized.showError(code: error.code, message: error.message)
                 }
             }
         }
-        loadPage(nil)
     }
 
     private func updateRoomInfo() {
@@ -306,10 +301,10 @@ final class RoomScheduledDetailView: UIView {
         hostAvatar.text = info.roomOwner.displayName
         hostAvatar.url = info.roomOwner.avatarURL
         hostNameLabel.text = info.roomOwner.displayName
-        startTimeLabel.text = ScheduleFormatter.formatDateTime(start)
-        durationLabel.text = ScheduleFormatter.formatDuration(ScheduleTime.durationMinutes(startSeconds: info.scheduledStartTime, endSeconds: info.scheduledEndTime))
-        timeZoneLabel.text = ScheduleFormatter.formatTimeZone(ScheduleTime.currentTimeZoneValue(date: start))
-        roomIDLabel.text = ScheduleFormatter.formatRoomID(roomID)
+        startTimeLabel.text = RoomScheduleUtil.formatDateTime(start)
+        durationLabel.text = RoomScheduleUtil.formatDuration(RoomScheduleUtil.durationMinutes(startSeconds: info.scheduledStartTime, endSeconds: info.scheduledEndTime))
+        timeZoneLabel.text = RoomScheduleUtil.formatTimeZone(RoomScheduleUtil.currentTimeZoneValue(date: start))
+        roomIDLabel.text = RoomScheduleUtil.formatRoomID(roomID)
         let hasPassword = !(info.password ?? "").isEmpty
         passwordRow.isHidden = !hasPassword
         passwordRow.snp.updateConstraints { $0.height.equalTo(hasPassword ? 56 : 0) }
@@ -320,20 +315,10 @@ final class RoomScheduledDetailView: UIView {
 
     private func updateMembers() {
         guard let info = roomInfo else { return }
-        let allMembers = [info.roomOwner] + attendees.filter { $0.userID != info.roomOwner.userID }
+        allMembers = [info.roomOwner] + attendees.filter { $0.userID != info.roomOwner.userID }
         membersControl.isHidden = allMembers.count <= 1
         membersControl.snp.updateConstraints { $0.height.equalTo(allMembers.count <= 1 ? 0 : 56) }
-        memberAvatarStack.arrangedSubviews.forEach {
-            memberAvatarStack.removeArrangedSubview($0)
-            $0.removeFromSuperview()
-        }
-        for user in allMembers.prefix(3) {
-            let avatar = RoomAvatar()
-            avatar.text = user.displayName
-            avatar.url = user.avatarURL
-            avatar.snp.makeConstraints { $0.size.equalTo(24) }
-            memberAvatarStack.addArrangedSubview(avatar)
-        }
+        memberAvatarStack.setAvatars(Array(allMembers.prefix(3)), size: 24)
         membersCountLabel.text = RoomKitResources.localizedFormat(
             allMembers.count > 3 ? "roomkit.schedule_members_more" : "roomkit.schedule_members_count", String(allMembers.count))
     }
@@ -425,8 +410,8 @@ final class RoomScheduledDetailView: UIView {
     }
 
     @objc private func copyRoomID() { copyField(roomID, button: roomIDCopyButton) }
-    @objc private func copyPassword() { copyField(roomInfo?.password ?? "", button: passwordCopyButton) }
 
+    @objc private func copyPassword() { copyField(roomInfo?.password ?? "", button: passwordCopyButton) }
     private func copyField(_ text: String, button: UIButton) {
         guard !text.isEmpty else { return }
         UIPasteboard.general.string = text
@@ -449,12 +434,14 @@ final class RoomScheduledDetailView: UIView {
 
     @objc private func copyInvitation() {
         guard let info = roomInfo else { return }
-        UIPasteboard.general.string = ScheduleFormatter.invitationText(info)
+        UIPasteboard.general.string = RoomScheduleUtil.invitationText(info, roomID: roomID)
         RoomToast.show(RoomKitResources.localizedString("roomkit.pre_room_invite_copied"))
     }
 
     @objc private func openAttendees() {
-        routerContext?.push(RoomScheduleAttendeesViewController(roomID: roomID), animated: true)
+        guard let info = roomInfo else { return }
+        memberList = RoomSelectedUserListView(members: allMembers, hostID: info.roomOwner.userID)
+        memberList?.show(in: self)
     }
 
     @objc private func enterRoom() {
@@ -490,5 +477,7 @@ private final class RoomScheduleMenuButton: UIButton {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 }

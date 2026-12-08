@@ -6,9 +6,8 @@ import UIKit
 final class RoomScheduleView: UIView {
 
     weak var routerContext: RouterContext?
-
     private let roomID: String
-    private let navigation = RoomScheduleNavigationBar()
+    private let navigation = RoomNavigationBar()
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let nameInput = UITextField()
@@ -27,8 +26,9 @@ final class RoomScheduleView: UIView {
     private let microphoneSwitch = UISwitch()
     private let cameraSwitch = UISwitch()
     private let submitButton = UIButton(type: .custom)
-    private let wheelPicker = RoomSchedulePicker()
-    private let userPicker = RoomScheduleUserPicker()
+    private let wheelPicker = RoomWheelPicker()
+    private let userPicker = RoomUserPicker()
+
     private var cancellableSet = Set<AnyCancellable>()
     private var editingRoomInfo: RoomInfo?
     private var startTime = Date()
@@ -53,7 +53,9 @@ final class RoomScheduleView: UIView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -117,6 +119,7 @@ final class RoomScheduleView: UIView {
     private func setupStyles() {
         backgroundColor = .roomKitBgCanvas
         scrollView.showsVerticalScrollIndicator = false
+        scrollView.delaysContentTouches = false
         scrollView.keyboardDismissMode = .onDrag
         contentStack.axis = .vertical
         contentStack.spacing = 12
@@ -138,6 +141,7 @@ final class RoomScheduleView: UIView {
         [passwordSwitch, microphoneSwitch, cameraSwitch].forEach {
             $0.onTintColor = .roomKitAccent
             $0.transform = CGAffineTransform(scaleX: 0.78, y: 0.78)
+            $0.addTarget(self, action: #selector(handleSwitchChanged), for: .valueChanged)
         }
         submitButton.titleLabel?.font = .systemFont(ofSize: 15)
         submitButton.setTitleColor(.roomKitFgOnAccent, for: .normal)
@@ -286,9 +290,9 @@ final class RoomScheduleView: UIView {
     }
 
     private func resetForm() {
-        startTime = ScheduleTime.defaultStartTime()
+        startTime = RoomScheduleUtil.defaultStartTime()
         durationMinutes = 60
-        timeZoneValue = ScheduleTime.currentTimeZoneValue()
+        timeZoneValue = RoomScheduleUtil.currentTimeZoneValue()
         attendees = []
         originalAttendeeIDs = []
         nameInput.text = defaultRoomName()
@@ -311,13 +315,11 @@ final class RoomScheduleView: UIView {
         let generation = loadGeneration
         RoomStore.shared.getRoomInfo(roomID: roomID) { [weak self] result in
             DispatchQueue.main.async {
+                if case .failure(let error) = result { ErrorLocalized.showError(code: error.code, message: error.message) }
                 guard let self, generation == self.loadGeneration else { return }
                 self.isLoadingRoomInfo = false
-                guard self.window != nil else { return }
-                switch result {
-                case .success(let info): self.fillFromRoomInfo(info)
-                case .failure(let error): ErrorLocalized.showError(code: error.code, message: error.message)
-                }
+                guard self.window != nil, case .success(let info) = result else { return }
+                self.fillFromRoomInfo(info)
             }
         }
     }
@@ -327,8 +329,8 @@ final class RoomScheduleView: UIView {
         editingRoomInfo = info
         nameInput.text = info.roomName
         startTime = Date(timeIntervalSince1970: TimeInterval(info.scheduledStartTime))
-        durationMinutes = ScheduleTime.durationMinutes(startSeconds: info.scheduledStartTime, endSeconds: info.scheduledEndTime)
-        timeZoneValue = ScheduleTime.currentTimeZoneValue(date: startTime)
+        durationMinutes = RoomScheduleUtil.durationMinutes(startSeconds: info.scheduledStartTime, endSeconds: info.scheduledEndTime)
+        timeZoneValue = RoomScheduleUtil.currentTimeZoneValue(date: startTime)
         attendees = info.scheduleAttendees.filter { $0.userID != localUserID() }
         originalAttendeeIDs = Set(info.scheduleAttendees.map { $0.userID })
         isLoadingAttendees = true
@@ -342,31 +344,21 @@ final class RoomScheduleView: UIView {
 
     private func loadAttendees() {
         let generation = loadGeneration
-        var allAttendees: [RoomUser] = []
-        var cursors = Set<String>()
-        func loadPage(_ cursor: String?) {
-            RoomStore.shared.getScheduledAttendees(roomID: roomID, cursor: cursor) { [weak self] result in
-                DispatchQueue.main.async {
-                    guard let self, self.window != nil, generation == self.loadGeneration else { return }
-                    switch result {
-                    case .success((let users, let nextCursor)):
-                        allAttendees.append(contentsOf: users)
-                        if !nextCursor.isEmpty && cursors.insert(nextCursor).inserted {
-                            loadPage(nextCursor)
-                        } else {
-                            self.attendees = allAttendees.filter { $0.userID != self.localUserID() }
-                            self.originalAttendeeIDs = Set(allAttendees.map { $0.userID })
-                            self.finishAttendeesLoading()
-                            self.updateMembers()
-                        }
-                    case .failure(let error):
-                        self.finishAttendeesLoading()
-                        ErrorLocalized.showError(code: error.code, message: error.message)
-                    }
+        RoomStore.shared.getScheduledAttendees(roomID: roomID, cursor: nil) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self, self.window != nil, generation == self.loadGeneration else { return }
+                switch result {
+                case .success((let users, _)):
+                    self.attendees = users.filter { $0.userID != self.localUserID() }
+                    self.originalAttendeeIDs = Set(users.map { $0.userID })
+                    self.finishAttendeesLoading()
+                    self.updateMembers()
+                case .failure(let error):
+                    self.finishAttendeesLoading()
+                    ErrorLocalized.showError(code: error.code, message: error.message)
                 }
             }
         }
-        loadPage(nil)
     }
 
     private func finishAttendeesLoading() {
@@ -376,9 +368,9 @@ final class RoomScheduleView: UIView {
     }
 
     private func updateForm() {
-        startTimeLabel.text = ScheduleFormatter.formatDateTime(startTime, timeZone: ScheduleTime.timeZone(timeZoneValue))
-        durationLabel.text = ScheduleFormatter.formatDuration(durationMinutes)
-        timeZoneLabel.text = ScheduleFormatter.formatTimeZone(timeZoneValue)
+        startTimeLabel.text = RoomScheduleUtil.formatDateTime(startTime, timeZone: RoomScheduleUtil.timeZone(timeZoneValue))
+        durationLabel.text = RoomScheduleUtil.formatDuration(durationMinutes)
+        timeZoneLabel.text = RoomScheduleUtil.formatTimeZone(timeZoneValue)
         updateMembers()
     }
 
@@ -389,40 +381,29 @@ final class RoomScheduleView: UIView {
         membersCountLabel.isHidden = !hasAttendees
         guard hasAttendees else { return }
         let allMembers = [localRoomUser()] + attendees
-        memberAvatarStack.arrangedSubviews.forEach {
-            memberAvatarStack.removeArrangedSubview($0)
-            $0.removeFromSuperview()
-        }
-        for user in allMembers.prefix(3) {
-            let avatar = RoomAvatar()
-            avatar.text = user.displayName
-            avatar.url = user.avatarURL
-            avatar.snp.makeConstraints { $0.size.equalTo(24) }
-            memberAvatarStack.addArrangedSubview(avatar)
-        }
+        memberAvatarStack.setAvatars(Array(allMembers.prefix(3)), size: 24)
         let key = allMembers.count > 3 ? "roomkit.schedule_members_more" : "roomkit.schedule_members_count"
         membersCountLabel.text = RoomKitResources.localizedFormat(key, String(allMembers.count))
     }
 
     @objc private func showStartTimePicker() {
-        let currentDate = ScheduleTime.dateValue(startTime, timeZone: ScheduleTime.timeZone(timeZoneValue))
-        let dates = Array(Set(ScheduleTime.dateOptions(timeZone: ScheduleTime.timeZone(timeZoneValue)) + [currentDate])).sorted()
-        let currentHour = ScheduleTime.hour(startTime, timeZoneValue: timeZoneValue)
-        let currentMinute = ScheduleTime.minute(startTime, timeZoneValue: timeZoneValue)
+        let currentDate = RoomScheduleUtil.dateValue(startTime, timeZone: RoomScheduleUtil.timeZone(timeZoneValue))
+        let dates = Array(Set(RoomScheduleUtil.dateOptions(timeZone: RoomScheduleUtil.timeZone(timeZoneValue)) + [currentDate])).sorted()
+        let current = RoomScheduleUtil.hourAndMinute(startTime, timeZoneValue: timeZoneValue)
         let columns = [
-            RoomSchedulePicker.Column(items: dates.map {
-                RoomSchedulePicker.Item(value: $0, label: ScheduleFormatter.formatPickerDate($0, timeZoneValue: timeZoneValue))
+            RoomWheelPicker.Column(items: dates.map {
+                RoomWheelPicker.Item(value: $0, label: RoomScheduleUtil.formatPickerDate($0, timeZoneValue: timeZoneValue))
             }, selectedValue: currentDate, flex: 1.45),
-            RoomSchedulePicker.Column(items: (0..<24).map {
-                RoomSchedulePicker.Item(value: String($0), label: String(format: "%02d", $0))
-            }, selectedValue: String(currentHour), flex: 0.7, suffix: RoomKitResources.localizedString("roomkit.schedule_hour_unit")),
-            RoomSchedulePicker.Column(items: stride(from: 0, through: 55, by: 5).map {
-                RoomSchedulePicker.Item(value: String($0), label: String(format: "%02d", $0))
-            }, selectedValue: String(currentMinute / 5 * 5), flex: 0.7, suffix: RoomKitResources.localizedString("roomkit.schedule_minute_unit")),
+            RoomWheelPicker.Column(items: (0..<24).map {
+                RoomWheelPicker.Item(value: String($0), label: String(format: "%02d", $0))
+            }, selectedValue: String(current.hour), flex: 0.7, suffix: RoomKitResources.localizedString("roomkit.schedule_hour_unit")),
+            RoomWheelPicker.Column(items: stride(from: 0, through: 55, by: 5).map {
+                RoomWheelPicker.Item(value: String($0), label: String(format: "%02d", $0))
+            }, selectedValue: String(current.minute / 5 * 5), flex: 0.7, suffix: RoomKitResources.localizedString("roomkit.schedule_minute_unit")),
         ]
         wheelPicker.onConfirm = { [weak self] values in
             guard let self else { return }
-            let picked = ScheduleTime.date(values[0], hour: Int(values[1]) ?? 0, minute: Int(values[2]) ?? 0, timeZoneValue: self.timeZoneValue)
+            let picked = RoomScheduleUtil.date(values[0], hour: Int(values[1]) ?? 0, minute: Int(values[2]) ?? 0, timeZoneValue: self.timeZoneValue)
             guard picked > Date() else {
                 RoomToast.show(RoomKitResources.localizedString("roomkit.schedule_start_before_now"))
                 return
@@ -434,9 +415,9 @@ final class RoomScheduleView: UIView {
     }
 
     @objc private func showDurationPicker() {
-        let options = Array(Set(ScheduleTime.durationOptions + [durationMinutes])).sorted()
-        let column = RoomSchedulePicker.Column(items: options.map {
-            RoomSchedulePicker.Item(value: String($0), label: ScheduleFormatter.formatDuration($0))
+        let options = Array(Set(RoomScheduleUtil.durationOptions + [durationMinutes])).sorted()
+        let column = RoomWheelPicker.Column(items: options.map {
+            RoomWheelPicker.Item(value: String($0), label: RoomScheduleUtil.formatDuration($0))
         }, selectedValue: String(durationMinutes))
         wheelPicker.onConfirm = { [weak self] values in
             self?.durationMinutes = Int(values[0]) ?? 60
@@ -446,17 +427,16 @@ final class RoomScheduleView: UIView {
     }
 
     @objc private func showTimeZonePicker() {
-        let values = ScheduleTime.timeZones.contains(timeZoneValue) ? ScheduleTime.timeZones : ScheduleTime.timeZones + [timeZoneValue]
-        let column = RoomSchedulePicker.Column(items: values.map {
-            RoomSchedulePicker.Item(value: $0, label: ScheduleFormatter.formatTimeZone($0))
+        let values = RoomScheduleUtil.timeZones.contains(timeZoneValue) ? RoomScheduleUtil.timeZones : RoomScheduleUtil.timeZones + [timeZoneValue]
+        let column = RoomWheelPicker.Column(items: values.map {
+            RoomWheelPicker.Item(value: $0, label: RoomScheduleUtil.formatTimeZone($0))
         }, selectedValue: timeZoneValue)
         wheelPicker.onConfirm = { [weak self] selected in
             guard let self else { return }
-            let date = ScheduleTime.dateValue(self.startTime, timeZone: ScheduleTime.timeZone(self.timeZoneValue))
-            let hour = ScheduleTime.hour(self.startTime, timeZoneValue: self.timeZoneValue)
-            let minute = ScheduleTime.minute(self.startTime, timeZoneValue: self.timeZoneValue)
+            let date = RoomScheduleUtil.dateValue(self.startTime, timeZone: RoomScheduleUtil.timeZone(self.timeZoneValue))
+            let wallClock = RoomScheduleUtil.hourAndMinute(self.startTime, timeZoneValue: self.timeZoneValue)
             self.timeZoneValue = selected[0]
-            self.startTime = ScheduleTime.date(date, hour: hour, minute: minute, timeZoneValue: self.timeZoneValue)
+            self.startTime = RoomScheduleUtil.date(date, hour: wallClock.hour, minute: wallClock.minute, timeZoneValue: self.timeZoneValue)
             self.updateForm()
         }
         wheelPicker.show(title: RoomKitResources.localizedString("roomkit.schedule_timezone"), columns: [column], in: self)
@@ -474,9 +454,11 @@ final class RoomScheduleView: UIView {
         }
     }
 
+    @objc private func handleSwitchChanged() { endEditing(true) }
+
     @objc private func handleNameChanged() {
-        guard let text = nameInput.text, text.count > 64 else { return }
-        nameInput.text = String(text.prefix(64))
+        guard let text = nameInput.text, text.count > 15 else { return }
+        nameInput.text = String(text.prefix(15))
     }
 
     @objc private func handlePasswordChanged() {
@@ -490,8 +472,8 @@ final class RoomScheduleView: UIView {
         if editingRoomInfo?.roomStatus == .running { return }
         let roomName = nameInput.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
             ? nameInput.text!.trimmingCharacters(in: .whitespacesAndNewlines) : defaultRoomName()
-        guard roomName.count <= 64 else {
-            RoomToast.show(RoomKitResources.localizedFormat("roomkit.schedule_error_topic", "1", "64"))
+        guard roomName.count <= 15 else {
+            RoomToast.show(RoomKitResources.localizedFormat("roomkit.schedule_error_topic", "1", "15"))
             return
         }
         let password = passwordSwitch.isOn ? passwordInput.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
@@ -520,7 +502,7 @@ final class RoomScheduleView: UIView {
                 guard let self, self.window != nil else { return }
                 switch result {
                 case .success:
-                    let detail = RoomScheduledDetailViewController(
+                    let detail = RoomScheduleDetailViewController(
                         roomID: createdRoomID, roomInfo: self.createdRoomInfo(options: options))
                     if let navigation = (self.routerContext as? UIViewController)?.navigationController {
                         navigation.popViewController(animated: false)
@@ -536,7 +518,7 @@ final class RoomScheduleView: UIView {
 
     private func updateRoom(roomName: String, original: RoomInfo) {
         let options = buildOptions(roomName: roomName, password: "")
-        let flags = ScheduleTime.modifyFlags(
+        let flags = RoomScheduleUtil.modifyFlags(
             original: original, roomName: roomName,
             startTime: options.scheduleStartTime, endTime: options.scheduleEndTime)
         let updatedIDs = Set(attendees.map { $0.userID })
@@ -635,7 +617,8 @@ final class RoomScheduleView: UIView {
     }
 
     private func defaultRoomName() -> String {
-        RoomKitResources.localizedFormat("roomkit.schedule_default_topic", LoginStore.shared.state.value.loginUserInfo?.displayName ?? "")
+        let name = RoomKitResources.localizedFormat("roomkit.schedule_default_topic", LoginStore.shared.state.value.loginUserInfo?.displayName ?? "")
+        return String(name.prefix(15))
     }
 
     private func localUserID() -> String { LoginStore.shared.state.value.loginUserInfo?.userID ?? "" }
@@ -650,6 +633,7 @@ final class RoomScheduleView: UIView {
     }
 
     @objc private func handleBackgroundTap() { endEditing(true) }
+
     @objc private func back() { routerContext?.pop(animated: true) }
 }
 

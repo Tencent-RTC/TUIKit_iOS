@@ -453,6 +453,23 @@
         }
       }
     },
+    "roomkit.common.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确定"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm"
+          }
+        }
+      }
+    },
     "roomkit.common.copied": {
       "extractionState": "manual",
       "localizations": {
@@ -483,6 +500,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "This feature is in development"
+          }
+        }
+      }
+    },
+    "roomkit.common.host": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持人"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host"
           }
         }
       }
@@ -963,23 +997,6 @@
         }
       }
     },
-    "roomkit.invitation_link": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "会议链接"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meeting link"
-          }
-        }
-      }
-    },
     "roomkit.join.confirm": {
       "extractionState": "manual",
       "localizations": {
@@ -1031,23 +1048,6 @@
         }
       }
     },
-    "roomkit.join.wrong_password": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "密码错误，请重新输入"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Incorrect password. Please try again."
-          }
-        }
-      }
-    },
     "roomkit.login.logged_in": {
       "extractionState": "manual",
       "localizations": {
@@ -1095,23 +1095,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speaker"
-          }
-        }
-      }
-    },
-    "roomkit.main.captions": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "字幕"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Captions"
           }
         }
       }
@@ -1214,23 +1197,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Left the meeting"
-          }
-        }
-      }
-    },
-    "roomkit.main.record": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "录制"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Record"
           }
         }
       }
@@ -1694,23 +1660,6 @@
         }
       }
     },
-    "roomkit.participants.audio_disable": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭麦克风"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn off microphone"
-          }
-        }
-      }
-    },
     "roomkit.participants.cam_close": {
       "extractionState": "manual",
       "localizations": {
@@ -1877,23 +1826,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear search"
-          }
-        }
-      }
-    },
-    "roomkit.participants.confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确定"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm"
           }
         }
       }
@@ -2149,23 +2081,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turned off %@'s microphone"
-          }
-        }
-      }
-    },
-    "roomkit.participants.owner": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主持人"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Host"
           }
         }
       }
@@ -2642,23 +2557,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ask to turn on camera"
-          }
-        }
-      }
-    },
-    "roomkit.participants.video_disable": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭摄像头"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Turn off camera"
           }
         }
       }
@@ -3343,23 +3241,6 @@
         }
       }
     },
-    "roomkit.room_view.admin": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理员"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Admin"
-          }
-        }
-      }
-    },
     "roomkit.room_view.flip_camera": {
       "extractionState": "manual",
       "localizations": {
@@ -3373,23 +3254,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Flip camera"
-          }
-        }
-      }
-    },
-    "roomkit.room_view.me": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Me"
           }
         }
       }
@@ -3878,27 +3742,6 @@
         "en": { "stringUnit": { "state": "translated", "value": "中文(Chinese)" } }
       }
     },
-    "roomkit_caption_enable_bilingual": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "开启双语字幕" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Bilingual captions" } }
-      }
-    },
-    "roomkit_caption_jump_latest": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "回到最新" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Back to latest" } }
-      }
-    },
-    "roomkit_caption_no_data": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无转写内容" } },
-        "en": { "stringUnit": { "state": "translated", "value": "No transcript yet" } }
-      }
-    },
     "roomkit_caption_search_native": {
       "extractionState": "manual",
       "localizations": {
@@ -3911,20 +3754,6 @@
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "字幕显示双语" } },
         "en": { "stringUnit": { "state": "translated", "value": "Show bilingual captions" } }
-      }
-    },
-    "roomkit_room_common_back": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "返回" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Back" } }
-      }
-    },
-    "roomkit_caption_settings_native": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "字幕设置" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Caption settings" } }
       }
     },
     "roomkit_caption_source_language": {
@@ -4018,27 +3847,6 @@
         "en": { "stringUnit": { "state": "translated", "value": "No matching transcript" } }
       }
     },
-    "roomkit_caption_empty": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无转写内容" } },
-        "en": { "stringUnit": { "state": "translated", "value": "No transcript yet" } }
-      }
-    },
-    "roomkit_caption_back_latest": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "回到最新" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Back to latest" } }
-      }
-    },
-    "roomkit_caption_bilingual": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "开启双语字幕" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Bilingual captions" } }
-      }
-    },
     "roomkit.calendar_empty_day": {
       "extractionState": "manual",
       "localizations": {
@@ -4067,13 +3875,6 @@
         "en": { "stringUnit": { "state": "translated", "value": "Fri" } }
       }
     },
-    "roomkit.calendar_join": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "加入" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Join" } }
-      }
-    },
     "roomkit.calendar_loading": {
       "extractionState": "manual",
       "localizations": {
@@ -4093,20 +3894,6 @@
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "周一" } },
         "en": { "stringUnit": { "state": "translated", "value": "Mon" } }
-      }
-    },
-    "roomkit.calendar_more": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "更多" } },
-        "en": { "stringUnit": { "state": "translated", "value": "More" } }
-      }
-    },
-    "roomkit.calendar_owner": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "主持人" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Host" } }
       }
     },
     "roomkit.calendar_sat": {
@@ -4193,20 +3980,6 @@
         "en": { "stringUnit": { "state": "translated", "value": "Wed" } }
       }
     },
-    "roomkit.invitation_link": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议链接" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Link" } }
-      }
-    },
-    "roomkit.invitation_room_id": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议号" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Meeting ID" } }
-      }
-    },
     "roomkit.invitation_room_name": {
       "extractionState": "manual",
       "localizations": {
@@ -4226,13 +3999,6 @@
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "添加" } },
         "en": { "stringUnit": { "state": "translated", "value": "Add" } }
-      }
-    },
-    "roomkit.pre_room_back": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "返回" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Back" } }
       }
     },
     "roomkit.pre_room_copy_invite": {
@@ -4277,18 +4043,11 @@
         "en": { "stringUnit": { "state": "translated", "value": "Save" } }
       }
     },
-    "roomkit.schedule_attendee_empty": {
+    "roomkit.user_picker_search_empty": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "未找到相关联系人" } },
         "en": { "stringUnit": { "state": "translated", "value": "No matching contacts" } }
-      }
-    },
-    "roomkit.schedule_cancel": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "取消" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Cancel" } }
       }
     },
     "roomkit.schedule_default_topic": {
@@ -4389,7 +4148,7 @@
         "en": { "stringUnit": { "state": "translated", "value": "Participants" } }
       }
     },
-    "roomkit.schedule_participants_title": {
+    "roomkit.selected_user_list_title": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "参与成员（%@）" } },
@@ -4410,7 +4169,7 @@
         "en": { "stringUnit": { "state": "translated", "value": "Enter a 6-digit password" } }
       }
     },
-    "roomkit.schedule_pick_contacts": {
+    "roomkit.user_picker_pick_contacts": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "选择联系人" } },
@@ -4459,14 +4218,7 @@
         "en": { "stringUnit": { "state": "translated", "value": "Give the meeting a name…" } }
       }
     },
-    "roomkit.schedule_done": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "确定" } },
-        "en": { "stringUnit": { "state": "translated", "value": "Confirm" } }
-      }
-    },
-    "roomkit.schedule_confirm_with_count": {
+    "roomkit.user_picker_confirm_with_count": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "确定 (%@)" } },
@@ -4508,28 +4260,28 @@
         "en": { "stringUnit": { "state": "translated", "value": "Copy failed" } }
       }
     },
-    "roomkit.schedule_selected_count": {
+    "roomkit.user_picker_selected_count": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "已选 %@ 人" } },
         "en": { "stringUnit": { "state": "translated", "value": "%@ selected" } }
       }
     },
-    "roomkit.schedule_remove": {
+    "roomkit.user_picker_remove": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "移除" } },
         "en": { "stringUnit": { "state": "translated", "value": "Remove" } }
       }
     },
-    "roomkit.schedule_no_contacts": {
+    "roomkit.user_picker_no_contacts": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "暂无数据" } },
         "en": { "stringUnit": { "state": "translated", "value": "No data" } }
       }
     },
-    "roomkit.schedule_no_members": {
+    "roomkit.selected_user_list_empty": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "未找到相关成员" } },

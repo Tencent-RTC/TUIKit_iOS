@@ -3,7 +3,7 @@ import Combine
 import SnapKit
 import UIKit
 
-final class RoomScheduleUserPicker: NSObject {
+final class RoomUserPicker: NSObject {
 
     var onConfirm: (([RoomUser]) -> Void)?
 
@@ -22,6 +22,7 @@ final class RoomScheduleUserPicker: NSObject {
     private let tableView = UITableView(frame: .zero, style: .plain)
     private let emptyStack = UIStackView()
     private let emptyLabel = UILabel()
+
     private var cancellableSet = Set<AnyCancellable>()
     private var selected: [RoomUser] = []
     private var contacts: [RoomUser] = []
@@ -69,12 +70,13 @@ final class RoomScheduleUserPicker: NSObject {
     }
 
     private func setupContent() {
-        cancelButton.setTitle(RoomKitResources.localizedString("roomkit.schedule_cancel"), for: .normal)
+        cancelButton.setTitle(RoomKitResources.localizedString("roomkit.common.cancel"), for: .normal)
         cancelButton.setTitleColor(.roomKitFgSecondary, for: .normal)
         cancelButton.titleLabel?.font = .systemFont(ofSize: 13)
         cancelButton.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
         cancelButton.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
-        backButton.setImage(RoomKitResources.image(named: "roomkit_icon_back"), for: .normal)
+        backButton.setImage(RoomKitResources.image(named: "roomkit_icon_back_small"), for: .normal)
+        backButton.tintColor = .roomKitFgSecondary
         backButton.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
         titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         titleLabel.textColor = .roomKitFgPrimary
@@ -137,18 +139,13 @@ final class RoomScheduleUserPicker: NSObject {
         tableView.separatorStyle = .none
         tableView.rowHeight = 50
         tableView.keyboardDismissMode = .onDrag
-        tableView.register(RoomScheduleContactCell.self, forCellReuseIdentifier: RoomScheduleContactCell.reuseIdentifier)
+        tableView.register(RoomUserPickerCell.self, forCellReuseIdentifier: RoomUserPickerCell.reuseIdentifier)
         tableView.dataSource = self
         tableView.delegate = self
-        let emptyArt = UIImageView(image: RoomKitResources.image(named: "roomkit_illustration_agenda_empty"))
-        emptyArt.contentMode = .scaleAspectFit
-        emptyArt.snp.makeConstraints { $0.size.equalTo(CGSize(width: 120, height: 96)) }
-        emptyLabel.font = .systemFont(ofSize: 14)
-        emptyLabel.textColor = .roomKitFgSecondary
+        emptyLabel.font = .systemFont(ofSize: 13)
+        emptyLabel.textColor = .roomKitFgTertiary
         emptyStack.axis = .vertical
         emptyStack.alignment = .center
-        emptyStack.spacing = 10
-        emptyStack.addArrangedSubview(emptyArt)
         emptyStack.addArrangedSubview(emptyLabel)
         popup.contentView.addSubview(header)
         popup.contentView.addSubview(searchInput)
@@ -170,7 +167,7 @@ final class RoomScheduleUserPicker: NSObject {
             $0.leading.trailing.equalToSuperview().inset(16)
         }
         tableView.contentInset.bottom = 8
-        emptyStack.snp.makeConstraints { $0.center.equalTo(tableView) }
+        emptyStack.snp.makeConstraints { $0.top.equalTo(tableView).offset(4); $0.leading.trailing.equalToSuperview(); $0.height.equalTo(160) }
         layoutList()
     }
 
@@ -197,15 +194,15 @@ final class RoomScheduleUserPicker: NSObject {
         backButton.isHidden = !isSelectedPage
         cancelButton.contentEdgeInsets.left = isSelectedPage ? 34 : 16
         cancelButton.setTitle(RoomKitResources.localizedString(
-            isSelectedPage ? "roomkit.pre_room_back" : "roomkit.schedule_cancel"), for: .normal)
+            isSelectedPage ? "roomkit.common.back" : "roomkit.common.cancel"), for: .normal)
         titleLabel.text = isSelectedPage
-            ? RoomKitResources.localizedFormat("roomkit.schedule_selected_count", String(selected.count))
-            : RoomKitResources.localizedString("roomkit.schedule_pick_contacts")
+            ? RoomKitResources.localizedFormat("roomkit.user_picker_selected_count", String(selected.count))
+            : RoomKitResources.localizedString("roomkit.user_picker_pick_contacts")
         confirmButton.isHidden = isSelectedPage
         confirmButton.setTitle(
             selected.isEmpty
-                ? RoomKitResources.localizedString("roomkit.schedule_done")
-                : RoomKitResources.localizedFormat("roomkit.schedule_confirm_with_count", String(selected.count)),
+                ? RoomKitResources.localizedString("roomkit.common.confirm")
+                : RoomKitResources.localizedFormat("roomkit.user_picker_confirm_with_count", String(selected.count)),
             for: .normal)
         searchInput.isHidden = isSelectedPage
         layoutList()
@@ -218,18 +215,8 @@ final class RoomScheduleUserPicker: NSObject {
         selectedSummary.isHidden = !visible
         selectedDivider.isHidden = !visible
         selectedSummary.snp.updateConstraints { $0.height.equalTo(visible ? 52 : 0) }
-        selectedCountLabel.text = RoomKitResources.localizedFormat("roomkit.schedule_selected_count", String(selected.count))
-        selectedFacesStack.arrangedSubviews.forEach {
-            selectedFacesStack.removeArrangedSubview($0)
-            $0.removeFromSuperview()
-        }
-        selected.forEach { user in
-            let avatar = RoomAvatar()
-            avatar.text = user.displayName
-            avatar.url = user.avatarURL
-            avatar.snp.makeConstraints { $0.size.equalTo(28) }
-            selectedFacesStack.addArrangedSubview(avatar)
-        }
+        selectedCountLabel.text = RoomKitResources.localizedFormat("roomkit.user_picker_selected_count", String(selected.count))
+        selectedFacesStack.setAvatars(selected, size: 28)
         selectedSummary.layoutIfNeeded()
         selectedFacesScroll.setContentOffset(
             CGPoint(x: max(0, selectedFacesScroll.contentSize.width - selectedFacesScroll.bounds.width), y: 0),
@@ -244,7 +231,7 @@ final class RoomScheduleUserPicker: NSObject {
         tableView.reloadData()
         emptyStack.isHidden = !visibleContacts.isEmpty
         emptyLabel.text = RoomKitResources.localizedString(
-            query.isEmpty ? "roomkit.schedule_no_contacts" : "roomkit.schedule_attendee_empty")
+            query.isEmpty ? "roomkit.user_picker_no_contacts" : "roomkit.user_picker_search_empty")
     }
 
     private func handleContact(_ user: RoomUser) {
@@ -298,13 +285,13 @@ final class RoomScheduleUserPicker: NSObject {
     @objc private func handleSearchChanged() { updateList() }
 }
 
-extension RoomScheduleUserPicker: UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
+extension RoomUserPicker: UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { visibleContacts.count }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: RoomScheduleContactCell.reuseIdentifier, for: indexPath)
-        guard let contactCell = cell as? RoomScheduleContactCell else { return cell }
+        let cell = tableView.dequeueReusableCell(withIdentifier: RoomUserPickerCell.reuseIdentifier, for: indexPath)
+        guard let contactCell = cell as? RoomUserPickerCell else { return cell }
         let user = visibleContacts[indexPath.row]
         contactCell.bind(user, isSelected: selected.contains { $0.userID == user.userID }, isRemoveMode: isSelectedPage)
         return contactCell
@@ -317,5 +304,67 @@ extension RoomScheduleUserPicker: UITableViewDataSource, UITableViewDelegate, UI
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         textField.resignFirstResponder()
         return true
+    }
+}
+
+final class RoomUserPickerCell: UITableViewCell {
+
+    static let reuseIdentifier = "RoomUserPickerCell"
+    private let avatar = RoomAvatar()
+    private let nameLabel = UILabel()
+    private let checkButton = UIButton(type: .custom)
+    private let removeButton = UIButton(type: .custom)
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        avatar.snp.makeConstraints { $0.size.equalTo(32) }
+        nameLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        nameLabel.textColor = .roomKitFgPrimary
+        nameLabel.lineBreakMode = .byTruncatingTail
+        checkButton.layer.cornerRadius = 10
+        checkButton.layer.borderWidth = 1.5
+        checkButton.layer.borderColor = UIColor.roomKitFgPrimary.withAlphaComponent(0.22).cgColor
+        checkButton.tintColor = .white
+        checkButton.setImage(RoomKitResources.image(named: "roomkit_icon_check")?.withRenderingMode(.alwaysTemplate), for: .normal)
+        checkButton.imageEdgeInsets = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        checkButton.isUserInteractionEnabled = false
+        checkButton.snp.makeConstraints { $0.size.equalTo(20) }
+        removeButton.setTitle(RoomKitResources.localizedString("roomkit.user_picker_remove"), for: .normal)
+        removeButton.titleLabel?.font = .systemFont(ofSize: 11)
+        removeButton.setTitleColor(.roomKitFgPrimary, for: .normal)
+        removeButton.backgroundColor = .roomKitBgHover
+        removeButton.layer.cornerRadius = 14
+        removeButton.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
+        removeButton.isUserInteractionEnabled = false
+        removeButton.snp.makeConstraints { $0.height.equalTo(28) }
+        let highlightedView = UIView()
+        highlightedView.backgroundColor = .roomKitBgHover
+        selectedBackgroundView = highlightedView
+        let stack = UIStackView(arrangedSubviews: [avatar, nameLabel, checkButton, removeButton])
+        stack.axis = .horizontal
+        stack.alignment = .center
+        stack.spacing = 10
+        contentView.addSubview(stack)
+        stack.snp.makeConstraints {
+            $0.top.equalToSuperview().offset(8)
+            $0.bottom.equalToSuperview().offset(-10)
+            $0.leading.trailing.equalToSuperview().inset(16)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func bind(_ user: RoomUser, isSelected: Bool, isRemoveMode: Bool) {
+        avatar.text = user.displayName
+        avatar.url = user.avatarURL
+        nameLabel.text = user.displayName
+        checkButton.isHidden = isRemoveMode
+        removeButton.isHidden = !isRemoveMode
+        checkButton.backgroundColor = isSelected ? .roomKitAccent : .clear
+        checkButton.layer.borderColor = (isSelected ? UIColor.roomKitAccent : UIColor.roomKitFgPrimary.withAlphaComponent(0.22)).cgColor
+        checkButton.setImage(isSelected ? RoomKitResources.image(named: "roomkit_icon_check")?.withRenderingMode(.alwaysTemplate) : nil, for: .normal)
     }
 }

@@ -120,7 +120,16 @@ final class RoomScreenShareButton: UIControl {
 extension RoomScreenShareButton {
 
     private var presenter: UIViewController? {
-        routerContext as? UIViewController
+        (routerContext as? UIViewController) ?? Self.viewController(from: self)
+    }
+
+    private static func viewController(from view: UIView) -> UIViewController? {
+        var responder: UIResponder? = view
+        while let next = responder?.next {
+            if let viewController = next as? UIViewController { return viewController }
+            responder = next
+        }
+        return nil
     }
 
     private var screenSharerName: String? {

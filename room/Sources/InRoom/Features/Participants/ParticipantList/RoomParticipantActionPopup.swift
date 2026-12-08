@@ -513,16 +513,16 @@ private extension String {
     static var participantsRename: String { RoomKitResources.localizedString("roomkit.participants.rename") }
     static var participantsRenameDesc: String { RoomKitResources.localizedString("roomkit.participants.rename_desc") }
     static var participantsRenamePlaceholder: String { RoomKitResources.localizedString("roomkit.participants.rename_placeholder") }
-    static var participantsConfirm: String { RoomKitResources.localizedString("roomkit.participants.confirm") }
+    static var participantsConfirm: String { RoomKitResources.localizedString("roomkit.common.confirm") }
     static var participantsTransferOwner: String { RoomKitResources.localizedString("roomkit.participants.transfer_owner") }
     static var participantsTransferOwnerConfirm: String { RoomKitResources.localizedString("roomkit.participants.transfer_owner_confirm") }
     static var participantsMicClose: String { RoomKitResources.localizedString("roomkit.participants.mic_close") }
     static var participantsMicOpen: String { RoomKitResources.localizedString("roomkit.participants.mic_open") }
     static var participantsCamClose: String { RoomKitResources.localizedString("roomkit.participants.cam_close") }
     static var participantsCamOpen: String { RoomKitResources.localizedString("roomkit.participants.cam_open") }
-    static var participantsAudioDisable: String { RoomKitResources.localizedString("roomkit.participants.audio_disable") }
+    static var participantsAudioDisable: String { RoomKitResources.localizedString("roomkit.participants.mic_close") }
     static var participantsAudioAllow: String { RoomKitResources.localizedString("roomkit.participants.audio_allow") }
-    static var participantsVideoDisable: String { RoomKitResources.localizedString("roomkit.participants.video_disable") }
+    static var participantsVideoDisable: String { RoomKitResources.localizedString("roomkit.participants.cam_close") }
     static var participantsVideoAllow: String { RoomKitResources.localizedString("roomkit.participants.video_allow") }
     static var participantsChatMute: String { RoomKitResources.localizedString("roomkit.participants.chat_mute") }
     static var participantsChatUnmute: String { RoomKitResources.localizedString("roomkit.participants.chat_unmute") }

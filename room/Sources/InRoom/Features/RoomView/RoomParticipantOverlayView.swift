@@ -341,7 +341,7 @@ extension RoomParticipantOverlayView {
 
 extension String {
     fileprivate static var roomViewMe: String { RoomKitResources.localizedString("roomkit.participants.me") }
-    fileprivate static var roomViewOwner: String { RoomKitResources.localizedString("roomkit.participants.owner") }
+    fileprivate static var roomViewOwner: String { RoomKitResources.localizedString("roomkit.common.host") }
     fileprivate static var roomViewAdmin: String { RoomKitResources.localizedString("roomkit.participants.admin") }
     fileprivate static var roomViewMicOnHint: String { RoomKitResources.localizedString("roomkit.room_view.mic_on_hint") }
     fileprivate static var roomViewMicOffHint: String { RoomKitResources.localizedString("roomkit.room_view.mic_off_hint") }
