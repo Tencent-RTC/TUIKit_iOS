@@ -9,6 +9,7 @@ public final class RoomHomeView: UIView {
     public weak var routerContext: RouterContext? {
         didSet { agendaListView.routerContext = routerContext }
     }
+    public var onLoggedOut: (() -> Void)?
     private var cancellableSet = Set<AnyCancellable>()
 
     private let avatar = RoomAvatar()
@@ -35,15 +36,17 @@ public final class RoomHomeView: UIView {
         setupStyles()
     }
 
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override public func didMoveToWindow() {
         super.didMoveToWindow()
+        cancellableSet.removeAll()
         if window != nil {
             applyTheme()
             observeUserInfo()
+        } else {
+            UIView.performWithoutAnimation { profilePopup?.dismiss() }
+            profilePopup = nil
         }
     }
 
@@ -66,12 +69,15 @@ public final class RoomHomeView: UIView {
         entryStack.axis = .horizontal
         entryStack.distribution = .fillEqually
         entryStack.alignment = .top
-        setupEntry(quickMeetingEntry, iconName: "roomkit_icon_quick_meeting_white",
-                   title: .homeQuickMeeting, showsWell: false, action: #selector(handleQuickMeetingTap))
-        setupEntry(joinEntry, iconName: "roomkit_icon_plus_accent",
-                   title: .homeJoinMeeting, showsWell: true, action: #selector(handleJoinTap))
-        setupEntry(scheduleEntry, iconName: "roomkit_icon_calendar_white",
-                   title: .homeScheduleMeeting, showsWell: false, action: #selector(handleScheduleTap))
+        setupEntry(
+            quickMeetingEntry, iconName: "roomkit_icon_quick_meeting_white", title: .homeQuickMeeting, showsWell: false,
+            action: #selector(handleQuickMeetingTap))
+        setupEntry(
+            joinEntry, iconName: "roomkit_icon_plus_accent", title: .homeJoinMeeting, showsWell: true,
+            action: #selector(handleJoinTap))
+        setupEntry(
+            scheduleEntry, iconName: "roomkit_icon_calendar_white", title: .homeScheduleMeeting, showsWell: false,
+            action: #selector(handleScheduleTap))
         entryStack.addArrangedSubview(quickMeetingEntry)
         entryStack.addArrangedSubview(joinEntry)
         entryStack.addArrangedSubview(scheduleEntry)
@@ -137,8 +143,10 @@ public final class RoomHomeView: UIView {
         agendaTitleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         agendaTitleLabel.text = .homeAgenda
 
-        NotificationCenter.default.addObserver(self, selector: #selector(handleLanguageChanged),
-                                               name: RoomKitResources.languageDidChangeNotification, object: nil)
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(handleLanguageChanged), name: RoomKitResources.languageDidChangeNotification,
+            object: nil)
 
         applyTheme()
     }
@@ -146,10 +154,7 @@ public final class RoomHomeView: UIView {
     private func setupEntry(_ card: UIControl, iconName: String, title: String, showsWell: Bool, action: Selector) {
         let iconCircle = UIView()
         let gradient = CAGradientLayer()
-        gradient.colors = [
-            UIColor.roomKitAccentSoftTint.cgColor,
-            UIColor.roomKitAccent.cgColor,
-        ]
+        gradient.colors = [UIColor.roomKitAccentSoftTint.cgColor, UIColor.roomKitAccent.cgColor]
         gradient.startPoint = CGPoint(x: 0.5, y: 0)
         gradient.endPoint = CGPoint(x: 0.5, y: 1)
         iconCircle.layer.insertSublayer(gradient, at: 0)
@@ -165,12 +170,21 @@ public final class RoomHomeView: UIView {
             well.layer.cornerRadius = 6
             well.isUserInteractionEnabled = false
             iconCircle.addSubview(well)
-            well.snp.makeConstraints { $0.center.equalToSuperview(); $0.size.equalTo(22) }
+            well.snp.makeConstraints {
+                $0.center.equalToSuperview();
+                $0.size.equalTo(22)
+            }
             well.addSubview(iconView)
-            iconView.snp.makeConstraints { $0.center.equalToSuperview(); $0.size.equalTo(6) }
+            iconView.snp.makeConstraints {
+                $0.center.equalToSuperview();
+                $0.size.equalTo(6)
+            }
         } else {
             iconCircle.addSubview(iconView)
-            iconView.snp.makeConstraints { $0.center.equalToSuperview(); $0.size.equalTo(22) }
+            iconView.snp.makeConstraints {
+                $0.center.equalToSuperview();
+                $0.size.equalTo(22)
+            }
         }
 
         let titleLabel = UILabel()
@@ -215,16 +229,20 @@ public final class RoomHomeView: UIView {
         sender.transform = .identity
     }
 
-    @objc private func handleQuickMeetingTap() {
-        routerContext?.push(RoomQuickStartViewController(), animated: true)
-    }
+    @objc private func handleQuickMeetingTap() { routerContext?.push(RoomQuickStartViewController(), animated: true) }
 
-    @objc private func handleJoinTap() {
-        routerContext?.push(RoomJoinViewController(), animated: true)
-    }
+    @objc private func handleJoinTap() { routerContext?.push(RoomJoinViewController(), animated: true) }
 
-    @objc private func handleScheduleTap() {
-        routerContext?.push(RoomScheduleViewController(), animated: true)
+    @objc private func handleScheduleTap() { routerContext?.push(RoomScheduleViewController(), animated: true) }
+
+    private var presenter: UIViewController? {
+        if let controller = routerContext as? UIViewController { return controller }
+        var responder: UIResponder? = next
+        while let current = responder {
+            if let controller = current as? UIViewController { return controller }
+            responder = current.next
+        }
+        return nil
     }
 
     @objc private func handleAvatarTap() {
@@ -235,11 +253,33 @@ public final class RoomHomeView: UIView {
             self?.profilePopup = nil
             self?.routerContext?.push(RoomSettingsViewController(), animated: true)
         }
-        popup.onDismiss = { [weak self] in
-            self?.profilePopup = nil
-        }
+        popup.onDismiss = { [weak self] in self?.profilePopup = nil }
         profilePopup = popup
         popup.show(in: self)
+    }
+
+    private func presentLogoutDialog() {
+        guard let presenter else { return }
+        var dialog: RoomDialog?
+        dialog = RoomDialog.Builder(in: presenter).title("app.home.logout".localized).message(
+            "app.home.logout_confirm".localized
+        ).secondaryAction("app.common.cancel".localized) {}.primaryAction("app.home.logout".localized) { [weak self] in
+            dialog?.dismiss(animated: true)
+            self?.logout()
+        }.show()
+    }
+
+    private func logout() {
+        LoginStore.shared.logout { [weak self] result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    RoomToast.show("app.home.logged_out".localized)
+                    self?.onLoggedOut?()
+                case .failure(let error): ErrorLocalized.showError(code: error.code, message: error.message)
+                }
+            }
+        }
     }
 
     private func applyTheme() {
@@ -260,15 +300,10 @@ public final class RoomHomeView: UIView {
     }
 
     private func observeUserInfo() {
-        LoginStore.shared.state
-            .subscribe(StatePublisherSelector(projector: { state in
-                state.loginStatus == .logined ? state.loginUserInfo : nil
-            }))
-            .receive(on: RunLoop.main)
-            .sink { [weak self] userInfo in
-                self?.updateUserInfo(userInfo)
-            }
-            .store(in: &cancellableSet)
+        LoginStore.shared.state.subscribe(
+            StatePublisherSelector(projector: { state in state.loginStatus == .logined ? state.loginUserInfo : nil })
+        ).receive(on: RunLoop.main).sink { [weak self] userInfo in self?.updateUserInfo(userInfo) }.store(
+            in: &cancellableSet)
     }
 
     private func updateUserInfo(_ userInfo: UserProfile?) {
@@ -281,8 +316,8 @@ public final class RoomHomeView: UIView {
 }
 
 extension String {
-    fileprivate static var homeQuickMeeting: String { NSLocalizedString("app.home.quick_meeting", comment: "") }
-    fileprivate static var homeJoinMeeting: String { NSLocalizedString("app.home.join_meeting", comment: "") }
-    fileprivate static var homeScheduleMeeting: String { NSLocalizedString("app.home.schedule_meeting", comment: "") }
-    fileprivate static var homeAgenda: String { NSLocalizedString("app.home.agenda", comment: "") }
+    fileprivate static var homeQuickMeeting: String { "app.home.quick_meeting".localized }
+    fileprivate static var homeJoinMeeting: String { "app.home.join_meeting".localized }
+    fileprivate static var homeScheduleMeeting: String { "app.home.schedule_meeting".localized }
+    fileprivate static var homeAgenda: String { "app.home.agenda".localized }
 }

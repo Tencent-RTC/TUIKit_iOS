@@ -1,13 +1,13 @@
 {
-  "originHash" : "414b49c634e48ccbbd8916f5229a63ab5e94edcbdf9f33a6f912b2068fe2ec78",
+  "originHash" : "5e6d4715fc18d20b0fe44887dfbcb4c30290798a4406b63b26bbaab700b53662",
   "pins" : [
     {
       "identity" : "atomicxcore_swiftpm",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tencent-RTC/AtomicXCore_SwiftPM.git",
       "state" : {
-        "revision" : "0d296bda10d014ce5e7be37f7c81ccfb30b0b5a2",
-        "version" : "5.3.3"
+        "revision" : "2f8147c44fe048dac5befd546a189edf6fe62339",
+        "version" : "5.4.0"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tencent-RTC/Chat_SDK_SwiftPM.git",
       "state" : {
-        "revision" : "10e4aafe87494a37fc6adbbf59962e99345581a8",
-        "version" : "9.1.7824"
+        "revision" : "04b3bab4666740a9f70d75054bb3572e1e4fd506",
+        "version" : "9.1.7834"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/onevcat/Kingfisher.git",
       "state" : {
-        "revision" : "3feb743b5c92c2b443614d10a00e605212a2b4b1",
-        "version" : "8.14.0"
+        "revision" : "2ef543ee21d63734e1c004ad6c870255e8716c50",
+        "version" : "7.12.0"
       }
     },
     {
@@ -35,15 +35,6 @@
       "state" : {
         "revision" : "795b39d268647c159864368622e782bd2f66d867",
         "version" : "13.6.21648"
-      }
-    },
-    {
-      "identity" : "sa-sdk-ios-spm",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sensorsdata/sa-sdk-ios-spm.git",
-      "state" : {
-        "revision" : "bd99c34e2f1ff8dd96d7f10cd25a0390a07fff8d",
-        "version" : "5.0.12"
       }
     },
     {

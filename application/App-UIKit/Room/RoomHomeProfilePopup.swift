@@ -82,7 +82,7 @@ final class RoomHomeProfilePopup: UIView {
     @objc private func handleSettingsTap() {
         onSettings?()
     }
-
+    
     private func applyTheme() {
         settingsButton.backgroundColor = settingsButton.normalBackgroundColor
     }
@@ -130,5 +130,5 @@ private final class SheetActionButton: UIButton {
 }
 
 private extension String {
-    static var settingsTitle: String { NSLocalizedString("app.settings.title", comment: "") }
+    static var settingsTitle: String { "app.settings.title".localized }
 }

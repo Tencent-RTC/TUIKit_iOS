@@ -6,8 +6,8 @@
 //  Copyright © 2025 Tencent. All rights reserved.
 //
 
-import UIKit
 import Kingfisher
+import UIKit
 
 class AvatarCollectionCell: UICollectionViewCell {
     

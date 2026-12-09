@@ -1,4 +1,5 @@
 import AtomicXCore
+import TUILiveKit
 import Combine
 import UIKit
 
@@ -90,6 +91,29 @@ final class LoginViewController: UIViewController, LoginViewDelegate {
         rootView.setLoading(loading)
     }
 
-    func testModeSwitchChanged(isOn: Bool) { view.showAtomicToast(text: "Not integrated yet".localized) }
+    func testModeSwitchChanged(isOn: Bool) {
+       switchTestEnvironment(enableTest: isOn)
+    }
     func autoLoginSwitchChanged(isOn: Bool) { UserDefaults.standard.set(isOn, forKey: "AutoLoginKey") }
+}
+
+
+// MARK: Test Environment
+extension LoginViewController {
+    private func switchTestEnvironment(enableTest: Bool) {
+        let payload: [String: Any] = [
+            "api": "LoginModule.setTestEnvironment",
+            "params": ["enableRoomTestEnv": enableTest]
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let jsonStr = String(data: data, encoding: .utf8) else {
+            return
+        }
+        
+        RoomStore.shared.callExperimentalAPI(jsonStr: jsonStr) { code, message, data in
+            if code != 0 {
+                print("setTestEnvironment failed: code=\(code), message=\(message)")
+            }
+        }
+    }
 }

@@ -2,6 +2,7 @@ import AtomicXCore
 import Combine
 import Network
 import TUIRoomKit
+import TUILiveKit
 import UIKit
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -12,13 +13,17 @@ import UIKit
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         // 必须与 TUIKitReplay/SampleHandler.swift 的 APPGROUP 保持一致。
-        RoomScreenShareLauncher.shared.configure(
-            appGroup: "group.com.tencent.liveadapter.demo",
-            preferredExtension: (Bundle.main.bundleIdentifier ?? "") + ".upload"
-        )
+        RoomScreenShareLauncher.shared.configure(preferredExtension: (Bundle.main.bundleIdentifier ?? "") + ".upload")
         loginEvents = LoginStore.shared.loginEventPublisher.receive(on: DispatchQueue.main).sink { [weak self] event in
             switch event {
-            case .kickedOffline: self?.showLoginViewController()
+            case .kickedOffline:
+                if let navigation = SceneDelegate.getCurrentWindow()?.rootViewController as? UINavigationController,
+                    let pusher = navigation.topViewController as? PusherViewController
+                {
+                    pusher.onExitAfterAccountInvalidation = { [weak self] in self?.showLoginViewController() }
+                } else {
+                    self?.showLoginViewController()
+                }
             case .loginExpired: self?.showLoginViewController()
             @unknown default: self?.showLoginViewController()
             }
@@ -33,8 +38,10 @@ import UIKit
         UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
     }
 
-    func showMainViewController() { show(MainViewController()) }
+    func showMainViewController() { show(HomeViewController()) }
     func showLoginViewController() {
+        FloatingPlayerManager.invalidateNavigation()
+        FloatingPlayerManager.release()
         let controller = LoginViewController()
         controller.allowsAutomaticLogin = false
         show(controller)
@@ -42,7 +49,11 @@ import UIKit
 
     private func show(_ controller: UIViewController) {
         guard let window = SceneDelegate.getCurrentWindow() else { return }
-        window.rootViewController = AppNavigationController(rootViewController: controller)
+        if controller is HomeViewController {
+            window.rootViewController = HomeNavigationController(rootViewController: controller)
+        } else {
+            window.rootViewController = AppNavigationController(rootViewController: controller)
+        }
         window.makeKeyAndVisible()
     }
 }

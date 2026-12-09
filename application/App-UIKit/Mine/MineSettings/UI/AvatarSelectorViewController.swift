@@ -6,8 +6,8 @@
 //  Copyright © 2025 Tencent. All rights reserved.
 //
 
-import UIKit
 import Kingfisher
+import UIKit
 
 class AvatarSelectorViewController: UIViewController {
     
@@ -210,15 +210,14 @@ class AvatarSelectorViewController: UIViewController {
                 showLoadingToast()
                 
                 // Prefetch image
-                let prefetcher = ImagePrefetcher(urls: [URL(string: fullURL)].compactMap { $0 }) { [weak self] _, _, _ in
+                ImagePrefetcher(urls: [URL(string: fullURL)].compactMap { $0 }) { [weak self] _, _,_  in
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                         self?.hideLoadingToast()
                         self?.showSuccessToast("背景设置成功")
                         self?.selectCallback?(currentItem.fullUrlStr)
                         self?.navigationController?.popViewController(animated: true)
                     }
-                }
-                prefetcher.start()
+                }.start()
             } else {
                 showSuccessToast("背景设置成功")
                 selectCallback?(currentItem.fullUrlStr)

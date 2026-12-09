@@ -1,0 +1,24 @@
+{
+  "product": "TUILiveKit",
+  "source_dir": "../TUILiveKit",
+  "source_files_dir": "Sources",
+  "spm_source_subdir": "TUILiveKit",
+  "resource_dir": "Resources",
+  "required_resources": [
+    "Resources/Assets.xcassets",
+    "Resources/en.lproj",
+    "Resources/zh-Hans.lproj",
+    "Resources/livekit_coguest_wave.gif",
+    "Resources/VoiceBackgroundGif"
+  ],
+  "zip_name": "{product}_{version}.zip",
+  "podspec_name": "{product}_{version}.podspec",
+  "cos_prefix": "app/tuikit/download/release",
+  "latest_podspec_key": "app/tuikit/download/latest/TUILiveKit.podspec",
+  "cos_bucket": "sdk-liteav-1252463788",
+  "cos_region": "ap-hongkong",
+  "branch": "main",
+  "spm_repo": "",
+  "template_vars": {},
+  "_note": "改依赖、平台、资源、产物命名只需改 podspec.tpl / Package.swift.tpl / 本文件，不要改发布脚本。spm_repo 留空时由 --spm-repo 或 LIVE_SPM_REPO_URL 传入。{{VERSION}} / {{SHA256}} / {{ZIP_URL}} 由脚本运行时注入。源码在 Sources/TUILiveKit/ 下，故 spm_source_subdir 填 TUILiveKit；资源统一放到壳仓库 Sources/Resources/ 下，Package.swift.tpl 的 resources 相对 Sources/ 解析。"
+}

@@ -7,7 +7,6 @@ import SnapKit
 //
 import UIKit
 import ImSDK_Plus
-//import TUICore
 import AtomicXCore
 
 @objc class MineViewController: UIViewController {
@@ -18,60 +17,43 @@ import AtomicXCore
         return view
     }()
 
+    init() { super.init(nibName: nil, bundle: nil) }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor("EBEDF5")
         constructViewHierarchy()
         activateConstraints()
     }
-    
-    private func constructViewHierarchy() {
-        view.addSubview(rootView)
-    }
-    
-    private func activateConstraints() {
-        rootView.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-        }
-    }
-    
+    private func constructViewHierarchy() { view.addSubview(rootView) }
+    private func activateConstraints() { rootView.snp.makeConstraints { make in make.edges.equalToSuperview() } }
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        navigationController?.setNavigationBarHidden(true, animated: true)
+        navigationController?.setNavigationBarHidden(true, animated: false)
         rootView.updateProfile()
-    }
-    
-    override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        navigationController?.setNavigationBarHidden(false, animated: false)
     }
 }
 
 extension MineViewController: MineViewDelegate {
-    func didTapBackOnMine() {
-        self.navigationController?.popViewController(animated: true)
-    }
-    
     func didTapSettingsOnMine() {
         let mineSettingsViewController = MineSettingsViewController()
         navigationController?.pushViewController(mineSettingsViewController, animated: true)
     }
-    
     func didTapLogOnMine() {
-        LogUploadManager.sharedInstance.startUpload(withSuccessHandler: nil) {
-            debugPrint("Log upload canceled")
-        }
+        LogUploadManager.sharedInstance.startUpload(withSuccessHandler: nil) { debugPrint("Log upload canceled") }
     }
-    
     func didRequestLogout() {
-        let alertVC = UIAlertController(title: ("Are you sure you want to log out?").localized, message: nil, preferredStyle: .alert)
+        let alertVC = UIAlertController(
+            title: ("Are you sure you want to log out?").localized, message: nil, preferredStyle: .alert)
         let cancelAction = UIAlertAction(title: ("Cancel").localized, style: .cancel, handler: nil)
         let sureAction = UIAlertAction(title: ("Yes").localized, style: .default) { _ in
             UserDefaults.standard.removeObject(forKey: "UserIdKey")
             LoginStore.shared.logout { _ in
-                DispatchQueue.main.async {
-                    (UIApplication.shared.delegate as? AppDelegate)?.showLoginViewController()
-                }
+                DispatchQueue.main.async { (UIApplication.shared.delegate as? AppDelegate)?.showLoginViewController() }
             }
         }
         alertVC.addAction(cancelAction)
@@ -79,5 +61,3 @@ extension MineViewController: MineViewDelegate {
         present(alertVC, animated: true, completion: nil)
     }
 }
-
-

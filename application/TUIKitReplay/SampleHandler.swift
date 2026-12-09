@@ -8,15 +8,12 @@
 import ReplayKit
 import TXLiteAVSDK_ReplayKitExt
 
-private let appGroup = "group.com.tencent.liveadapter.demo"
-
 class SampleHandler: RPBroadcastSampleHandler, TXReplayKitExtDelegate {
 
     private var frameCount: UInt64 = 0
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
-        NSLog("[ScreenShareExt] broadcastStarted appGroup=%@", appGroup)
-        TXReplayKitExt.sharedInstance().setup(withAppGroup: appGroup, delegate: self)
+        TXReplayKitExt.sharedInstance().setup(withAppGroup: "", delegate: self)
     }
 
     override func broadcastPaused() {}

@@ -35,9 +35,7 @@ public final class RoomJoinView: UIView {
         setupBindings()
     }
 
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override public func didMoveToWindow() {
         super.didMoveToWindow()
@@ -54,8 +52,9 @@ public final class RoomJoinView: UIView {
         navBarContent.addSubview(navTitleLabel)
         navBackButton.addTarget(self, action: #selector(handleNavBarBack), for: .touchUpInside)
         navBackButton.addTarget(self, action: #selector(handleNavBarBackHighlight), for: [.touchDown, .touchDragEnter])
-        navBackButton.addTarget(self, action: #selector(handleNavBarBackUnhighlight),
-                                for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+        navBackButton.addTarget(
+            self, action: #selector(handleNavBarBackUnhighlight),
+            for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
 
         scrollView.alwaysBounceVertical = true
         scrollView.keyboardDismissMode = .onDrag
@@ -132,12 +131,11 @@ public final class RoomJoinView: UIView {
         navBackButton.layer.cornerRadius = 20
         navBackIcon.isUserInteractionEnabled = false
         navBackIcon.image = UIImage(named: "roomkit_icon_back")
-        navBackButton.accessibilityLabel = NSLocalizedString("app.common.back", comment: "")
+        navBackButton.accessibilityLabel = "app.common.back".localized
         navTitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
         navTitleLabel.textAlignment = .center
         navTitleLabel.textColor = UIColor.roomKitFgPrimary
         navTitleLabel.text = .joinNavTitle
-        
         roomIDInput.keyboardType = .asciiCapable
         roomIDInput.returnKeyType = .done
         roomIDInput.autocorrectionType = .no
@@ -151,9 +149,7 @@ public final class RoomJoinView: UIView {
         submitButton.setTitle(.joinNavTitle, for: .normal)
         submitButton.snp.makeConstraints { $0.height.equalTo(48) }
 
-        for control in [microphoneSwitch, speakerSwitch, cameraSwitch] {
-            control.applyRoomKitStyle()
-        }
+        for control in [microphoneSwitch, speakerSwitch, cameraSwitch] { control.applyRoomKitStyle() }
 
         applyTheme()
     }
@@ -219,9 +215,7 @@ public final class RoomJoinView: UIView {
         field.textColor = UIColor.roomKitFgSecondary
         field.textAlignment = .right
         field.attributedPlaceholder = NSAttributedString(
-            string: field.placeholder ?? "",
-            attributes: [.foregroundColor: UIColor.roomKitFgTertiary]
-        )
+            string: field.placeholder ?? "", attributes: [.foregroundColor: UIColor.roomKitFgTertiary])
     }
 
     private func applyTheme() {
@@ -230,9 +224,7 @@ public final class RoomJoinView: UIView {
         submitButton.setTitleColor(UIColor.roomKitFgOnAccent, for: .normal)
     }
 
-    @objc private func handleSubmitTap() {
-        joinWithCurrentInput()
-    }
+    @objc private func handleSubmitTap() { joinWithCurrentInput() }
 
     private func joinWithCurrentInput() {
         let roomID = roomIDInput.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -243,26 +235,31 @@ public final class RoomJoinView: UIView {
         guard !isPushing else { return }
         isPushing = true
         endEditing(true)
-        routerContext?.push(
-            MeetingViewController(
-                roomID: roomID,
-                behavior: .join,
-                config: RoomConnectConfig(
-                    autoEnableMicrophone: microphoneSwitch.isOn,
-                    autoEnableCamera: cameraSwitch.isOn,
-                    autoEnableSpeaker: speakerSwitch.isOn
-                )
-            ),
-            animated: true
-        )
+        let controller = MeetingViewController(
+            roomID: roomID, behavior: .join,
+            config: RoomConnectConfig(
+                autoEnableMicrophone: microphoneSwitch.isOn, autoEnableCamera: cameraSwitch.isOn,
+                autoEnableSpeaker: speakerSwitch.isOn))
+        replaceCurrentViewController(with: controller)
+    }
+
+    private func replaceCurrentViewController(with viewController: UIViewController) {
+        guard let routerContext,
+              let navigationController = routerContext.navigationController,
+              let current = routerContext as? UIViewController,
+              let index = navigationController.viewControllers.firstIndex(where: { $0 === current }) else {
+            routerContext?.push(viewController, animated: true)
+            return
+        }
+        var stack = Array(navigationController.viewControllers.prefix(index))
+        stack.append(viewController)
+        navigationController.setViewControllers(stack, animated: true)
     }
 }
 
 extension RoomJoinView {
 
-    @objc private func handleBlankTap() {
-        endEditing(true)
-    }
+    @objc private func handleBlankTap() { endEditing(true) }
 }
 
 extension RoomJoinView: UITextFieldDelegate {
@@ -275,26 +272,20 @@ extension RoomJoinView: UITextFieldDelegate {
 }
 
 extension String {
-    fileprivate static var joinNavTitle: String { NSLocalizedString("app.join.nav_title", comment: "") }
-    fileprivate static var joinRoomId: String { NSLocalizedString("app.join.room_id", comment: "") }
-    fileprivate static var joinRoomIdPlaceholder: String { NSLocalizedString("app.join.room_id_placeholder", comment: "") }
-    fileprivate static var joinInvalidRoomId: String { NSLocalizedString("app.join.invalid_room_id", comment: "") }
-    fileprivate static var preMicOn: String { NSLocalizedString("app.pre.mic_on", comment: "") }
-    fileprivate static var preSpeakerOn: String { NSLocalizedString("app.pre.speaker_on", comment: "") }
-    fileprivate static var preCameraOn: String { NSLocalizedString("app.pre.camera_on", comment: "") }
+    fileprivate static var joinNavTitle: String { "app.join.nav_title".localized }
+    fileprivate static var joinRoomId: String { "app.join.room_id".localized }
+    fileprivate static var joinRoomIdPlaceholder: String { "app.join.room_id_placeholder".localized }
+    fileprivate static var joinInvalidRoomId: String { "app.join.invalid_room_id".localized }
+    fileprivate static var preMicOn: String { "app.pre.mic_on".localized }
+    fileprivate static var preSpeakerOn: String { "app.pre.speaker_on".localized }
+    fileprivate static var preCameraOn: String { "app.pre.camera_on".localized }
 }
 
 extension RoomJoinView {
 
-    @objc private func handleNavBarBack() {
-        routerContext?.pop(animated: true)
-    }
+    @objc private func handleNavBarBack() { routerContext?.pop(animated: true) }
 
-    @objc private func handleNavBarBackHighlight() {
-        navBackButton.alpha = 0.72
-    }
+    @objc private func handleNavBarBackHighlight() { navBackButton.alpha = 0.72 }
 
-    @objc private func handleNavBarBackUnhighlight() {
-        navBackButton.alpha = 1
-    }
+    @objc private func handleNavBarBackUnhighlight() { navBackButton.alpha = 1 }
 }

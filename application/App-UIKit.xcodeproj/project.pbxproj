@@ -7,8 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00933094F6758B2E39D8C470 /* TUILiveKit in Frameworks */ = {isa = PBXBuildFile; productRef = 70E79A221AACFAA5953679CA /* TUILiveKit */; };
 		1CFFB453EF81CD0B1D232969 /* TXLiteAVSDK_ReplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = DD2A74F7F41286C955B48BEC /* TXLiteAVSDK_ReplayKit */; };
-		2A0E29E6AF501D77546C5605 /* SensorsAnalyticsSDK in Frameworks */ = {isa = PBXBuildFile; productRef = F9C31148201BBA240E1FECFD /* SensorsAnalyticsSDK */; };
+		1DFC7A9F65A2AA8DF5FE888A /* TCGiftPlayerKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3670E5908107CD9D84EDD0EC /* TCGiftPlayerKit */; };
 		584C59742F7133B300E56200 /* ReplayKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 584C59732F7133B200E56200 /* ReplayKit.framework */; };
 		584C597B2F7133B300E56200 /* TUIKitReplay.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 584C59722F7133B200E56200 /* TUIKitReplay.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		584C59962F713E1B00E56200 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 584C59952F713E1B00E56200 /* Accelerate.framework */; };
@@ -17,10 +18,10 @@
 		AE97CB05626121B39A024F10 /* SnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = A98FF5F2090043884EB0A2F1 /* SnapKit */; };
 		B15C6B017C37DEBDC9C04333 /* Professional_SwiftPM in Frameworks */ = {isa = PBXBuildFile; productRef = EB46E6F2C22E7E704B0D8817 /* Professional_SwiftPM */; };
 		B3C8DE052E44C1B600F7FE10 /* GenerateTestUserSig.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C8DE032E44C1B600F7FE10 /* GenerateTestUserSig.swift */; };
+		CA1100000000000000000005 /* TUICallKit_Swift in Frameworks */ = {isa = PBXBuildFile; productRef = CA1100000000000000000003 /* TUICallKit_Swift */; };
+		CA1100000000000000000006 /* TUIRoomKit in Frameworks */ = {isa = PBXBuildFile; productRef = CA1100000000000000000004 /* TUIRoomKit */; };
 		CA1100000000000000000007 /* TXLiteAVSDK_ReplayKitExt.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = CA1100000000000000000008 /* TXLiteAVSDK_ReplayKitExt.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
-		DB0C68BE30A1C2C9000A97B1 /* TUIRoomKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA1B2C3D4E5F60718293A0B1 /* TUIRoomKit */; };
-		DB0C68BF30A1C2C9000A97B1 /* AtomicXCore in Frameworks */ = {isa = PBXBuildFile; productRef = BB2C3D4E5F60718293A0B1C2 /* AtomicXCore */; };
-		DB0C68C030A1C2C9000A97B1 /* TUILiveKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA1B2C3D4E5F60718293A0B2 /* TUILiveKit */; };
+		CA1100000000000000000012 /* TUIChatKit in Frameworks */ = {isa = PBXBuildFile; productRef = CA1100000000000000000011 /* TUIChatKit */; };
 		E3EF5F0EB2A73D1A34F6C7AC /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 2E3B658CE8834F1CE6A073FA /* Kingfisher */; };
 		F447D57510FFAE94B279F2A9 /* TXIMSDK_Plus_iOS_XCFramework in Frameworks */ = {isa = PBXBuildFile; productRef = D0D4445DD36E1E3A40AFB711 /* TXIMSDK_Plus_iOS_XCFramework */; };
 /* End PBXBuildFile section */
@@ -124,14 +125,15 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				DB0C68BF30A1C2C9000A97B1 /* AtomicXCore in Frameworks */,
-				DB0C68BE30A1C2C9000A97B1 /* TUIRoomKit in Frameworks */,
+				00933094F6758B2E39D8C470 /* TUILiveKit in Frameworks */,
 				B15C6B017C37DEBDC9C04333 /* Professional_SwiftPM in Frameworks */,
 				F447D57510FFAE94B279F2A9 /* TXIMSDK_Plus_iOS_XCFramework in Frameworks */,
-				2A0E29E6AF501D77546C5605 /* SensorsAnalyticsSDK in Frameworks */,
+				1DFC7A9F65A2AA8DF5FE888A /* TCGiftPlayerKit in Frameworks */,
 				AE97CB05626121B39A024F10 /* SnapKit in Frameworks */,
 				E3EF5F0EB2A73D1A34F6C7AC /* Kingfisher in Frameworks */,
-				DB0C68C030A1C2C9000A97B1 /* TUILiveKit in Frameworks */,
+				CA1100000000000000000005 /* TUICallKit_Swift in Frameworks */,
+				CA1100000000000000000006 /* TUIRoomKit in Frameworks */,
+				CA1100000000000000000012 /* TUIChatKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -224,14 +226,15 @@
 			);
 			name = "App-UIKit";
 			packageProductDependencies = (
+				70E79A221AACFAA5953679CA /* TUILiveKit */,
 				EB46E6F2C22E7E704B0D8817 /* Professional_SwiftPM */,
 				D0D4445DD36E1E3A40AFB711 /* TXIMSDK_Plus_iOS_XCFramework */,
-				F9C31148201BBA240E1FECFD /* SensorsAnalyticsSDK */,
+				3670E5908107CD9D84EDD0EC /* TCGiftPlayerKit */,
 				A98FF5F2090043884EB0A2F1 /* SnapKit */,
 				2E3B658CE8834F1CE6A073FA /* Kingfisher */,
-				AA1B2C3D4E5F60718293A0B1 /* TUIRoomKit */,
-				BB2C3D4E5F60718293A0B1C2 /* AtomicXCore */,
-				AA1B2C3D4E5F60718293A0B2 /* TUILiveKit */,
+				CA1100000000000000000003 /* TUICallKit_Swift */,
+				CA1100000000000000000004 /* TUIRoomKit */,
+				CA1100000000000000000011 /* TUIChatKit */,
 			);
 			productName = "App-UIKit";
 			productReference = B3C8DDA02E44C02400F7FE10 /* App-UIKit.app */;
@@ -269,14 +272,15 @@
 			mainGroup = B3C8DD972E44C02400F7FE10;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				6358E81BDB50F75E7CEFB237 /* XCLocalSwiftPackageReference "../live/TUILiveKit" */,
+				2FA47DEC66ABE67D81C913F5 /* XCRemoteSwiftPackageReference "TCGiftPlayerKit_SwiftPM" */,
 				659C7E1557AE2DCE0DE99BD3 /* XCRemoteSwiftPackageReference "SnapKit" */,
 				9906A2002A170FD969080BA6 /* XCRemoteSwiftPackageReference "Kingfisher" */,
 				3A1F00B1C2D3E4F500000002 /* XCRemoteSwiftPackageReference "Chat_SDK_SwiftPM" */,
 				3A1F00B1C2D3E4F500000003 /* XCRemoteSwiftPackageReference "Professional_SwiftPM" */,
-				3A1F00B1C2D3E4F500000004 /* XCRemoteSwiftPackageReference "sa-sdk-ios-spm" */,
-				3A1F00B1C2D3E4F500000005 /* XCRemoteSwiftPackageReference "AtomicXCore_SwiftPM" */,
-				DB7CF49B30A1B05C00B5EB05 /* XCLocalSwiftPackageReference "../room" */,
-				DB7CF49C30A1B05C00B5EB06 /* XCLocalSwiftPackageReference "../live" */,
+				CA1100000000000000000001 /* XCLocalSwiftPackageReference "../call/TUICallKit_Swift" */,
+				CA1100000000000000000002 /* XCLocalSwiftPackageReference "../room" */,
+				CA1100000000000000000010 /* XCLocalSwiftPackageReference "../chat/uikit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B3C8DDA12E44C02400F7FE10 /* Products */;
@@ -361,7 +365,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tencent.liveadapter.demo.upload;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "All-In-One-App-Group-Upload";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "All-In-One-APP";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -447,7 +451,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tencent.liveadapter.demo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "All-In-One-App-Group";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "All-In-One-APP";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -666,23 +670,39 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		DB7CF49B30A1B05C00B5EB05 /* XCLocalSwiftPackageReference "../room" */ = {
+		6358E81BDB50F75E7CEFB237 /* XCLocalSwiftPackageReference "../live/TUILiveKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../live/TUILiveKit;
+		};
+		CA1100000000000000000001 /* XCLocalSwiftPackageReference "../call/TUICallKit_Swift" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../call/TUICallKit_Swift;
+		};
+		CA1100000000000000000002 /* XCLocalSwiftPackageReference "../room" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../room;
 		};
-		DB7CF49C30A1B05C00B5EB06 /* XCLocalSwiftPackageReference "../live" */ = {
+		CA1100000000000000000010 /* XCLocalSwiftPackageReference "../chat/uikit" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ../live;
+			relativePath = ../chat/uikit;
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		2FA47DEC66ABE67D81C913F5 /* XCRemoteSwiftPackageReference "TCGiftPlayerKit_SwiftPM" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Tencent-RTC/TCGiftPlayerKit_SwiftPM.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
 		3A1F00B1C2D3E4F500000002 /* XCRemoteSwiftPackageReference "Chat_SDK_SwiftPM" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/Tencent-RTC/Chat_SDK_SwiftPM.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 9.0.7652;
+				minimumVersion = 9.1.7824;
 			};
 		};
 		3A1F00B1C2D3E4F500000003 /* XCRemoteSwiftPackageReference "Professional_SwiftPM" */ = {
@@ -691,22 +711,6 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 13.5.21355;
-			};
-		};
-		3A1F00B1C2D3E4F500000004 /* XCRemoteSwiftPackageReference "sa-sdk-ios-spm" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sensorsdata/sa-sdk-ios-spm.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 5.0.8;
-			};
-		};
-		3A1F00B1C2D3E4F500000005 /* XCRemoteSwiftPackageReference "AtomicXCore_SwiftPM" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Tencent-RTC/AtomicXCore_SwiftPM.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 5.3.0;
 			};
 		};
 		659C7E1557AE2DCE0DE99BD3 /* XCRemoteSwiftPackageReference "SnapKit" */ = {
@@ -722,7 +726,7 @@
 			repositoryURL = "https://github.com/onevcat/Kingfisher.git";
 			requirement = {
 				kind = exactVersion;
-				version = 8.14.0;
+				version = 7.12.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -733,25 +737,35 @@
 			package = 9906A2002A170FD969080BA6 /* XCRemoteSwiftPackageReference "Kingfisher" */;
 			productName = Kingfisher;
 		};
+		3670E5908107CD9D84EDD0EC /* TCGiftPlayerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2FA47DEC66ABE67D81C913F5 /* XCRemoteSwiftPackageReference "TCGiftPlayerKit_SwiftPM" */;
+			productName = TCGiftPlayerKit;
+		};
+		70E79A221AACFAA5953679CA /* TUILiveKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 6358E81BDB50F75E7CEFB237 /* XCLocalSwiftPackageReference "../live/TUILiveKit" */;
+			productName = TUILiveKit;
+		};
 		A98FF5F2090043884EB0A2F1 /* SnapKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 659C7E1557AE2DCE0DE99BD3 /* XCRemoteSwiftPackageReference "SnapKit" */;
 			productName = SnapKit;
 		};
-		AA1B2C3D4E5F60718293A0B1 /* TUIRoomKit */ = {
+		CA1100000000000000000003 /* TUICallKit_Swift */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = DB7CF49B30A1B05C00B5EB05 /* XCLocalSwiftPackageReference "../room" */;
+			package = CA1100000000000000000001 /* XCLocalSwiftPackageReference "../call/TUICallKit_Swift" */;
+			productName = TUICallKit_Swift;
+		};
+		CA1100000000000000000004 /* TUIRoomKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA1100000000000000000002 /* XCLocalSwiftPackageReference "../room" */;
 			productName = TUIRoomKit;
 		};
-		AA1B2C3D4E5F60718293A0B2 /* TUILiveKit */ = {
+		CA1100000000000000000011 /* TUIChatKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = DB7CF49C30A1B05C00B5EB06 /* XCLocalSwiftPackageReference "../live" */;
-			productName = TUILiveKit;
-		};
-		BB2C3D4E5F60718293A0B1C2 /* AtomicXCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3A1F00B1C2D3E4F500000005 /* XCRemoteSwiftPackageReference "AtomicXCore_SwiftPM" */;
-			productName = AtomicXCore;
+			package = CA1100000000000000000010 /* XCLocalSwiftPackageReference "../chat/uikit" */;
+			productName = TUIChatKit;
 		};
 		D0D4445DD36E1E3A40AFB711 /* TXIMSDK_Plus_iOS_XCFramework */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -767,11 +781,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 3A1F00B1C2D3E4F500000003 /* XCRemoteSwiftPackageReference "Professional_SwiftPM" */;
 			productName = Professional_SwiftPM;
-		};
-		F9C31148201BBA240E1FECFD /* SensorsAnalyticsSDK */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3A1F00B1C2D3E4F500000004 /* XCRemoteSwiftPackageReference "sa-sdk-ios-spm" */;
-			productName = SensorsAnalyticsSDK;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
