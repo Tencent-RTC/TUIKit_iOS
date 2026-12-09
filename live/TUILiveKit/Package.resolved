@@ -1,0 +1,78 @@
+{
+  "originHash" : "d60b22334745a165e39c75f03a3b5ee9017c88911f25d23c4d88ef881445b33e",
+  "pins" : [
+    {
+      "identity" : "atomicxcore_swiftpm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent-RTC/AtomicXCore_SwiftPM.git",
+      "state" : {
+        "revision" : "2863be177a5ff78d9015c9bb41601e9fb2f47988",
+        "version" : "5.3.2"
+      }
+    },
+    {
+      "identity" : "chat_sdk_swiftpm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent-RTC/Chat_SDK_SwiftPM.git",
+      "state" : {
+        "revision" : "04b3bab4666740a9f70d75054bb3572e1e4fd506",
+        "version" : "9.1.7834"
+      }
+    },
+    {
+      "identity" : "kingfisher",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/onevcat/Kingfisher.git",
+      "state" : {
+        "revision" : "21caad71af5d1cb34ab174786e75c864fd2417bd",
+        "version" : "8.16.0"
+      }
+    },
+    {
+      "identity" : "professional_swiftpm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent-RTC/Professional_SwiftPM.git",
+      "state" : {
+        "revision" : "795b39d268647c159864368622e782bd2f66d867",
+        "version" : "13.6.21648"
+      }
+    },
+    {
+      "identity" : "sdwebimage",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/SDWebImage/SDWebImage.git",
+      "state" : {
+        "revision" : "2de3a496eaf6df9a1312862adcfd54acd73c39c0",
+        "version" : "5.21.7"
+      }
+    },
+    {
+      "identity" : "snapkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/SnapKit/SnapKit.git",
+      "state" : {
+        "revision" : "2842e6e84e82eb9a8dac0100ca90d9444b0307f4",
+        "version" : "5.7.1"
+      }
+    },
+    {
+      "identity" : "tcgiftplayerkit_swiftpm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent-RTC/TCGiftPlayerKit_SwiftPM.git",
+      "state" : {
+        "revision" : "8501268edf275861975a56caef6a6a6b66030a5e",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "tuicore_swiftpm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent-RTC/TUICore_SwiftPM.git",
+      "state" : {
+        "revision" : "88f2b422962a3f165297fd306e1560156d4fdb19",
+        "version" : "9.0.7656"
+      }
+    }
+  ],
+  "version" : 3
+}

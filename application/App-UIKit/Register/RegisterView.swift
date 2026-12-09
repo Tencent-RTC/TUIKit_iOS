@@ -8,7 +8,6 @@ import SnapKit
 
 import UIKit
 import Kingfisher
-//import TUICore
 
 protocol RegisterViewDelegate: NSObjectProtocol {
     func registerDelegate(username: String)
@@ -29,10 +28,10 @@ class RegisterView: UIView {
         let textField = UITextField(frame: .zero)
         textField.backgroundColor = .white
         textField.font = UIFont(name: "PingFangSC-Regular", size: 16)
-        textField.textColor = UIColor("333333")
+        textField.textColor = UIColor.tui_color(withHex: "333333")
         let attributes: [NSAttributedString.Key: Any] = [
             .font: UIFont(name: "PingFangSC-Regular", size: 16) ?? UIFont.systemFont(ofSize: 16),
-            .foregroundColor: UIColor("BBBBBB")
+            .foregroundColor: UIColor.tui_color(withHex: "BBBBBB")
         ]
         textField.attributedPlaceholder = NSAttributedString(
             string: "Enter a userId".localized,
@@ -44,7 +43,7 @@ class RegisterView: UIView {
 
     private let textFieldSpacingLine: UIView = {
         let view = UIView(frame: .zero)
-        view.backgroundColor = UIColor("EEEEEE")
+        view.backgroundColor = UIColor.tui_color(withHex: "EEEEEE")
         return view
     }()
     
@@ -62,9 +61,9 @@ class RegisterView: UIView {
         btn.setTitleColor(.white, for: .normal)
         btn.setTitle("Register".localized, for: .normal)
         btn.adjustsImageWhenHighlighted = false
-        btn.setBackgroundImage(UIColor("006EFF").trans2Image(), for: .normal)
+        btn.setBackgroundImage(UIColor.tui_color(withHex: "006EFF").trans2Image(), for: .normal)
         btn.titleLabel?.font = UIFont(name: "PingFangSC-Medium", size: 18)
-        btn.layer.shadowColor = UIColor("006EFF").cgColor
+        btn.layer.shadowColor = UIColor.tui_color(withHex: "006EFF").cgColor
         btn.layer.shadowOffset = CGSize(width: 0, height: 6)
         btn.layer.shadowRadius = 16
         btn.layer.shadowOpacity = 0.4

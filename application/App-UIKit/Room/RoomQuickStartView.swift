@@ -9,6 +9,7 @@ public final class RoomQuickStartView: UIView {
     public weak var routerContext: RouterContext?
 
     private var isPushing = false
+    private var requestID: UUID?
     private static let roomNotFoundCode = 100004
     private static let displayNameMaxLength = 10
     private var cancellableSet = Set<AnyCancellable>()
@@ -41,15 +42,19 @@ public final class RoomQuickStartView: UIView {
         setupBindings()
     }
 
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override public func didMoveToWindow() {
         super.didMoveToWindow()
+        cancelPendingNavigation()
         guard window != nil else { return }
         applyTheme()
+    }
+
+    func cancelPendingNavigation() {
+        requestID = nil
         isPushing = false
+        UIView.performWithoutAnimation { enteringView.hide() }
     }
 
     private func setupViews() {
@@ -60,8 +65,9 @@ public final class RoomQuickStartView: UIView {
         navBarContent.addSubview(navTitleLabel)
         navBackButton.addTarget(self, action: #selector(handleNavBarBack), for: .touchUpInside)
         navBackButton.addTarget(self, action: #selector(handleNavBarBackHighlight), for: [.touchDown, .touchDragEnter])
-        navBackButton.addTarget(self, action: #selector(handleNavBarBackUnhighlight),
-                                for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+        navBackButton.addTarget(
+            self, action: #selector(handleNavBarBackUnhighlight),
+            for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
 
         scrollView.alwaysBounceVertical = true
         scrollView.keyboardDismissMode = .onDrag
@@ -137,12 +143,11 @@ public final class RoomQuickStartView: UIView {
         navBackButton.layer.cornerRadius = 20
         navBackIcon.isUserInteractionEnabled = false
         navBackIcon.image = UIImage(named: "roomkit_icon_back")
-        navBackButton.accessibilityLabel = NSLocalizedString("app.common.back", comment: "")
+        navBackButton.accessibilityLabel = "app.common.back".localized
         navTitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
         navTitleLabel.textAlignment = .center
         navTitleLabel.textColor = UIColor.roomKitFgPrimary
         navTitleLabel.text = .quickStartNavTitle
-        
         nameInput.font = .systemFont(ofSize: 15)
         nameInput.textColor = UIColor.roomKitFgSecondary
         nameInput.textAlignment = .right
@@ -153,9 +158,7 @@ public final class RoomQuickStartView: UIView {
         submitButton.setTitle(.quickStartNavTitle, for: .normal)
         submitButton.snp.makeConstraints { $0.height.equalTo(48) }
 
-        for control in [microphoneSwitch, speakerSwitch, cameraSwitch] {
-            control.applyRoomKitStyle()
-        }
+        for control in [microphoneSwitch, speakerSwitch, cameraSwitch] { control.applyRoomKitStyle() }
 
         applyTheme()
     }
@@ -167,18 +170,18 @@ public final class RoomQuickStartView: UIView {
         cameraSwitch.isOn = true
         speakerSwitch.isOn = true
 
-        LoginStore.shared.state
-            .subscribe(StatePublisherSelector(projector: { state in
+        LoginStore.shared.state.subscribe(
+            StatePublisherSelector(projector: { state in
                 guard state.loginStatus == .logined, let profile = state.loginUserInfo else { return "" }
-                if let nickname = profile.nickname, !nickname.isEmpty { return String(nickname.prefix(Self.displayNameMaxLength)) }
+                if let nickname = profile.nickname, !nickname.isEmpty {
+                    return String(nickname.prefix(Self.displayNameMaxLength))
+                }
                 return String(profile.userID.prefix(Self.displayNameMaxLength))
-            }))
-            .receive(on: RunLoop.main)
-            .sink { [weak self] name in
-                guard let self, self.nameInput.text?.isEmpty != false else { return }
-                self.nameInput.text = String(format: NSLocalizedString("app.quick_start.title_placeholder", comment: ""), name)
-            }
-            .store(in: &cancellableSet)
+            })
+        ).receive(on: RunLoop.main).sink { [weak self] name in
+            guard let self, self.nameInput.text?.isEmpty != false else { return }
+            self.nameInput.text = String(format: "app.quick_start.title_placeholder".localized, name)
+        }.store(in: &cancellableSet)
     }
 
     private func configureCard(_ card: UIStackView) {
@@ -233,44 +236,42 @@ public final class RoomQuickStartView: UIView {
     @objc private func handleSubmitTap() {
         startMeeting(
             roomName: nameInput.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
-            isMicrophoneOn: microphoneSwitch.isOn,
-            isSpeakerOn: speakerSwitch.isOn,
-            isCameraOn: cameraSwitch.isOn
-        )
+            isMicrophoneOn: microphoneSwitch.isOn, isSpeakerOn: speakerSwitch.isOn, isCameraOn: cameraSwitch.isOn)
     }
 
     private func startMeeting(roomName: String, isMicrophoneOn: Bool, isSpeakerOn: Bool, isCameraOn: Bool) {
         guard !isPushing else { return }
         isPushing = true
+        let requestID = UUID()
+        self.requestID = requestID
         enteringView.show()
-        generateUnusedRoomID { [weak self] roomID in
-            guard let self else { return }
+        generateUnusedRoomID(requestID: requestID) { [weak self] roomID in
+            guard let self, self.requestID == requestID, self.window != nil else { return }
+            self.requestID = nil
+            self.enteringView.hide()
             let finalName = roomName.isEmpty ? roomID : roomName
             var options = CreateRoomOptions()
             options.roomName = finalName
-            self.routerContext?.push(
-                MeetingViewController(
-                    roomID: roomID,
-                    behavior: .createAndJoinRoom(options: options),
-                    config: RoomConnectConfig(
-                        autoEnableMicrophone: isMicrophoneOn,
-                        autoEnableCamera: isCameraOn,
-                        autoEnableSpeaker: isSpeakerOn
-                    )
-                ),
-                animated: true
-            )
+            let controller = MeetingViewController(
+                roomID: roomID, behavior: .createAndJoinRoom(options: options),
+                config: RoomConnectConfig(
+                    autoEnableMicrophone: isMicrophoneOn, autoEnableCamera: isCameraOn,
+                    autoEnableSpeaker: isSpeakerOn))
+            self.replaceCurrentViewController(with: controller)
         }
     }
 
-    private func generateUnusedRoomID(remainingAttempts: Int = 5, onReady: @escaping (String) -> Void) {
+    private func generateUnusedRoomID(requestID: UUID, remainingAttempts: Int = 5, onReady: @escaping (String) -> Void)
+    {
         let candidate = String(Int.random(in: 100_000...999_999))
-        RoomStore.shared.getRoomInfo(roomID: candidate) { result in
+        RoomStore.shared.getRoomInfo(roomID: candidate) { [weak self] result in
             DispatchQueue.main.async {
+                guard let self, self.requestID == requestID, self.window != nil else { return }
                 switch result {
                 case .success:
                     if remainingAttempts > 0 {
-                        self.generateUnusedRoomID(remainingAttempts: remainingAttempts - 1, onReady: onReady)
+                        self.generateUnusedRoomID(
+                            requestID: requestID, remainingAttempts: remainingAttempts - 1, onReady: onReady)
                     } else {
                         onReady(Self.fallbackRoomID(base: candidate))
                     }
@@ -285,6 +286,19 @@ public final class RoomQuickStartView: UIView {
         }
     }
 
+    private func replaceCurrentViewController(with viewController: UIViewController) {
+        guard let routerContext,
+              let navigationController = routerContext.navigationController,
+              let current = routerContext as? UIViewController,
+              let index = navigationController.viewControllers.firstIndex(where: { $0 === current }) else {
+            routerContext?.push(viewController, animated: true)
+            return
+        }
+        var stack = Array(navigationController.viewControllers.prefix(index))
+        stack.append(viewController)
+        navigationController.setViewControllers(stack, animated: true)
+    }
+
     private static func fallbackRoomID(base: String) -> String {
         let millis = Int64(Date().timeIntervalSince1970 * 1000)
         return "\(base)-\(String(millis).prefix(6))"
@@ -293,30 +307,22 @@ public final class RoomQuickStartView: UIView {
 
 extension RoomQuickStartView {
 
-    @objc private func handleBlankTap() {
-        endEditing(true)
-    }
+    @objc private func handleBlankTap() { endEditing(true) }
 }
 
 extension String {
-    fileprivate static var quickStartNavTitle: String { NSLocalizedString("app.quick_start.nav_title", comment: "") }
-    fileprivate static var quickStartMeetingName: String { NSLocalizedString("app.quick_start.meeting_name", comment: "") }
-    fileprivate static var preMicOn: String { NSLocalizedString("app.pre.mic_on", comment: "") }
-    fileprivate static var preSpeakerOn: String { NSLocalizedString("app.pre.speaker_on", comment: "") }
-    fileprivate static var preCameraOn: String { NSLocalizedString("app.pre.camera_on", comment: "") }
+    fileprivate static var quickStartNavTitle: String { "app.quick_start.nav_title".localized }
+    fileprivate static var quickStartMeetingName: String { "app.quick_start.meeting_name".localized }
+    fileprivate static var preMicOn: String { "app.pre.mic_on".localized }
+    fileprivate static var preSpeakerOn: String { "app.pre.speaker_on".localized }
+    fileprivate static var preCameraOn: String { "app.pre.camera_on".localized }
 }
 
 extension RoomQuickStartView {
 
-    @objc private func handleNavBarBack() {
-        routerContext?.pop(animated: true)
-    }
+    @objc private func handleNavBarBack() { routerContext?.pop(animated: true) }
 
-    @objc private func handleNavBarBackHighlight() {
-        navBackButton.alpha = 0.72
-    }
+    @objc private func handleNavBarBackHighlight() { navBackButton.alpha = 0.72 }
 
-    @objc private func handleNavBarBackUnhighlight() {
-        navBackButton.alpha = 1
-    }
+    @objc private func handleNavBarBackUnhighlight() { navBackButton.alpha = 1 }
 }

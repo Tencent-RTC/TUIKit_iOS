@@ -27,3 +27,22 @@ class AppNavigationController: UINavigationController {
         return shouldAutorotate
     }
 }
+
+final class InteractivePopGestureLock {
+    private var states: [(gesture: UIGestureRecognizer, isEnabled: Bool)] = []
+
+    func lock(_ navigationController: UINavigationController?) {
+        guard let navigationController else { return }
+        var gestures = [navigationController.interactivePopGestureRecognizer]
+        if #available(iOS 26.0, *) { gestures.append(navigationController.interactiveContentPopGestureRecognizer) }
+        for gesture in gestures.compactMap({ $0 }) {
+            if !states.contains(where: { $0.gesture === gesture }) { states.append((gesture, gesture.isEnabled)) }
+            gesture.isEnabled = false
+        }
+    }
+
+    func unlock() {
+        for state in states { state.gesture.isEnabled = state.isEnabled }
+        states.removeAll()
+    }
+}

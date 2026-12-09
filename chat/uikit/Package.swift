@@ -5,7 +5,7 @@ let package = Package(
     name: "TUIChatKit", defaultLocalization: "en", platforms: [.iOS(.v15)],
     products: [.library(name: "TUIChatKit", targets: ["TUIChatKit"])],
     dependencies: [
-        .package(url: "https://github.com/Tencent-RTC/AtomicXCore_SwiftPM.git", "3.0.0"..<"5.0.0"),
+        .package(url: "https://github.com/Tencent-RTC/AtomicXCore_SwiftPM.git", from: "5.4.0"),
         .package(url: "https://github.com/Tencent-RTC/Chat_SDK_SwiftPM.git", from: "9.1.7834"),
         .package(url: "https://github.com/SnapKit/SnapKit.git", from: "5.7.1"),
         .package(url: "https://github.com/onevcat/Kingfisher.git", exact: "7.12.0"),

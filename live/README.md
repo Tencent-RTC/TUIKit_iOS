@@ -1,156 +1,88 @@
-# TUILiveKit for iOS
+# TUILiveKit iOS
 
-UIKit live streaming components backed directly by AtomicXCore.
+`ios/live` 包含 UIKit 直播组件、Live 礼物播放器 Kit，以及用于登录、导航、SDK 冒烟的接入验证 App。组件 podspec 最低支持 iOS 14；接入 App 为适配 Xcode 27，构建下限为 iOS 15。接入验证 App 通过 SwiftPM 集成，组件同时保留 CocoaPods 接入；直播业务能力由 AtomicXCore 提供。
 
-## Requirements
+## 工程组成
 
-- iOS 14+
-- Swift 5
-- AtomicXCore 5.2.0 (or a compatible local source build)
-- Host app must declare the `audio` background mode (`UIBackgroundModes` → `audio`, i.e. Target → Signing & Capabilities → Background Modes → Audio, AirPlay, and Picture in Picture). Without it iOS suspends the app and its audio session when the app leaves the foreground, so the audience stops hearing the room even though the component never stops playback. This applies to plain viewing and to being on a CoGuest seat; while on a seat the component still mutes the local microphone on background and restores it on foreground, which is independent of the downlink.
+```text
+ios/
+├── TCEffectPlayerKit/ # 独立 MP4 SDK 适配与 TUICore 播放服务
+├── TEBeautyKit/       # 参考工程的 TEBeautyKitWrapper，可选高级美颜服务
+└── live/
+    ├── TCGiftPlayerKit/ # Live 礼物播放器，Core / Default / Beauty
+    ├── TUILiveKit/    # 组件 Pod：产品源码、资源和 podspec
+    └── LiveKitAccess/ # 接入验证 App：登录、导航和三个公开入口
+```
 
-## Public entry points
+组件库对外提供：
 
 ```swift
-let listView = LiveListView(liveID: "live_001")
-let pusherView = PusherView(liveID: "live_001")
-listView.onClose = {
-    // Pop or dismiss the audience view controller.
-}
-pusherView.onExit = {
-    // Pop or dismiss the host view controller.
-}
+LiveListView()
+PlayerView(liveID: "")
+PusherView(liveID: "live_001")
 ```
 
-`LiveListView` is the public audience entry: a vertical paging feed container aligned with the Android `livelistview`. Each feed cell renders a single live room through the internal `PlayerView`, aligned with the Android `playerview`. The two-column grid selection list lives in the `LiveKitAccess` access app, not in the component library.
+公开接口与宿主接入说明见 [TUILiveKit/README.md](TUILiveKit/README.md)，接入 App 的登录配置见 [LiveKitAccess/README.md](LiveKitAccess/README.md)。代码位置、调用链和状态边界见 [CODE_MAP.md](CODE_MAP.md)。
 
-### Optional preparation header and title
+## 本地接入
 
-`PusherView` and `VoiceLoungeView(mode: .create(liveID:))` accept an optional `prepareAccessoryView: UIView?` and an editable `prepareTitle: String`. Both properties are main-thread UI inputs; they do not apply to the voice audience `.join` mode. The accessory defaults to `nil`; it occupies a 48-point-high area beside the existing close button, with 60-point horizontal safe-area insets. The component lays it out inside its preparation content, below settings overlays, and hides it with the preparation controls (including the video countdown). The host owns the view's content and actions; TUILiveKit does not define broadcast-type options or routing.
+综合壳 [App-UIKit](../application/README.md) 通过本地 Swift packages 接入同一份 Live 产品源码，使用 Xcode 27、最低 iOS 15.0。两个宿主的 AtomicXCore 统一使用官方远程 `Tencent-RTC/AtomicXCore_SwiftPM`，其余 SDK 也由官方远程 SwiftPM 包（TUICore_SwiftPM、Chat_SDK_SwiftPM、Professional_SwiftPM、GfitAR_SwiftPM 等）提供，无需本地准备脚本。
 
-```swift
-let video = PusherView(liveID: "live_001")
-video.prepareAccessoryView = hostTypeSelector
-video.prepareTitle = sharedTitle
-video.onExit = { /* Pop or dismiss the host controller. */ }
+接入验证 App 已随 master 切换到 SwiftPM。打开 `LiveKitAccess/LiveKitAccess.xcodeproj`，选择 `LiveKitAccess` scheme；原来的 `LiveKitAccess.xcworkspace` 已从版本管理中移除，本地残留的空目录不能作为工程入口。不要再对这个 App 执行 `pod install`，以免重新混入 Pods 集成。
+
+```bash
+open ios/live/LiveKitAccess/LiveKitAccess.xcodeproj
 ```
 
-To switch components, end editing, read `prepareTitle`, then unmount and discard the old component before creating the new one. Assign the shared title and accessory before mounting the replacement. The title follows the existing 100 UTF-8 byte limit; setters apply only in editable preparation, not while counting down, living, or after release. `VoiceLoungeView` uses `onClose` for exit. Removed host components release their sessions and must not be reused. Keep only one mounted host at a time; do not cache two active camera/microphone sessions. Beauty preferences and other settings retain their component-owned behavior; no host-side settings snapshot is required. These embedding APIs currently apply to iOS; other platform entry points are unchanged.
+SwiftPM 本地包为 `TUILiveKit`、`TCGiftPlayerKit` 和 `TCEffectPlayerKit`。`TUILiveKit/Package.swift` 直接声明对 `../TCGiftPlayerKit` 的依赖；只在 App target 引入 Gift 包不能替代组件 target 自身的依赖。`TCGiftPlayerKit/Package.swift` 使用 `binaryTarget` 引用包内 `Binaries/TCGiftPlayerKit.xcframework`，不再编译该包的 `Sources/`；该包自身无远程依赖，TUICore 由 `TUILiveKit` 直接声明。SDK 版本由官方远程 SwiftPM 包的 tag 与各工程的 `Package.resolved` 锁定。
 
-LiveList and Pusher have their first AtomicXCore call chains connected. LiveList and Player share a cancellable, memory-cached image loader for live covers and avatars. The iOS access app is located in `LiveKitAccess`, matching the Android directory semantics while following iOS naming conventions.
+美颜 SDK 二进制和模型资源由 SwiftPM 自动下载并校验，面板固定源码随本地包提供，无需执行依赖准备脚本。高级美颜资源和依赖说明见 [TEBeautyKit](../TEBeautyKit/README.md)。
 
-Pusher provides the local UI flow Prepare (including its internal 3 / 2 / 1 Countdown) → Living → Summary. Entering Pusher requests camera and microphone access and opens local devices through `DeviceStore`. Countdown completion advances the UI to Living and calls `AtomicPusher.startPush`. If the start request fails before the first successful connection, Pusher returns to Prepare, shows the error, and retains the title draft, cover, settings, and existing preview without stopping or releasing the SDK again. Errors after a successful connection do not trigger this rollback. Empty live IDs or IDs exceeding 48 UTF-8 bytes stay in Prepare with an error. Ending calls `AtomicPusher.stopPush`, waits for `liveEnded`, then displays Summary and cleans up. Safe retries while an old SDK destroy request is still pending require the [SDK session isolation fix](../../../docs/live/ATOMIC_PUSHER_START_FAILURE_SDK_FIX.md).
+首次打开或修改包依赖后，可在 Xcode 使用 File → Packages → Resolve Package Versions。具体版本、命令及宿主配置见 [接入 App 说明](LiveKitAccess/README.md)。组件的 CocoaPods 集成方式仍见 [TUILiveKit](TUILiveKit/README.md) 和 [TCGiftPlayerKit](TCGiftPlayerKit/README.md)，不要与 SwiftPM 宿主混装同名 SDK。
 
-The root view binds `AtomicLiveView` to `AtomicPusher.shared`. Push statistics come from `PusherState`; audio sample rate still comes from `LiveSeatStore`. Once connected, the host sets application-based seating and applies the selected CoGuest layout. Server endings and kick events stop local activity and display a localized reason in Summary; repeated or late events cannot settle the same session twice. Summary reads the current session’s `AtomicPusher.liveEnded.summary`. After a local stop, the event subscription stays active until final statistics arrive or the view exits. Missing statistics display `--`; local time is not used as a fallback.
+### SDK 调试与依赖边界
 
-Account kick notifications also end an active host session. The access app defers its login navigation while the host reads Summary and returns to login through the existing `onExit` callback. Other host apps should coordinate their account navigation similarly. A kick during Prepare exits through `onExit` immediately.
+AtomicXCore 源码调试统一按 [切换、运行与常见问题](../application/README.md#atomicxcore-本地依赖与源码调试) 操作，
+同时适用于 App-UIKit 和 LiveKitAccess。请使用该统一入口，避免混用各 Kit 的独立切换脚本。
 
-In Prepare, tapping the cover opens a built-in picker for five fixed network covers (`live_cover1.png` through `live_cover5.png`). The selected URL is kept for the current `PusherView` instance and supplied as both `PusherInfo.coverURL` and `PusherInfo.backgroundURL` when starting the live stream. This flow does not access the photo library, upload media, persist a selection, or require host configuration.
+Gift Kit 的统一入口处理 SVGA / MP4，Live 的展示层负责队列和展示生命周期；包管理方式不改变这些职责。SwiftPM 的 Gift Kit 为二进制包，自身不声明远程依赖，但二进制的 `.swiftinterface` 仍 `import TUICore`，由 `TUILiveKit` 声明 `TUICore_SwiftPM` 提供；MP4 由宿主按需添加并链接 TCEffectPlayerKit 产品，保留 `$(inherited) -ObjC` 后由插件 `+load` 自动注册；AppDelegate 无需导入或手动注册插件，当前两个示例 App 均选择集成且已有此链接配置。插件引入固定版本 MediaX 二进制，并与 TEBeautyKit 共用一份许可证 framework。未集成插件时 MP4 不播放，通过失败事件推进下一份礼物，SVGA 不受影响。CocoaPods 默认 Core，宿主可显式选择 Default / Beauty 增加 MP4。具体接入代码见 [Gift Kit](TCGiftPlayerKit/README.md#swiftpm)。实际特效授权、播放和可选高级美颜服务需在对应宿主上运行验证，不能仅以编译通过认定可用。
 
-The Living CoGuest panel subscribes to AtomicXCore `CoGuestStore` and supports seat-layout updates, accepting applications, inviting or cancelling invitations, ending an audience connection, and rendering CoGuest seats through `AtomicLiveViewChangeAdapter` creation/update callbacks.
+## 构建与验证
 
-The Pusher audience list and its management drawer live under `Pusher/Living/Audience`. `PusherLivingView` owns the room-scoped audience feature store, so viewer state, entry events, refresh, IM follow/unfollow, AtomicXCore comment mute/unmute, and removal stay inside the Living feature instead of passing through the root Pusher state. These are Pusher-only capabilities; Player keeps its separate audience list implementation.
+仓库根脚本的 Live 目标使用 SwiftPM 解析依赖并编译 `.xcodeproj`；Room 目标继续使用其现有 CocoaPods workspace。Live 的依赖缓存位于被忽略的 `build/ios/SourcePackages/live`，产物统一输出到 `build/ios/`。
 
-Pusher Living also receives gifts from AtomicXCore `GiftStore`. Every gift immediately displays a two-channel normal entry keyed by sender ID and gift ID. `iconURL` supplies the gift image; supported `.svga` and `.mp4` values in `resourceURL` additionally play through one serial effect channel. SVGA and packed Alpha MP4 share a canvas filling the gift overlay; the Kit preserves AspectFit for SVGA and AspectFill with right-side Alpha for MP4. Player and Pusher share `GiftBarrageStore`, which settles one local `LiveGiftBarrage` per sender-and-gift combo two seconds after the last event. Each Living host forwards it to `BarrageUIStore` for the comment timeline. Pending combos are discarded on pause, clean screen, backgrounding or leaving; restoring collection only accepts new events. Gift barrages are never encoded or sent as custom messages. The live status panel and Summary use SDK statistics; no separate gift statistics are accumulated in the UI. Pusher does not expose a gift-sending panel.
-
-Gift internals are grouped by responsibility under `Common/Gift`: `Send` contains `GiftSendPanelView` (the single public sending component), the gift grid and the send-combo button. The panel owns the catalog subscription, refresh, sending, floating combo and session generation; hosts only call `present(liveID:receiverID:)` / `dismiss()` and may consume `onPresentationChanged` for comment avoidance. Sending no longer reserves a local gift display item: presentation relies on the SDK receipt event. The catalog loads on first presentation, so a loading state can appear. `Display` contains `GiftDisplayView`, `GiftNoticeView` for gift receipt notices, and `GiftAnimationView` for queued SVGA/MP4 playback. `GiftBarrageStore` remains at the Gift root. These internal names and file moves do not change host APIs or gift behavior. See [gift file responsibilities](../CODE_MAP.md#礼物) for the complete map.
-
-The active Player feed item joins its live room and leaves it when switching items or leaving the screen. It provides the first complete audience flow skeleton: vertical paging between live rooms, comments, gifts, likes, audience count, a More entry, interactive right-swipe clean screen with left-swipe restore, and `onClose` for returning to the host list. Comment, gift, like, and audience data use AtomicXCore stores; the current skeleton intentionally does not claim final Ardot visual parity. Its CoGuest flow supports voice/video applications, cancelling an application, accepting or rejecting a host invitation, microphone and camera control, collapsing the control bar, disconnecting, and cleanup after kicks or live-room termination. The next feed item is muted-preloaded through the playback layer; a product Preview page is not implemented yet.
-
-The current Prepare and Countdown visuals follow the structured nodes in the Ardot file “LiveKit视觉交互”. Countdown is an internal Prepare subflow, so its visual component lives under `Pusher/Prepare`; the other Pusher-specific phase views live under `Pusher/Living` and `Pusher/Summary`, while the cross-phase video layer lives under `Pusher/Video`. Content shared by the Prepare and Living "more" drawers lives under `Pusher/Settings`. Directory names must match what they actually hold, so capabilities with a single owner normally stay in the owner's directory; `Common/Gift/Send` is the explicit temporary exception described above. Bottom drawers using `Common/Theme/BottomSheetView` share its dimming layer, sheet background, height constraint and slide animations; the gift-sending panel retains its existing presentation implementation.
-
-The Pusher interaction entry opens the host connection candidate list. It supports directed invitations, cancellation, accepting or declining incoming invitations, additional invitations during a connection, and leaving a connection. Incoming invitations show a 10-second response countdown. Candidate groups use IM follow relationships, while connection state and video layouts come from AtomicXCore `CoHostStore` and `AtomicLiveView`. Follow queries require the corresponding IM capability. Current validation status is tracked in the [iOS task plan](../../../docs/task/ios/pusher-cohost-plan.md).
-
-The initial candidate list also displays a random connection card with an animated radar preview. Tapping its button shows a toast saying that random connection is under development; matchmaking is not connected. Its animation stops when the card is out of view, the drawer closes, or the app enters the background, and uses static avatars when Reduce Motion is enabled. During a host connection, the duration appears in a full-width fading scrim immediately above the SDK video seats.
-
-## Optional MP4 plugin (SwiftPM)
-
-TUILiveKit and TCGiftPlayerKit do not depend on TCEffectPlayerKit. Apps that need transparent MP4 gifts explicitly add and link the `TCEffectPlayerKit` product, keep `$(inherited) -ObjC` in Other Linker Flags for Debug and Release, and configure the license. The plugin registers automatically through Objective-C `+load`; AppDelegate needs no plugin import or registration call. See [Gift Kit integration](../TCGiftPlayerKit/README.md#swiftpm). Without the plugin, MP4 effects do not play and Live advances to the next queued gift; SVGA and gift receipt notices remain available. The sample apps explicitly integrate the plugin.
-
-## Local CocoaPods integration
-
-```ruby
-pod 'AtomicXCore', '5.2.0'
-pod 'TEBeautyKit/S1-07', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/iOS/TEBeautyKit/4.2.0.21/TEBeautyKit.podspec'
-pod 'TEBeautyKitWrapper', :path => '/path/to/atomic_uikit/ios/TEBeautyKit'
-pod 'TCGiftPlayerKit/Beauty', :path => '/path/to/atomic_uikit/ios/live/TCGiftPlayerKit'
-pod 'TCEffectPlayerKit/Beauty', :path => '/path/to/atomic_uikit/ios/TCEffectPlayerKit'
-pod 'TCMediaX', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCMediaX.podspec'
-pod 'TCEffectPlayer', :podspec => 'https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/3.3/3.3.256/TCEffectPlayer.podspec'
-pod 'TUILiveKit', :path => '/path/to/atomic_uikit/ios/live/TUILiveKit'
+```bash
+scripts/build_ipa.sh debug
+scripts/build_ipa.sh release
 ```
 
-`TCGiftPlayerKit` lives under `ios/live/TCGiftPlayerKit`, alongside `TUILiveKit` and `LiveKitAccess`, because it serves the Live product. `TUILiveKit` depends on `TCGiftPlayerKit/Core` and calls one typed gift player for both formats. Select one integration:
+也可直接编译：
 
-- `TCGiftPlayerKit/Beauty` (shown above for CocoaPods hosts): SVGA plus MP4 through `TCEffectPlayerKit/Beauty`, with `TEBeautyKit/S1-07` 4.2.0.21 and `TEBeautyKitWrapper`. TencentEffect supplies the license framework; do not also install the standalone `YTCommonXMagic` Pod or the Default subspec. The wrapper remains at `ios/TEBeautyKit`.
-- `TCGiftPlayerKit/Default`: SVGA plus MP4 through `TCEffectPlayerKit/Default` for hosts without the advanced beauty SDK. Select Default for both player Kit Pods, omit both beauty Pods and specify the standalone MediaX `YTCommonXMagic` 1.3.1 podspec: `https://mediacloud-76607.gzc.vod.tencent-cloud.com/MediaX/iOS/podspec/release/YTCommonXMagic_1.3.1/YTCommonXMagic.podspec`. The public package with the same name lacks the required `TELicenseCheck` symbol. Never select both Default and Beauty.
-- `TCGiftPlayerKit/Core`: SVGA only, without the MP4 SDK or its license package. MP4 playback reports failure and Live continues to the next gift.
-
-`TCEffectPlayerKit` retains its independent MP4 SDK adapter and TUICore services under `ios/TCEffectPlayerKit`; it does not depend on the Gift Kit. `TCGiftPlayerKit` delegates MP4 playback to those services. With local Pods, declare both Kit paths and match their Default or Beauty subspecs, as shown above. Core-only integrations omit `TCEffectPlayerKit` and the MP4 SDK/license Pods.
-
-Initialize the selected beauty and gift-player integrations in the host before playback; keep credentials in the host application:
-
-```swift
-import TCGiftPlayerKit
-import TEBeautyKitWrapper // Only for the Beauty combination.
-
-TUIBeautyKit.initialize(licenseUrl: effectLicenseURL, licenseKey: effectLicenseKey)
-TCGiftPlayer.configureLicense(url: effectLicenseURL, key: effectLicenseKey)
+```bash
+xcodebuild \
+  -project ios/live/LiveKitAccess/LiveKitAccess.xcodeproj \
+  -scheme LiveKitAccess \
+  -sdk iphoneos \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath /private/tmp/TUILiveKitDerived \
+  CODE_SIGNING_ALLOWED=NO build
 ```
 
-The same `giftPlayer.play` / `stop` interface handles SVGA and MP4. Preparation, download caching, format selection and MP4 authorization retries are internal to the Kit; Live owns gift order, next-item prefetch and its 30-second preparation/playback deadlines. There is no pause/resume API. Host-live pause, clean screen, backgrounding and leaving the room stop the current effect and discard pending effects; restoring presentation does not resume old animations. See the [Kit API](../TCGiftPlayerKit/README.md) for direct use and cancellable prefetch.
+上述命令只验证真机架构编译，不验证签名、安装、授权或实际推流与播放。模拟器构建将 SDK 和 destination 分别改为 `iphonesimulator`、`generic/platform=iOS Simulator`；官方 SwiftPM 模型资源仅随真机切片提供，模拟器缺模型时回退基础美颜。真机运行需使用 Xcode 中既有的 Bundle ID、Signing 和 Capabilities，并完成 AtomicXCore 登录及摄像头、麦克风权限授权。
 
-The access app retries `TUIBeautyKit.initialize` and `TCGiftPlayer.configureLicense` when networking becomes available. Hosts choosing Default or Core without beauty omit the wrapper import and initialization. `TEBeautyKitWrapper` supplies the SDK panel and frame-processing services. Live uses `TRTCCloud.sharedInstance()` internally for camera preprocessing while AtomicXCore retains camera and streaming ownership. Advanced beauty uses the existing beauty entry points and falls back to BaseBeautyStore when authorization, resources, or callback registration are unavailable. Closing the panel retains effects; settings are stored per sdkAppID/userID. The SDK comparison button is hidden because it would also change outgoing video. See [advanced beauty integration](../../TEBeautyKit/README.md) for automatic SwiftPM dependency resolution and required main-bundle resources.
+礼物播放器可单独发布闭源二进制，不经过接入 App 工程：
 
-SVGA uses the Kit’s Swift + Metal renderer; CocoaPods builds read shaders from `TCGiftPlayerKitBundle`, while the SwiftPM `binaryTarget` embeds them in the binary. No SVGAPlayer Pod is required. It supports SVGA 2.x bitmap animation and matte masks, but not SVGA 1.x JSON, embedded audio, vector shapes or clipPath.
-
-The host application must provide camera and microphone usage descriptions and complete AtomicXCore login before creating live components. `LiveKitAccess` uses the same local `GenerateTestUserSig` pattern as the Android access app and automatically logs in with locally filled debug values. Client-side SECRETKEY is for SDK smoke testing only and must not be shipped in production.
-
-## Localization
-
-TUILiveKit currently provides English and Simplified Chinese in its own `TUILiveKitBundle`. Component text follows the system language or the per-app language selected in iOS Settings; the host application does not need to copy TUILiveKit strings into `Bundle.main`. Unsupported languages fall back to the bundle's English development localization. Runtime language switching is not part of the current public API.
-
-### Override component text
-
-Add `TUILiveKitLocalized.strings` to the host **App target**, localized in directories such as `en.lproj` and `zh-Hans.lproj`. Ensure the file is included in the App's resources. Only include keys you want to replace; existing keys are listed in [English resources](Resources/en.lproj/Localizable.strings) and [Simplified Chinese resources](Resources/zh-Hans.lproj/Localizable.strings).
-
-For example, `en.lproj/TUILiveKitLocalized.strings` can contain:
-
-```strings
-"tuilivekit.player.coguest.apply" = "Request to join";
-"tuilivekit.player.coguest.voice" = "Join with audio";
-"tuilivekit.player.coguest.video" = "Join with video";
+```bash
+ios/live/TCGiftPlayerKit/Packaging/build_xcframework.sh
 ```
 
-For each key, TUILiveKit first reads the host App's `TUILiveKitLocalized` table using iOS Bundle localization rules. If that table does not resolve the key, it falls back to the component's `Localizable` table, then to the key itself. An explicitly empty string is a valid override. Without an override file, built-in text remains unchanged. Configure the override file for the languages supported by your App; language selection and language fallback follow each bundle's standard rules.
+产物为 `build/ios/TCGiftPlayerKit/TCGiftPlayerKit.xcframework`、同名 zip 与 SHA-256 校验文件；脚本离线编译真机与模拟器静态切片，内置架构、模块接口与宿主类型检查，并把 xcframework 发布到 `TCGiftPlayerKit/Binaries/` 供 SwiftPM `binaryTarget` 引用，`Binaries/` 需随仓库提交。二进制仍依赖宿主提供 TUICore，MP4 仍由宿主按需集成 TCEffectPlayerKit。接入方式见 [TCGiftPlayerKit README](TCGiftPlayerKit/README.md#binary-xcframework)。
 
-`localizedFormat` uses the same lookup. Preserve the number and types of format arguments such as `%@` and `%ld` in replacement text. Overrides apply to component text routed through `LiveKitResources`; SDK-provided gift names and error messages are outside this mechanism. No initialization call or Pod resource edits are needed. This does not add runtime language switching or refresh text already displayed on screen.
+## 文档
 
-Gift catalog names still come from AtomicXCore. The internal `LiveKitResources.giftLanguageCode` centralizes the existing App-language mapping to `zh-Hans`, `zh-Hant` or `en` for gift sending, display and barrage subscriptions; this does not add translated gift-name resources or a host configuration API.
+- [跨端总览](../../docs/live/README.md)
+- [跨端职责映射](../../docs/live/CROSS_PLATFORM_MAP.md)
+- [iOS Code Map](CODE_MAP.md)
+- [仓库开发规则](../../AGENTS.md)
 
-See `../CODE_MAP.md` for the current directory map, entry call chains, state ownership, and unfinished boundaries.
-
-The Pusher simulation console and `isDebugSimulationEnabled` extension have been removed. Remove that configuration from host applications.
-
-## Unified Toast
-
-All iOS component and `LiveKitAccess` Toast messages use the same window-centered presentation:
-
-```swift
-import TUILiveKit
-
-LiveToast.show("提示文案")
-LiveToast.show("需要更长时间阅读的提示", duration: 3)
-```
-
-The method accepts calls from any thread and performs UIKit work on the main queue. It uses the sole foreground-active scene's visible normal key window, centers the brand-blue Toast, wraps long text within safe-area margins, replaces the existing Toast in that window, and dismisses it after two seconds by default. Empty text is ignored; invalid durations fall back to two seconds. The Toast does not intercept touches and is removed when its scene becomes inactive. No window or an ambiguous foreground scene causes the message to be discarded rather than queued for another page.
-
-Multi-window hosts should explicitly select their scene with `LiveToast.show("提示", in: windowScene)`. This argument selects a scene, never a layout container. Business code remains responsible for ignoring stale callbacks. If a message must disappear when its originating flow ends, retain the optional presentation handle and call `dismiss()`; this only removes that presentation and cannot remove a newer replacement:
-
-```swift
-let toast = LiveToast.show("提示文案")
-// When leaving the flow:
-toast.dismiss()
-```
-
-`LiveToastView` is a private drawing implementation. Callers must not create separate Toast labels, layout constraints, animations, or dismissal timers.
+Pusher 模拟控制台已移除；接入方需删除原有 `PusherView.isDebugSimulationEnabled` 的使用。

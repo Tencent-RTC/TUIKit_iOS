@@ -80,8 +80,6 @@ class LoginView: UIView {
     private let testModeSwitch: UISwitch = {
         let switcher = UISwitch(frame: .zero)
         switcher.isOn = false
-        switcher.isEnabled = false
-        switcher.accessibilityHint = "Not integrated yet".localized
         return switcher
     }()
     

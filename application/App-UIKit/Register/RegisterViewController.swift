@@ -9,7 +9,6 @@ import Foundation
 import SnapKit
 import UIKit
 import AtomicXCore
-//import TUICore
 
 class RegisterViewController: UIViewController {
     

@@ -7,7 +7,6 @@
 
 import UIKit
 import SnapKit
-//import TUICore
 import AtomicXCore
 
 class MineSettingsViewController: UIViewController{
@@ -136,9 +135,6 @@ extension MineSettingsViewController: UITableViewDataSource {
                 scell.nicknameLabel.isHidden = false
                 let nick = LoginStore.shared.state.value.loginUserInfo?.nickname
                 scell.nicknameLabel.text = (nick ?? "").isEmpty ? "No nickname".localized : nick
-            } else {
-                scell.avatarImageView.isHidden = true
-                scell.nicknameLabel.isHidden = true
             }
         }
         return cell
@@ -147,7 +143,6 @@ extension MineSettingsViewController: UITableViewDataSource {
         return 56
     }
 }
-
 extension MineSettingsViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         if indexPath.row == 0 {

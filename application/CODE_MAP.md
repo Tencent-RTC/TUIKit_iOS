@@ -5,7 +5,7 @@
 `App-UIKit.xcodeproj` 保留 App-UIKit 与 TUIKitReplay 两个 target，使用 Xcode 27，最低 iOS 15.0。共享 Scheme 为 App-UIKit；工程纯用 SPM，没有 workspace，也不含 Pods。Call / Room 接入层随文件同步组编译；旧 VoiceRoom Controller 保留源码，通过文件同步例外排除编译。
 
 ```text
-AppDelegate                     # Bugly、许可证初始化、账号事件与根导航切换
+AppDelegate                     # 许可证初始化、账号事件与根导航切换
 └── SceneDelegate                # Window 和初始 LoginViewController
     └── AppNavigationController
         ├── Login/               # 账号缓存、自动登录、防重、等待 LoginStore 用户资料
@@ -52,7 +52,7 @@ Live 的四个列表文件和两个薄宿主迁自 `../live/LiveKitAccess/LiveKi
 
 ## SPM 与 Replay
 
-新工程引用本地 TUILiveKit、TUICallKit_Swift、TUIRoomKit、TCGiftPlayerKit、TCEffectPlayerKit、Bugly，以及官方远程 SwiftPM 包 TUICore_SwiftPM、Chat_SDK_SwiftPM、Professional_SwiftPM、GfitAR_SwiftPM、`sensorsdata/sa-sdk-ios-spm`、SnapKit、Kingfisher、SDWebImage。AtomicXCore 不在 App 直接声明，由前三个本地 Kit 各自声明 `Tencent-RTC/AtomicXCore_SwiftPM` 传递引入，相同 package identity 统一到 5.3.0，只链接一份。
+新工程引用本地 TUILiveKit、TUICallKit_Swift、TUIRoomKit、TCGiftPlayerKit、TCEffectPlayerKit，以及官方远程 SwiftPM 包 TUICore_SwiftPM、Chat_SDK_SwiftPM、Professional_SwiftPM、GfitAR_SwiftPM、`sensorsdata/sa-sdk-ios-spm`、SnapKit、Kingfisher、SDWebImage。AtomicXCore 不在 App 直接声明，由前三个本地 Kit 各自声明 `Tencent-RTC/AtomicXCore_SwiftPM` 传递引入，相同 package identity 统一到 5.3.0，只链接一份。
 
 不再有本地 SDK 准备脚本：IM、LiteAV、TUICore、礼物特效（TCEffectPlayer / TCMediaX / YTCommonXMagic）和神策统一由官方远程包提供，版本在 `Package.resolved` 锁定。Replay 扩展链接 `Professional_SwiftPM` 的 `TXLiteAVSDK_ReplayKit` 产品。ObjC 服务由 TCEffectPlayerKit package 提供；Gift Kit 不依赖或直接引用 Effect Kit；App 主动链接可选的 TCEffectPlayerKit，通过现有 `-ObjC` 链接配置保留插件的 `+load` 自动注册；AppDelegate 不导入插件、不调用注册函数，只配置礼物许可证。未选择插件的宿主只保留 SVGA，MP4 返回失败并推进队列。打包转发头导出同一注册函数，宿主保留 `-ObjC`。
 

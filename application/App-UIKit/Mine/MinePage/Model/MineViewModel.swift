@@ -7,7 +7,6 @@
 
 import Foundation
 import UIKit
-//import TUICore
 
 enum MineListType {
     case settings

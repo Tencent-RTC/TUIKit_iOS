@@ -9,16 +9,15 @@ public final class RoomQuickStartViewController: UIViewController, RouterContext
         return view
     }()
 
-    public init() {
-        super.init(nibName: nil, bundle: nil)
-    }
+    public init() { super.init(nibName: nil, bundle: nil) }
 
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    public override func loadView() {
-        view = rootView
+    public override func loadView() { view = rootView }
+
+    public override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        rootView.cancelPendingNavigation()
     }
 
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
