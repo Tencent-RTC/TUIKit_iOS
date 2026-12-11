@@ -58,15 +58,17 @@ final class HomeTabBar: UIView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func setSelectedTab(_ tab: HomeTab, backgroundColor: UIColor? = nil) {
-        let isLight = tab != .live
+    func setSelectedTab(_ tab: HomeTab, backgroundColor: UIColor? = nil, isDarkAppearance: Bool? = nil) {
+        let usesDarkContent = homeTabUsesDarkContent(
+            tab, isDarkAppearance: isDarkAppearance ?? (traitCollection.userInterfaceStyle == .dark))
+        let isLight = !usesDarkContent
         self.backgroundColor =
             backgroundColor
             ?? (isLight
                 ? UIColor("EBEDF5")
                 : UIColor(red: CGFloat(16) / 255, green: CGFloat(17) / 255, blue: CGFloat(22) / 255, alpha: 1))
         let selectedColor: UIColor =
-            homeTabUsesDarkContent(tab, isDarkAppearance: traitCollection.userInterfaceStyle == .dark)
+            usesDarkContent
             ? .white
             : UIColor(red: CGFloat(23) / 255, green: CGFloat(24) / 255, blue: CGFloat(34) / 255, alpha: 1)
         let unselectedColor =

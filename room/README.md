@@ -14,7 +14,7 @@ UIKit 会议组件 Pod。当前包含 `Base/` 基础组件分区，结构参考 
 | RoomAvatar | `Base/Avatar/RoomAvatar.swift` | url 异步加载 + 首字母兜底 + 圆形裁剪。 |
 | ErrorLocalized | `Base/Error/ErrorLocalized.swift` | 统一错误提示（当前直接展示 code + message）。 |
 | RoomKitColors | `Base/Theme/RoomKitColors.swift` | `UIColor.roomKitXxx` 语义色，对齐 `room-next/base/tokens.css` 与 native 覆盖值；支持动态浅色 / 深色和蓝色品牌色，派生色为预计算 ARGB，不做运行时混色。 |
-| RoomKitThemeController | `Base/Theme/RoomKitTheme.swift` | 内部三态控制器，默认 `system`；`light` / `dark` 只覆盖 RoomKit 根控制器、根视图和浮层，不修改宿主全局外观。普通 UIView 通过 keyed 关联绑定刷新，页面 / 模块根与独立浮层弱引用注册并统一遍历子树；嵌套独立根跳过，不重复刷新或重建会议状态。首版不暴露公开主题 API。 |
+| RoomKitThemeController | `Base/Theme/RoomKitTheme.swift` | 内部三态控制器，默认 `system`；`light` / `dark` 只覆盖 RoomKit 根控制器、根视图和浮层，不主动修改宿主全局外观。普通 UIView 通过 keyed 关联绑定刷新，页面 / 模块根与独立浮层弱引用注册并统一遍历子树；嵌套独立根跳过，不重复刷新或重建会议状态。内部 `RoomKitThemeDidChange` 通知携带 `interfaceStyle`，供综合 App 自主刷新会议宿主；不暴露公开主题 API。 |
 | RoomImageLoader / RoomKitResources / RoomParticipant+DisplayName / RoomRandomUtils / RoomLocalMediaUtils / RouterContext | `Base/Util/` | 工具与导航协议。 |
 
 ## 使用
