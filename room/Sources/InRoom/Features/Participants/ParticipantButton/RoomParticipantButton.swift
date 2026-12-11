@@ -101,6 +101,7 @@ final class RoomParticipantButton: UIControl {
 
     private func applyTheme() {
         backgroundColor = isActive ? UIColor.roomKitBgHoverStrong : UIColor.roomKitBgHover
+        iconView.tintColor = UIColor.roomKitFgPrimary
         badgeLabel.textColor = UIColor.roomKitFgPrimary
     }
 

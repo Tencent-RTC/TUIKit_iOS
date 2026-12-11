@@ -3,17 +3,19 @@ import SnapKit
 
 final class MeetingPasswordDialog: UIViewController {
 
+    @discardableResult
     static func present(
         in host: UIView,
         wrongPassword: Bool,
         onSubmit: @escaping (String) -> Void,
         onCancel: @escaping () -> Void
-    ) {
-        guard let presenter = viewController(from: host) else { return }
+    ) -> MeetingPasswordDialog? {
+        guard let presenter = viewController(from: host) else { return nil }
         let dialog = MeetingPasswordDialog(wrongPassword: wrongPassword, onSubmit: onSubmit, onCancel: onCancel)
         dialog.modalPresentationStyle = .overFullScreen
         dialog.modalTransitionStyle = .crossDissolve
         presenter.present(dialog, animated: true) { dialog.startEditing() }
+        return dialog
     }
 
     private let wrongPassword: Bool
@@ -47,6 +49,7 @@ final class MeetingPasswordDialog: UIViewController {
     }
 
     deinit {
+        RoomKitThemeController.unregister(self)
         if let keyboardToken {
             RoomKeyboardGuide.shared.remove(keyboardToken)
         }
@@ -54,11 +57,54 @@ final class MeetingPasswordDialog: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .roomKitScrim
+        view.backgroundColor = .roomKitBgOverlay
         setupViews()
         setupStyles()
         setupBindings()
         if wrongPassword { showError(.joinWrongPassword) }
+        applyTheme()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        RoomKitThemeController.register(self) { [weak self] in self?.applyTheme() }
+        applyTheme()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        RoomKitThemeController.unregister(self)
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
+    @objc private func applyTheme() {
+        RoomKitThemeController.apply(to: self)
+        RoomKitThemeController.performUpdate(in: self) {
+            view.backgroundColor = .roomKitBgOverlay
+            cardView.backgroundColor = .roomKitBgSurface
+            titleLabel.textColor = .roomKitFgPrimary
+            fieldRow.backgroundColor = .roomKitBgSurface
+            field.textColor = .roomKitFgPrimary
+            field.attributedPlaceholder = NSAttributedString(
+                string: .joinPasswordPlaceholder,
+                attributes: [.foregroundColor: UIColor.roomKitFgTertiary]
+            )
+            errorLabel.textColor = .roomKitDanger
+            cancelButton.backgroundColor = .roomKitBgHover
+            cancelButton.setTitleColor(.roomKitFgPrimary, for: .normal)
+            confirmButton.backgroundColor = .roomKitAccent
+            confirmButton.setTitleColor(.roomKitFgOnAccent, for: .normal)
+            eyeButton.tintColor = eyeButton.isHighlighted ? .roomKitFgPrimary : .roomKitFgTertiary
+            refreshBorder()
+        }
+        if let view = viewIfLoaded {
+            RoomKitThemeController.applyToHierarchy(view)
+        }
     }
 
     private func setupViews() {
@@ -206,7 +252,7 @@ final class MeetingPasswordDialog: UIViewController {
     }
 
     private func refreshBorder() {
-        fieldRow.layer.borderColor = borderColor.cgColor
+        fieldRow.layer.borderColor = borderColor.resolvedColor(with: traitCollection).cgColor
     }
 
     private var borderColor: UIColor {

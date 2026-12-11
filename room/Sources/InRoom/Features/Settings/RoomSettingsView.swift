@@ -26,6 +26,7 @@ public final class RoomSettingsView: UIView {
     private let resolutionRow = RoomSettingsRow(style: .navigation)
     private let generalGroupLabel = UILabel()
     private let generalSection = RoomSettingsSection()
+    private let themeRow = RoomSettingsRow(style: .navigation)
 
     private static let pushDuration: TimeInterval = 0.25
 
@@ -49,16 +50,24 @@ public final class RoomSettingsView: UIView {
     override public func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil {
+            RoomKitThemeController.register(self) { [weak self] in self?.applyTheme() }
             applyTheme()
             refreshValues()
+        } else {
+            RoomKitThemeController.unregister(self)
         }
+    }
+
+    override public func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
     }
 
     private func setupViews() {
         videoSection.addRow(mirrorRow)
         videoSection.addRow(resolutionRow)
-        generalGroupLabel.isHidden = true
-        generalSection.isHidden = true
+        generalSection.addRow(themeRow)
 
         [videoGroupLabel, videoSection, generalGroupLabel, generalSection].forEach { contentView.addSubview($0) }
         scrollView.addSubview(contentView)
@@ -114,7 +123,6 @@ public final class RoomSettingsView: UIView {
         videoSection.snp.makeConstraints {
             $0.top.equalTo(videoGroupLabel.snp.bottom).offset(8)
             $0.leading.trailing.equalToSuperview().inset(16)
-            $0.bottom.equalToSuperview().offset(-16)
         }
         generalGroupLabel.snp.makeConstraints {
             $0.top.equalTo(videoSection.snp.bottom).offset(20)
@@ -123,6 +131,7 @@ public final class RoomSettingsView: UIView {
         generalSection.snp.makeConstraints {
             $0.top.equalTo(generalGroupLabel.snp.bottom).offset(8)
             $0.leading.trailing.equalToSuperview().inset(16)
+            $0.bottom.equalToSuperview().offset(-16)
         }
     }
 
@@ -145,6 +154,9 @@ public final class RoomSettingsView: UIView {
         }
         resolutionRow.onTap = { [weak self] in
             self?.pushOptions(.resolution)
+        }
+        themeRow.onTap = { [weak self] in
+            self?.pushOptions(.theme)
         }
 
         DeviceStore.shared.state
@@ -169,11 +181,17 @@ public final class RoomSettingsView: UIView {
                                                name: RoomKitResources.languageDidChangeNotification, object: nil)
     }
 
-    private func applyTheme() {
+    @objc private func applyTheme() {
+        RoomKitThemeController.apply(to: self)
         backgroundColor = UIColor.roomKitBgCanvas
+        navBar.backgroundColor = .roomKitBgSurface
+        navBackIcon.tintColor = UIColor.roomKitFgPrimary
+        navTitleLabel.textColor = .roomKitFgPrimary
         for label in [videoGroupLabel, generalGroupLabel] {
             label.textColor = UIColor.roomKitFgTertiary
         }
+        themeRow.value = RoomKitThemeController.mode.displayName
+        RoomKitThemeController.applyToHierarchy(self)
     }
 
     private func applyTexts() {
@@ -192,11 +210,13 @@ public final class RoomSettingsView: UIView {
         mirrorRow.title = .settingsMirror
         mirrorRow.desc = .settingsMirrorDesc
         resolutionRow.title = .settingsResolution
+        themeRow.title = .settingsTheme
         refreshValues()
     }
 
     private func refreshValues() {
         resolutionRow.value = DeviceStore.shared.state.value.localVideoQuality.displayName
+        themeRow.value = RoomKitThemeController.mode.displayName
     }
 
     private func applyMirror(isFrontCamera: Bool, mirrorType: MirrorType) {
@@ -322,6 +342,12 @@ final class RoomSettingsRow: UIControl {
         }
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
     private func setupViews() {
         textStack.addArrangedSubview(titleLabel)
         textStack.addArrangedSubview(descLabel)
@@ -394,16 +420,20 @@ final class RoomSettingsRow: UIControl {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         addTarget(self, action: #selector(handleTap), for: .touchUpInside)
         toggle.addTarget(self, action: #selector(handleToggleChanged), for: .valueChanged)
     }
 
-    private func applyTheme() {
-        titleLabel.attributedText = attributedText(title, fontSize: 15, color: UIColor.roomKitFgPrimary)
-        descLabel.attributedText = attributedText(desc, fontSize: 11, color: UIColor.roomKitFgTertiary)
-        valueLabel.textColor = UIColor.roomKitFgSecondary
-        separator.backgroundColor = UIColor.roomKitBorder
-        applyBackground()
+    @objc private func applyTheme() {
+        RoomKitThemeController.performUpdate(in: self) {
+            titleLabel.attributedText = attributedText(title, fontSize: 15, color: UIColor.roomKitFgPrimary)
+            descLabel.attributedText = attributedText(desc, fontSize: 11, color: UIColor.roomKitFgTertiary)
+            valueLabel.textColor = UIColor.roomKitFgSecondary
+            separator.backgroundColor = UIColor.roomKitBorder
+            toggle.applyRoomKitStyle()
+            applyBackground()
+        }
     }
 
     private func attributedText(_ text: String?, fontSize: CGFloat, color: UIColor) -> NSAttributedString? {
@@ -471,6 +501,7 @@ final class RoomSettingsSection: UIView {
         layer.cornerRadius = 12
         layer.masksToBounds = true
         stack.axis = .vertical
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         applyTheme()
     }
 
@@ -494,6 +525,7 @@ extension String {
     fileprivate static var settingsMirror: String { RoomKitResources.localizedString("roomkit.settings.mirror") }
     fileprivate static var settingsMirrorDesc: String { RoomKitResources.localizedString("roomkit.settings.mirror_desc") }
     fileprivate static var settingsResolution: String { RoomKitResources.localizedString("roomkit.settings.resolution") }
+    fileprivate static var settingsTheme: String { RoomKitResources.localizedString("roomkit.settings.theme") }
 }
 
 extension RoomSettingsView {

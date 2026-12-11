@@ -56,6 +56,12 @@ final class RoomParticipantOverlayView: UIView {
         }
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         footer.layer.cornerRadius = footer.bounds.height / 2
@@ -212,7 +218,7 @@ final class RoomParticipantOverlayView: UIView {
         footer.backgroundColor = UIColor.roomKitBgOnMedia
         nameLabel.textColor = UIColor.roomKitFgOnMedia
         localBadgeLabel.textColor = UIColor.roomKitFgOnMedia
-        speakingBorder.layer.borderColor = UIColor.roomKitSuccessBorder.cgColor
+        speakingBorder.layer.borderColor = UIColor.roomKitSuccessBorder.resolvedColor(with: traitCollection).cgColor
     }
 
     private func updateBadges() {

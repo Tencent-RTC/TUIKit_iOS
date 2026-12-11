@@ -97,6 +97,7 @@ final class TranscriptSettingsView: UIView {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         sourceRow.addTarget(self, action: #selector(showLanguages), for: .touchUpInside)
         translationSwitch.addTarget(self, action: #selector(updateTranslationEnabled(_:)), for: .valueChanged)
         backButton.addTarget(self, action: #selector(showMain), for: .touchUpInside)
@@ -159,6 +160,10 @@ final class TranscriptSettingsView: UIView {
             languagesContent.addArrangedSubview(row)
             languageRows.append((row, label, check))
         }
+    }
+
+    @objc private func applyTheme() {
+        updateLanguageRows(selectedLanguage: sourceLanguage)
     }
 
     private func updateLanguageRows(selectedLanguage: SourceLanguage?) {

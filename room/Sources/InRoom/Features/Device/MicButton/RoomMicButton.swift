@@ -92,6 +92,7 @@ final class RoomMicButton: UIControl {
 
     private func setupStyles() {
         iconView.contentMode = .scaleAspectFit
+        iconView.tintColor = UIColor.roomKitFgPrimary
         iconView.isUserInteractionEnabled = false
         micLevelView.isHidden = true
         micLevelView.isUserInteractionEnabled = false
@@ -102,6 +103,7 @@ final class RoomMicButton: UIControl {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         addTarget(self, action: #selector(handleTap), for: .touchUpInside)
         observeMicrophoneStatus()
         observeSpeakingVolume()
@@ -163,7 +165,7 @@ extension RoomMicButton {
             .store(in: &cancellableSet)
     }
 
-    private func applyTheme() {
+    @objc private func applyTheme() {
         backgroundColor = UIColor.roomKitBgHover
     }
 

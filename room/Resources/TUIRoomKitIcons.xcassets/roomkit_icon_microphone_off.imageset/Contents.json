@@ -3,6 +3,16 @@
     {
       "filename": "roomkit_icon_microphone_off.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "roomkit_icon_microphone_off_dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

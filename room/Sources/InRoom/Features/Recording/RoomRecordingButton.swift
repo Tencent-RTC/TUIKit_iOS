@@ -110,6 +110,7 @@ final class RoomRecordingButton: UIControl {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         addTarget(self, action: #selector(handleTap), for: .touchUpInside)
         observeRecordingStatus()
     }
@@ -117,8 +118,9 @@ final class RoomRecordingButton: UIControl {
 
 extension RoomRecordingButton {
 
-    private func applyTheme() {
+    @objc private func applyTheme() {
         iconBox.backgroundColor = UIColor.roomKitBgHover
+        applyState(isRecording: isRecording)
     }
 
     private func applyTitleVisibility() {

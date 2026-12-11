@@ -37,7 +37,7 @@ final class HomeViewController: UIViewController, UINavigationControllerDelegate
         case .live: return liveController
         }
         let navigation = HomeTabNavigationController(rootViewController: root)
-        navigation.overrideUserInterfaceStyle = .light
+        navigation.overrideUserInterfaceStyle = tab == .meeting ? .unspecified : .light
         navigation.setNavigationBarHidden(tab != .call, animated: false)
         navigation.delegate = self
         navigation.onTransition = { [weak self, weak navigation] page in
@@ -159,7 +159,11 @@ final class HomeViewController: UIViewController, UINavigationControllerDelegate
     }
 
     private func updateTheme(page: UIViewController? = nil) {
-        overrideUserInterfaceStyle = selectedTab == .live ? .dark : .light
+        switch selectedTab {
+        case .live: overrideUserInterfaceStyle = .dark
+        case .meeting: overrideUserInterfaceStyle = .unspecified
+        case .call, .messages, .profile: overrideUserInterfaceStyle = .light
+        }
         let pageBackground: UIColor? =
             selectedTab != .live
             ? (page ?? branchNavigationControllers[selectedTab]?.topViewController)?.view.backgroundColor : nil
@@ -202,6 +206,7 @@ final class HomeViewController: UIViewController, UINavigationControllerDelegate
         if tab == .meeting, let first = navigation.viewControllers.first {
             if top is MeetingViewController { return true }
             if top === first { return false }
+            if top.hidesBottomBarWhenPushed { return true }
             return top is RoomScheduleViewController || top is RoomScheduleDetailViewController
         }
         return false

@@ -10,7 +10,10 @@ final class LoginViewController: UIViewController, LoginViewDelegate {
     private var requestID = UUID()
     private var profileSubscription: AnyCancellable?
 
-    override func loadView() { view = rootView }
+    override func loadView() {
+        overrideUserInterfaceStyle = .light
+        view = rootView
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

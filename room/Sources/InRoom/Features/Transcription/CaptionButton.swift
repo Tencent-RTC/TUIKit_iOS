@@ -97,6 +97,7 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         addTarget(self, action: #selector(handleClick), for: .touchUpInside)
         AITranscriberStore.create(roomID: roomID).state
             .subscribe(StatePublisherSelector(keyPath: \TranscriberState.isTranscriptionRunning))
@@ -139,9 +140,13 @@ final class CaptionButton: UIControl, MeetingToolBarPopupItem {
         }
     }
 
+    @objc private func applyTheme() {
+        updateButton()
+    }
+
     private func updateButton() {
         icon.image = RoomKitResources.image(named: "roomkit_icon_caption")?.withRenderingMode(.alwaysTemplate)
-        icon.tintColor = isRunning ? .roomKitAccent : .roomKitFgSecondary
+        icon.tintColor = isRunning ? .roomKitAccent : .roomKitFgPrimary
         label.textColor = .roomKitFgSecondary
         if !isRunning { actionPopup?.dismiss() }
     }

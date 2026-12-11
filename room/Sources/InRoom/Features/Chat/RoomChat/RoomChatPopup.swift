@@ -57,6 +57,17 @@ final class RoomChatPopup: UIView {
 
     deinit { if let keyboardToken { RoomKeyboardGuide.shared.remove(keyboardToken) } }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { applyTheme() }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
     func show(in host: UIView) {
         let popup = RoomPopup()
         popup.contentView.addSubview(self)
@@ -156,15 +167,22 @@ final class RoomChatPopup: UIView {
         jumpLatestButton.backgroundColor = .roomKitBgSurface
         jumpLatestButton.layer.cornerRadius = 17
         jumpLatestButton.layer.borderWidth = 1
-        jumpLatestButton.layer.borderColor = UIColor.roomKitBorderStrong.cgColor
         jumpLatestButton.setImage(
             RoomKitResources.image(named: "roomkit_icon_collapse")?.withRenderingMode(.alwaysTemplate), for: .normal)
         jumpLatestButton.tintColor = .roomKitFgIcon
         jumpLatestButton.accessibilityLabel = .chatJumpLatest
         jumpLatestButton.isHidden = true
+        applyTheme()
+    }
+
+    @objc private func applyTheme() {
+        RoomKitThemeController.performUpdate(in: self) {
+            jumpLatestButton.layer.borderColor = UIColor.roomKitBorderStrong.resolvedColor(with: traitCollection).cgColor
+        }
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         jumpLatestButton.addTarget(self, action: #selector(handleJumpLatestTap), for: .touchUpInside)
         chatInputView.onSendStateChange = { [weak self] sending in
             guard let self else { return }

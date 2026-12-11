@@ -3,6 +3,16 @@
     {
       "filename": "roomkit_loading_spinner.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "roomkit_loading_spinner_dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

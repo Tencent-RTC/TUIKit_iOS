@@ -36,6 +36,8 @@ final class RoomUserPicker: NSObject {
         popup.heightFraction = 0.84
         popup.onDismiss = { [weak self] _ in self?.cleanup() }
         setupContent()
+        RoomKitThemeController.bind(popup.contentView) { [weak self] in self?.applyTheme() }
+        applyTheme()
     }
 
     func show(attendees: [RoomUser], in host: UIView) {
@@ -99,7 +101,6 @@ final class RoomUserPicker: NSObject {
         searchInput.backgroundColor = .roomKitBgSurface
         searchInput.layer.cornerRadius = 18
         searchInput.layer.borderWidth = 1
-        searchInput.layer.borderColor = UIColor.roomKitBorder.cgColor
         searchInput.layer.masksToBounds = true
         searchInput.leftViewMode = .always
         searchInput.leftView = searchIconView()
@@ -186,8 +187,26 @@ final class RoomUserPicker: NSObject {
         return container
     }
 
+    private func applyTheme() {
+        RoomKitThemeController.performUpdate(in: popup) {
+            titleLabel.textColor = .roomKitFgPrimary
+            searchInput.textColor = .roomKitFgPrimary
+            searchInput.backgroundColor = .roomKitBgSurface
+            searchInput.attributedPlaceholder = NSAttributedString(
+                string: RoomKitResources.localizedString("roomkit.participants.search_placeholder"),
+                attributes: [.foregroundColor: UIColor.roomKitFgTertiary]
+            )
+            selectedCountLabel.textColor = .roomKitFgSecondary
+            selectedDivider.backgroundColor = .roomKitBorder
+            tableView.backgroundColor = .roomKitBgSurface
+            emptyLabel.textColor = .roomKitFgSecondary
+            let borderColor: UIColor = searchInput.isFirstResponder ? .roomKitBorderStrong : .roomKitBorder
+            searchInput.layer.borderColor = borderColor.resolvedColor(with: popup.traitCollection).cgColor
+        }
+    }
+
     @objc private func handleSearchFocusChanged() {
-        searchInput.layer.borderColor = (searchInput.isFirstResponder ? UIColor.roomKitBorderStrong : UIColor.roomKitBorder).cgColor
+        applyTheme()
     }
 
     private func updateViews() {

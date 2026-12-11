@@ -111,6 +111,7 @@ final class RoomScreenShareButton: UIControl {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         addTarget(self, action: #selector(handleTap), for: .touchUpInside)
         observeSharingStatus()
         observeShareRestriction()
@@ -136,8 +137,9 @@ extension RoomScreenShareButton {
         RoomParticipantStore.create(roomID: roomID).state.value.participantWithScreen?.displayName
     }
 
-    private func applyTheme() {
+    @objc private func applyTheme() {
         iconBox.backgroundColor = UIColor.roomKitBgHover
+        applyState(isSharing: isSharing)
     }
 
     private func applyTitleVisibility() {

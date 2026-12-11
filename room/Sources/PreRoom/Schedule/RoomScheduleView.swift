@@ -6,7 +6,10 @@ import UIKit
 final class RoomScheduleView: UIView {
 
     weak var routerContext: RouterContext?
+    var onCreated: ((String) -> Void)?
     private let roomID: String
+    private let isEditMode: Bool
+    var isShowDetailPage = true
     private let navigation = RoomNavigationBar()
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
@@ -41,15 +44,16 @@ final class RoomScheduleView: UIView {
     private var isLoadingAttendees = false
     private var loadGeneration = 0
 
-    init(roomID: String) {
+    init(roomID: String, isEditMode: Bool) {
         self.roomID = roomID
+        self.isEditMode = isEditMode
         super.init(frame: .zero)
         setupViews()
         setupConstraints()
         setupStyles()
         setupBindings()
         resetForm()
-        if !roomID.isEmpty { loadRoomInfo() }
+        if isEditMode { loadRoomInfo() }
     }
 
     @available(*, unavailable)
@@ -64,12 +68,21 @@ final class RoomScheduleView: UIView {
         isLoadingAttendees = false
         cancellableSet.removeAll()
         guard window != nil else {
+            RoomKitThemeController.unregister(self)
             wheelPicker.dismiss()
             userPicker.dismiss()
             return
         }
+        RoomKitThemeController.register(self) { [weak self] in self?.applyTheme() }
+        applyTheme()
         setupStoreBindings()
-        if !roomID.isEmpty && editingRoomInfo == nil { loadRoomInfo() }
+        if isEditMode && editingRoomInfo == nil { loadRoomInfo() }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
     }
 
     private func setupViews() {
@@ -164,9 +177,34 @@ final class RoomScheduleView: UIView {
 
     private func setupBindings() {
         navigation.title = RoomKitResources.localizedString(
-            roomID.isEmpty ? "roomkit.schedule_title" : "roomkit.pre_room_edit_meeting_info")
+            isEditMode ? "roomkit.pre_room_edit_meeting_info" : "roomkit.schedule_title")
         submitButton.setTitle(RoomKitResources.localizedString(
-            roomID.isEmpty ? "roomkit.schedule_title" : "roomkit.pre_room_save_meeting"), for: .normal)
+            isEditMode ? "roomkit.pre_room_save_meeting" : "roomkit.schedule_title"), for: .normal)
+    }
+
+    private func applyTheme() {
+        RoomKitThemeController.apply(to: self)
+        RoomKitThemeController.performUpdate(in: self) {
+            backgroundColor = .roomKitBgCanvas
+            nameInput.textColor = .roomKitFgSecondary
+            passwordInput.textColor = .roomKitFgSecondary
+            let namePlaceholder = nameInput.attributedPlaceholder?.string
+                ?? RoomKitResources.localizedString("roomkit.schedule_topic_placeholder")
+            nameInput.attributedPlaceholder = NSAttributedString(
+                string: namePlaceholder,
+                attributes: [.foregroundColor: UIColor.roomKitFgTertiary]
+            )
+            let passwordPlaceholder = passwordInput.attributedPlaceholder?.string
+                ?? RoomKitResources.localizedString("roomkit.schedule_password_hint")
+            passwordInput.attributedPlaceholder = NSAttributedString(
+                string: passwordPlaceholder,
+                attributes: [.foregroundColor: UIColor.roomKitFgTertiary]
+            )
+            [passwordSwitch, microphoneSwitch, cameraSwitch].forEach { $0.applyRoomKitStyle() }
+            submitButton.backgroundColor = .roomKitAccent
+            submitButton.setTitleColor(.roomKitFgOnAccent, for: .normal)
+        }
+        RoomKitThemeController.applyToHierarchy(self)
     }
 
     private func setupStoreBindings() {
@@ -184,7 +222,7 @@ final class RoomScheduleView: UIView {
         RoomStore.shared.state.subscribe(
             StatePublisherSelector(keyPath: \RoomState.scheduledRoomList)
         ).receive(on: RunLoop.main).sink { [weak self] list in
-            guard let self, self.editingRoomInfo == nil, !self.roomID.isEmpty,
+            guard let self, self.editingRoomInfo == nil, self.isEditMode,
                   let info = list.first(where: { $0.roomID == self.roomID }) else { return }
             self.fillFromRoomInfo(info)
         }.store(in: &cancellableSet)
@@ -302,10 +340,10 @@ final class RoomScheduleView: UIView {
         passwordRow.snp.updateConstraints { $0.height.equalTo(0) }
         microphoneSwitch.isOn = false
         cameraSwitch.isOn = false
-        securityCard.isHidden = !roomID.isEmpty
-        deviceOptionsCard.isHidden = !roomID.isEmpty
+        securityCard.isHidden = isEditMode
+        deviceOptionsCard.isHidden = isEditMode
         membersControl.isEnabled = true
-        submitButton.isEnabled = true
+        submitButton.isEnabled = !isEditMode
         updateForm()
     }
 
@@ -468,8 +506,6 @@ final class RoomScheduleView: UIView {
 
     @objc private func submit() {
         guard !isSubmitting, !isLoadingAttendees else { return }
-        if !roomID.isEmpty && editingRoomInfo == nil { return }
-        if editingRoomInfo?.roomStatus == .running { return }
         let roomName = nameInput.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
             ? nameInput.text!.trimmingCharacters(in: .whitespacesAndNewlines) : defaultRoomName()
         guard roomName.count <= 15 else {
@@ -477,7 +513,7 @@ final class RoomScheduleView: UIView {
             return
         }
         let password = passwordSwitch.isOn ? passwordInput.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
-        if roomID.isEmpty && passwordSwitch.isOn && !(password.count == 6 && password.allSatisfy { $0.isNumber }) {
+        if !isEditMode && passwordSwitch.isOn && !(password.count == 6 && password.allSatisfy { $0.isNumber }) {
             RoomToast.show(RoomKitResources.localizedString("roomkit.schedule_password_hint"))
             return
         }
@@ -485,16 +521,18 @@ final class RoomScheduleView: UIView {
             RoomToast.show(RoomKitResources.localizedString("roomkit.schedule_start_before_now"))
             return
         }
-        isSubmitting = true
-        submitButton.isEnabled = false
-        if let original = editingRoomInfo {
-            updateRoom(roomName: roomName, original: original)
-        } else {
+        if !isEditMode {
             createRoom(roomName: roomName, password: password)
+            return
         }
+        guard let original = editingRoomInfo else { return }
+        if original.roomStatus == .running { return }
+        updateRoom(roomName: roomName, original: original)
     }
 
     private func createRoom(roomName: String, password: String) {
+        isSubmitting = true
+        submitButton.isEnabled = false
         let createdRoomID = String(Int.random(in: 100_000...999_999))
         let options = buildOptions(roomName: roomName, password: password)
         RoomStore.shared.scheduleRoom(roomID: createdRoomID, options: options) { [weak self] result in
@@ -502,13 +540,18 @@ final class RoomScheduleView: UIView {
                 guard let self, self.window != nil else { return }
                 switch result {
                 case .success:
-                    let detail = RoomScheduleDetailViewController(
-                        roomID: createdRoomID, roomInfo: self.createdRoomInfo(options: options))
-                    if let navigation = (self.routerContext as? UIViewController)?.navigationController {
-                        navigation.popViewController(animated: false)
-                        navigation.pushViewController(detail, animated: true)
+                    if self.isShowDetailPage {
+                        let detail = RoomScheduleDetailViewController(
+                            roomID: createdRoomID, roomInfo: self.createdRoomInfo(options: options))
+                        if let navigation = (self.routerContext as? UIViewController)?.navigationController {
+                            navigation.popViewController(animated: false)
+                            navigation.pushViewController(detail, animated: true)
+                        } else {
+                            self.routerContext?.push(detail, animated: true)
+                        }
                     } else {
-                        self.routerContext?.push(detail, animated: true)
+                        self.onCreated?(createdRoomID)
+                        self.routerContext?.pop(animated: true)
                     }
                 case .failure(let error): self.handleSubmitFailure(error)
                 }
@@ -517,6 +560,8 @@ final class RoomScheduleView: UIView {
     }
 
     private func updateRoom(roomName: String, original: RoomInfo) {
+        isSubmitting = true
+        submitButton.isEnabled = false
         let options = buildOptions(roomName: roomName, password: "")
         let flags = RoomScheduleUtil.modifyFlags(
             original: original, roomName: roomName,

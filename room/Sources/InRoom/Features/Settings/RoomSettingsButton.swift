@@ -102,14 +102,16 @@ final class RoomSettingsButton: UIControl {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         addTarget(self, action: #selector(handleTap), for: .touchUpInside)
     }
 }
 
 extension RoomSettingsButton {
 
-    private func applyTheme() {
+    @objc private func applyTheme() {
         iconBox.backgroundColor = UIColor.roomKitBgHover
+        iconView.tintColor = UIColor.roomKitFgPrimary
     }
 
     private func applyTitleVisibility() {

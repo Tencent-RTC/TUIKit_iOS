@@ -235,10 +235,12 @@ final class RoomInfoPopup: UIView {
         copyToPasteboard(text)
         markCopied(on: button) {
             $0.setImage(Self.copyImage, for: .normal)
+            $0.tintColor = UIColor.roomKitAccent
             $0.backgroundColor = .clear
         }
         button.setImage(Self.copiedImage, for: .normal)
-        button.backgroundColor = UIColor.roomKitSuccessSoft
+        button.tintColor = UIColor.roomKitCopySuccessFg
+        button.backgroundColor = UIColor.roomKitCopySuccessBg
     }
 
     @objc private func handleIdCopyTap() {
@@ -257,8 +259,8 @@ final class RoomInfoPopup: UIView {
             $0.backgroundColor = UIColor.roomKitAccent
         }
         inviteButton.setTitle(.commonCopied, for: .normal)
-        inviteButton.setTitleColor(UIColor.roomKitSuccessText, for: .normal)
-        inviteButton.backgroundColor = UIColor.roomKitSuccessSoft
+        inviteButton.setTitleColor(UIColor.roomKitCopySuccessFg, for: .normal)
+        inviteButton.backgroundColor = UIColor.roomKitRoomInfoCopiedBg
     }
 
     private func markCopied<Target: UIView>(on target: Target, restore: @escaping (Target) -> Void) {
@@ -275,7 +277,13 @@ final class RoomInfoPopup: UIView {
 
     private func applyTheme() {
         divider.backgroundColor = UIColor.roomKitInfoLine
-        inviteButton.backgroundColor = UIColor.roomKitAccent
+        if copiedStates[ObjectIdentifier(inviteButton)] != nil {
+            inviteButton.setTitleColor(UIColor.roomKitCopySuccessFg, for: .normal)
+            inviteButton.backgroundColor = UIColor.roomKitRoomInfoCopiedBg
+        } else {
+            inviteButton.setTitleColor(UIColor.roomKitFgOnAccent, for: .normal)
+            inviteButton.backgroundColor = UIColor.roomKitAccent
+        }
     }
 }
 
@@ -288,7 +296,7 @@ private extension RoomInfoPopup {
     static let COPY_SIZE = CGSize(width: 22, height: 22)
     static let COPIED_DURATION: TimeInterval = 2
     static let copyImage = RoomKitResources.image(named: "roomkit_icon_copy_accent")
-    static let copiedImage = RoomKitResources.image(named: "roomkit_icon_check_success")
+    static let copiedImage = RoomKitResources.image(named: "roomkit_icon_check_success")?.withRenderingMode(.alwaysTemplate)
 }
 
 extension RoomInfoPopup {
@@ -302,6 +310,7 @@ extension RoomInfoPopup {
             self?.popup = nil
             self?.onDismiss?()
         }
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         self.popup = popup
         popup.show(in: host)
     }

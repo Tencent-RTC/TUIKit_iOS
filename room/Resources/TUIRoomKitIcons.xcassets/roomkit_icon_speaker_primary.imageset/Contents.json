@@ -3,6 +3,16 @@
     {
       "filename": "roomkit_icon_speaker_primary.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "roomkit_icon_speaker_primary_dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

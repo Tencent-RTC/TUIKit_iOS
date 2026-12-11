@@ -4,10 +4,12 @@ import SnapKit
 final class RoomLoadingDotsView: UIView {
 
     func setDotColor(_ color: UIColor) {
+        dotColor = color
         dots.forEach { $0.backgroundColor = color }
     }
 
     private let dots = (0..<3).map { _ in UIView() }
+    private var dotColor: UIColor = .roomKitFgTertiary
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -34,6 +36,12 @@ final class RoomLoadingDotsView: UIView {
         window == nil ? stopAnimations() : startAnimations()
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        dots.forEach { $0.backgroundColor = dotColor }
+    }
+
     private func setupViews() {
         dots.forEach(addSubview)
     }
@@ -56,7 +64,7 @@ final class RoomLoadingDotsView: UIView {
     private func setupStyles() {
         isUserInteractionEnabled = false
         dots.forEach {
-            $0.backgroundColor = .roomKitFgTertiary
+            $0.backgroundColor = dotColor
             $0.layer.cornerRadius = 1.5
         }
     }

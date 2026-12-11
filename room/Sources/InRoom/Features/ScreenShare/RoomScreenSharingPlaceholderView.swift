@@ -97,7 +97,7 @@ final class RoomScreenSharingPlaceholderView: UIView {
     }
 
     private func setupStyles() {
-        backgroundColor = .roomKitSharePlaceholderBg
+        backgroundColor = .roomKitBgSharePlaceholder
 
         iconView.image = RoomKitResources.image(named: "roomkit_icon_screen_share_accent")
         iconView.contentMode = .scaleAspectFit
@@ -125,7 +125,7 @@ final class RoomScreenSharingPlaceholderView: UIView {
         stopButton.setTitleColor(.roomKitFgOnDanger, for: .normal)
         stopButton.titleLabel?.font = .systemFont(ofSize: 14)
         stopButton.setBackgroundImage(.solid(.roomKitDanger), for: .normal)
-        stopButton.setBackgroundImage(.solid(.roomKitDangerPressed), for: .highlighted)
+        stopButton.setBackgroundImage(.solid(.roomKitDangerHover), for: .highlighted)
         stopButton.layer.cornerRadius = 6
         stopButton.layer.masksToBounds = true
         stopButton.contentEdgeInsets = UIEdgeInsets(top: 0, left: 20, bottom: 0, right: 20)

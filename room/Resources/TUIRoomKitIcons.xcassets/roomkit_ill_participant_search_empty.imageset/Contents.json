@@ -3,6 +3,16 @@
     {
       "filename": "roomkit_ill_participant_search_empty.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "roomkit_ill_participant_search_empty_dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

@@ -5,7 +5,7 @@ import AtomicXCore
 class RoomParticipantCell: UICollectionViewCell {
 
     var streamType: VideoStreamType { fatalError("Subclasses must provide streamType") }
-    var cellBackgroundColor: UIColor { fatalError("Subclasses must provide cellBackgroundColor") }
+    var videoContainerBackgroundColor: UIColor { UIColor.roomKitBgCamera }
 
     private var participant: RoomParticipant?
     private(set) var isLocal = false
@@ -22,7 +22,8 @@ class RoomParticipantCell: UICollectionViewCell {
         super.init(frame: frame)
         contentView.clipsToBounds = true
         contentView.layer.cornerRadius = 12
-        contentView.backgroundColor = cellBackgroundColor
+        contentView.backgroundColor = UIColor.roomKitBgVideo
+        videoContainer.backgroundColor = videoContainerBackgroundColor
         contentView.addSubview(videoContainer)
         contentView.addSubview(overlayView)
         videoContainer.snp.makeConstraints { $0.edges.equalToSuperview() }
@@ -40,7 +41,10 @@ class RoomParticipantCell: UICollectionViewCell {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil { contentView.backgroundColor = cellBackgroundColor }
+        if window != nil {
+            contentView.backgroundColor = UIColor.roomKitBgVideo
+            videoContainer.backgroundColor = videoContainerBackgroundColor
+        }
     }
 
     override func layoutSubviews() {
@@ -173,7 +177,7 @@ final class RoomParticipantCameraCell: RoomParticipantCell {
     static let reuseIdentifier = "RoomParticipantCameraCell"
 
     override var streamType: VideoStreamType { .camera }
-    override var cellBackgroundColor: UIColor { UIColor.roomKitBgCanvas }
+    override var videoContainerBackgroundColor: UIColor { .clear }
 
     override func hasVideoStream(_ participant: RoomParticipant) -> Bool {
         participant.cameraStatus == .on
@@ -189,7 +193,6 @@ final class RoomParticipantScreenShareCell: RoomParticipantCell {
     static let reuseIdentifier = "RoomParticipantScreenShareCell"
 
     override var streamType: VideoStreamType { .screen }
-    override var cellBackgroundColor: UIColor { UIColor.roomKitBgInverse }
 
     override func hasVideoStream(_ participant: RoomParticipant) -> Bool {
         !isLocal && participant.screenShareStatus == .on

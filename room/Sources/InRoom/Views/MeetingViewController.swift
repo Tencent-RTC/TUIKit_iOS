@@ -18,6 +18,7 @@ public final class MeetingViewController: UIViewController, RouterContext {
 
     public override func loadView() {
         view = rootView
+        RoomKitThemeController.apply(to: self)
     }
 
     public override func viewWillAppear(_ animated: Bool) {

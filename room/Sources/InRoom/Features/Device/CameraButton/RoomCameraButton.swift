@@ -77,6 +77,7 @@ final class RoomCameraButton: UIControl {
 
     private func setupStyles() {
         iconView.contentMode = .scaleAspectFit
+        iconView.tintColor = UIColor.roomKitFgPrimary
         iconView.isUserInteractionEnabled = false
         permissionBadge.image = RoomKitResources.image(named: "roomkit_icon_permission_badge")
         permissionBadge.contentMode = .scaleAspectFit
@@ -85,6 +86,7 @@ final class RoomCameraButton: UIControl {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         addTarget(self, action: #selector(handleTap), for: .touchUpInside)
         observeCameraStatus()
         observeRoomDisabled()
@@ -124,7 +126,7 @@ extension RoomCameraButton {
             .store(in: &cancellableSet)
     }
 
-    private func applyTheme() {
+    @objc private func applyTheme() {
         backgroundColor = UIColor.roomKitBgHover
     }
 

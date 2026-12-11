@@ -109,6 +109,7 @@ final class MeetingToolBar: UIView {
         moreButton.layer.cornerRadius = 22
         moreButton.clipsToBounds = true
         moreIconView.image = RoomKitResources.image(named: "roomkit_icon_more")
+        moreIconView.tintColor = UIColor.roomKitFgPrimary
         moreIconView.contentMode = .scaleAspectFit
         moreIconView.isUserInteractionEnabled = false
     }
