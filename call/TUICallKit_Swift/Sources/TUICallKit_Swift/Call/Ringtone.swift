@@ -1,3 +1,6 @@
+import AVFAudio
+import AVFoundation
+import AtomicXCore
 import Foundation
 #if canImport(TXLiteAVSDK_TRTC)
 import TXLiteAVSDK_TRTC
@@ -5,66 +8,137 @@ import TXLiteAVSDK_TRTC
 import TXLiteAVSDK_Professional
 #endif
 
-final class Ringtone {
+final class Ringtone: NSObject, AVAudioPlayerDelegate {
 
     static let shared = Ringtone()
 
     private static let dialToneID: Int32 = 48
-    private static let ringToneID: Int32 = 49
+    private static let backgroundModesKey = "UIBackgroundModes"
 
-    private var playingToneID: Int32?
-    private var playbackGeneration = 0
+    private var player: AVAudioPlayer?
+    private var loop = true
+    private var needPlayRingtone = false
 
-    private init() {}
+    private override init() {
+        super.init()
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(appDidBecomeActive),
+                                               name: UIScene.didActivateNotification,
+                                               object: nil)
+    }
 
     func startDialTone() {
-        CallKitLog.info("Ringtone startDialTone")
-        startTone(Self.dialToneID, path: CallKitResources.audioPath("phone_dialing.m4a"))
+        let mediaType = CallStore.shared.state.value.activeCall.mediaType
+        let audioRoute: AudioRoute = mediaType == .audio ? .earpiece : .speakerphone
+        DeviceStore.shared.setAudioRoute(audioRoute)
+        guard let path = CallKitResources.audioPath("phone_dialing.m4a") else { return }
+
+        let param = TXAudioMusicParam()
+        param.id = Self.dialToneID
+        param.isShortFile = true
+        param.path = path
+        let manager = TRTCCloud.sharedInstance().getAudioEffectManager()
+        manager.startPlayMusic(param, onStart: nil, onProgress: nil)
+        manager.setMusicPlayoutVolume(Self.dialToneID, volume: 100)
     }
 
     func startRinging() {
-        CallKitLog.info("Ringtone startRinging")
-        guard !CallKitConfig.shared.enableMuteMode else { return }
-        let builtInPath = CallKitResources.audioPath("phone_ringing.mp3")
-        let customPath = CallKitConfig.shared.callingBellPath
-        if customPath.isEmpty {
-            startTone(Self.ringToneID, path: builtInPath)
-        } else {
-            startTone(Self.ringToneID, path: customPath, fallbackPath: builtInPath)
+        guard UIApplication.shared.applicationState == .background else {
+            playRingtone()
+            return
         }
+        let modes = Bundle.main.object(forInfoDictionaryKey: Self.backgroundModesKey) as? [String] ?? []
+        guard !modes.contains("voip") else {
+            CallKitLog.info("Ringtone skipped for background incoming call with VoIP enabled")
+            return
+        }
+        needPlayRingtone = true
     }
 
     func stopAll() {
-        CallKitLog.info("Ringtone stopAll")
-        playbackGeneration += 1
-        guard let toneID = playingToneID else { return }
-        playingToneID = nil
-        TRTCCloud.sharedInstance().getAudioEffectManager().stopPlayMusic(toneID)
+        setAudioSession(category: .playAndRecord)
+        if CallStore.shared.state.value.selfInfo.id == CallStore.shared.state.value.activeCall.inviterId {
+            stopDialTone()
+            return
+        }
+        stopSystemPlayer()
+        needPlayRingtone = false
     }
 
-    private func startTone(_ toneID: Int32, path: String?, fallbackPath: String? = nil) {
-        guard playingToneID != toneID, let path, !path.isEmpty else { return }
-        stopAll()
-        playbackGeneration += 1
-        let generation = playbackGeneration
-        playingToneID = toneID
-        let manager = TRTCCloud.sharedInstance().getAudioEffectManager()
-        manager.setMusicPlayoutVolume(toneID, volume: 100)
-        let param = TXAudioMusicParam()
-        param.id = toneID
-        param.path = path
-        param.publish = false
-        param.isShortFile = true
-        param.loopCount = Int(Int32.max)
-        manager.startPlayMusic(param, onStart: { [weak self] errCode in
-            guard errCode != 0 else { return }
-            DispatchQueue.main.async {
-                guard let self, self.playbackGeneration == generation else { return }
-                self.playingToneID = nil
-                if let fallbackPath {
-                    self.startTone(toneID, path: fallbackPath)
-                }
+    @objc private func appDidBecomeActive() {
+        guard needPlayRingtone else { return }
+        playRingtone()
+        needPlayRingtone = false
+    }
+
+    private func playRingtone() {
+        guard player?.isPlaying != true else { return }
+        guard !CallKitConfig.shared.enableMuteMode,
+              let builtInPath = CallKitResources.audioPath("phone_ringing.mp3") else { return }
+        let customPath = CallKitConfig.shared.callingBellPath
+        let path = customPath.isEmpty ? builtInPath : customPath
+        playSystemPlayer(url: URL(fileURLWithPath: path), fallbackURL: URL(fileURLWithPath: builtInPath))
+    }
+
+    private func stopDialTone() {
+        TRTCCloud.sharedInstance().getAudioEffectManager().stopPlayMusic(Self.dialToneID)
+    }
+
+    private func playSystemPlayer(url: URL, fallbackURL: URL? = nil) {
+        if let player {
+            stopSystemPlayer()
+        }
+        setAudioSessionForRingtone()
+        do {
+            player = try AVAudioPlayer(contentsOf: url)
+        } catch {
+            CallKitLog.error("Ringtone play failed: \(url.path), error=\(error.localizedDescription)")
+            if let fallbackURL, fallbackURL != url {
+                playSystemPlayer(url: fallbackURL)
             }
-        }, onProgress: nil, onComplete: nil)
+            return
+        }
+        guard player?.prepareToPlay() == true else { return }
+        player?.delegate = self
+        player?.play()
+    }
+
+    private func stopSystemPlayer() {
+        player?.stop()
+        player = nil
+    }
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        if loop {
+            player.play()
+        } else {
+            stopSystemPlayer()
+        }
+    }
+
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        guard error != nil else { return }
+        stopSystemPlayer()
+    }
+
+    private func setAudioSession(category: AVAudioSession.Category) {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(category, options: [.allowBluetooth, .allowBluetoothA2DP])
+            try session.setActive(true)
+        } catch {
+            CallKitLog.error("Ringtone audio session setup failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func setAudioSessionForRingtone() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, options: [.allowBluetooth, .allowBluetoothA2DP])
+            try session.overrideOutputAudioPort(.speaker)
+            try session.setActive(true)
+        } catch {
+            CallKitLog.error("Ringtone audio session setup failed: \(error.localizedDescription)")
+        }
     }
 }

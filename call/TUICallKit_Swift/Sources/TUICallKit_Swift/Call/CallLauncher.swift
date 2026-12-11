@@ -172,7 +172,7 @@ final class CallLauncher {
     }
 
     private func subscribeCallEvents() {
-        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+        NotificationCenter.default.publisher(for: UIScene.didActivateNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.restoreIncomingUIIfNeeded() }
             .store(in: &cancellables)
@@ -474,10 +474,7 @@ final class CallLauncher {
     }
 
     private func setAudioRoute(earpiece: Bool) {
-        let speakers = DeviceStore.shared.state.value.speakerList
-        let targetName = earpiece ? "earpiece" : "speakerphone"
-        guard let device = speakers.first(where: { $0.deviceName == targetName }) else { return }
-        DeviceStore.shared.setCurrentSpeaker(device)
+        DeviceStore.shared.setAudioRoute(earpiece ? .earpiece : .speakerphone)
     }
 
     private func requestMicrophonePermission(completion: @escaping (Bool) -> Void) {

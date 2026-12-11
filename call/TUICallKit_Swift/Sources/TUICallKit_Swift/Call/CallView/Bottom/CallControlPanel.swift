@@ -1,15 +1,16 @@
 import AtomicXCore
-import AVFAudio
-import AVKit
 import Combine
 import SnapKit
 import UIKit
 
 final class CallControlPanel: UIView {
 
+    var onSpeakerBubbleToggle: (() -> Void)?
     var onExpand: (() -> Void)?
 
-    private let speakerRoutePicker = AVRoutePickerView()
+    var speakerAnchor: UIView? {
+        cells[.speaker]?.button
+    }
 
     private enum ButtonID {
         case microphone
@@ -159,7 +160,9 @@ final class CallControlPanel: UIView {
         isTwoRowLayout = twoRow
         addCell(.microphone, icon: "callkit_icon_mic")
         addCell(.speaker, icon: "callkit_icon_spk_on")
-        addCell(.transcription, icon: "callkit_icon_cc")
+        if CallKitConfig.shared.isTranscriptionButtonVisible {
+            addCell(.transcription, icon: "callkit_icon_cc")
+        }
         addCell(.hangup, icon: nil, showsLabel: !twoRow)
         let showsBlur = CallKitConfig.shared.enableVirtualBackground
         if twoRow {
@@ -193,7 +196,9 @@ final class CallControlPanel: UIView {
         addCell(.microphone, icon: "callkit_icon_mic", buttonSize: collapsedButtonSize, showsLabel: false)
         addCell(.speaker, icon: "callkit_icon_spk_on", buttonSize: collapsedButtonSize, showsLabel: false)
         addCell(.camera, icon: "callkit_icon_cam", buttonSize: collapsedButtonSize, showsLabel: false)
-        addCell(.transcription, icon: "callkit_icon_cc", buttonSize: collapsedButtonSize, showsLabel: false)
+        if CallKitConfig.shared.isTranscriptionButtonVisible {
+            addCell(.transcription, icon: "callkit_icon_cc", buttonSize: collapsedButtonSize, showsLabel: false)
+        }
         addCell(.hangup, icon: nil, buttonSize: collapsedButtonSize, showsLabel: false)
 
         expandButton.setImage(CallKitResources.image(named: "callkit_icon_expand")?.withRenderingMode(.alwaysTemplate), for: .normal)
@@ -241,16 +246,6 @@ final class CallControlPanel: UIView {
         if let icon {
             cell.button.setImage(CallKitResources.image(named: icon)?.withRenderingMode(.alwaysTemplate), for: .normal)
         }
-        if id == .speaker {
-            speakerRoutePicker.removeFromSuperview()
-            speakerRoutePicker.backgroundColor = .clear
-            speakerRoutePicker.tintColor = .clear
-            speakerRoutePicker.activeTintColor = .clear
-            cell.addSubview(speakerRoutePicker)
-            speakerRoutePicker.snp.makeConstraints { make in
-                make.edges.equalTo(cell.button)
-            }
-        }
         cells[id] = cell
     }
 
@@ -270,7 +265,9 @@ final class CallControlPanel: UIView {
 
     private func subscribeDeviceState() {
         DeviceStore.shared.state
-            .subscribe(StatePublisherSelector { "\($0.microphoneStatus.rawValue)|\($0.currentSpeaker.deviceId)|\($0.speakerList.map { $0.deviceId }.joined(separator: ","))|\($0.cameraStatus.rawValue)" })
+            .subscribe(StatePublisherSelector {
+                "\($0.microphoneStatus.rawValue)|\($0.currentAudioRoute.rawValue)|\($0.cameraStatus.rawValue)"
+            })
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -288,6 +285,11 @@ final class CallControlPanel: UIView {
         CallKitConfig.shared.transcriptionChanged
             .receive(on: RunLoop.main)
             .sink { [weak self] in self?.refreshTranscription() }
+            .store(in: &cancellables)
+
+        CallKitConfig.shared.transcriptionButtonVisibilityChanged
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.syncTranscriptionControls() }
             .store(in: &cancellables)
 
         CallStore.shared.state
@@ -320,24 +322,8 @@ final class CallControlPanel: UIView {
 
     private var isCameraOpening = false
 
-    private var currentRouteId: String {
-        DeviceStore.shared.state.value.currentSpeaker.deviceId
-    }
-
     private var isSpeakerOn: Bool {
-        currentRouteId == "speaker_1"
-    }
-
-    private var isBluetoothRoute: Bool {
-        guard isExternalRoute,
-              let port = AVAudioSession.sharedInstance().currentRoute.outputs.first(where: { $0.uid == currentRouteId }) else {
-            return false
-        }
-        return [.bluetoothHFP, .bluetoothA2DP, .bluetoothLE].contains(port.portType)
-    }
-
-    private var isExternalRoute: Bool {
-        !currentRouteId.isEmpty && currentRouteId != "speaker_0" && currentRouteId != "speaker_1"
+        DeviceStore.shared.state.value.currentAudioRoute == .speakerphone
     }
 
     private func refreshToggle(_ id: ButtonID, on: Bool, icons: (on: String, off: String), texts: (on: String, off: String)) {
@@ -365,36 +351,24 @@ final class CallControlPanel: UIView {
         cells[.flip]?.isHidden = !showsCameraDependentActions
     }
 
-    private var hasExternalRoute: Bool {
-        isExternalRoute || DeviceStore.shared.state.value.speakerList.contains {
-            $0.deviceId != "speaker_0" && $0.deviceId != "speaker_1"
-        }
-    }
-
     private func handleSpeakerTap() {
-        guard !hasExternalRoute else { return }
-        let targetId = isSpeakerOn ? "speaker_0" : "speaker_1"
-        guard let device = DeviceStore.shared.state.value.speakerList.first(where: { $0.deviceId == targetId }) else { return }
-        DeviceStore.shared.setCurrentSpeaker(device)
+        DeviceStore.shared.setAudioRoute(isSpeakerOn ? .earpiece : .speakerphone)
     }
 
     private func refreshSpeaker() {
-        let cell = cells[.speaker]
-        let showsRoutePicker = hasExternalRoute
-        speakerRoutePicker.isHidden = !showsRoutePicker
-        cell?.button.isUserInteractionEnabled = !showsRoutePicker
-        cell?.button.accessibilityElementsHidden = showsRoutePicker
-        cell?.setOn(showsRoutePicker || isSpeakerOn)
-        let icon = showsRoutePicker ? "callkit_icon_spk_route" : (isSpeakerOn ? "callkit_icon_spk_on" : "callkit_icon_spk_off")
-        cell?.button.setImage(CallKitResources.image(named: icon)?.withRenderingMode(.alwaysTemplate), for: .normal)
-        if isSpeakerOn {
-            cell?.label.text = CallKitResources.text("callkit.call.speaker_on")
-        } else if isBluetoothRoute {
-            cell?.label.text = CallKitResources.text("callkit.call.bluetooth_on")
-        } else if isExternalRoute {
-            cell?.label.text = DeviceStore.shared.state.value.currentSpeaker.deviceName
+        refreshToggle(.speaker, on: isSpeakerOn, icons: ("callkit_icon_spk_on", "callkit_icon_spk_off"),
+                      texts: ("callkit.call.speaker_on", "callkit.call.earpiece_on"))
+        if let cell = cells[.speaker] {
+            cell.button.accessibilityLabel = cell.label.text
+            cell.label.isAccessibilityElement = false
+        }
+    }
+
+    private func syncTranscriptionControls() {
+        if (cells[.transcription] != nil) != CallKitConfig.shared.isTranscriptionButtonVisible {
+            rebuildLayout()
         } else {
-            cell?.label.text = CallKitResources.text("callkit.call.earpiece_on")
+            refreshTranscription()
         }
     }
 

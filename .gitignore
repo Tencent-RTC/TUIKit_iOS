@@ -3,4 +3,5 @@ application/Pods
 **/xcuserdata/
 application/.spm-cache
 application/build
+**/.build/
 *.sh

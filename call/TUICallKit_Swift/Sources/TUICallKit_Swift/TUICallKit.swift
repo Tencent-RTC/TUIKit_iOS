@@ -66,7 +66,7 @@ public class TUICallKit: NSObject {
 
     @objc
     public func enableAITranscriber(enable: Bool) {
-        CallKitConfig.shared.updateAITranscriber(enable)
+        CallKitConfig.shared.setTranscriptionButtonVisible(enable)
     }
 
     @objc

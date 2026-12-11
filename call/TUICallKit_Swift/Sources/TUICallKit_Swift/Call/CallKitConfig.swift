@@ -95,8 +95,12 @@ final class CallKitConfig {
     var enableVirtualBackground: Bool = false
     var screenOrientation: Int = 0
 
-    private(set) var enableAITranscriber = true
-    private var configuredAITranscriber = true
+    private(set) var enableAITranscriber = false
+    private let transcriptionButtonVisibility = CurrentValueSubject<Bool, Never>(false)
+    var isTranscriptionButtonVisible: Bool { transcriptionButtonVisibility.value }
+    var transcriptionButtonVisibilityChanged: AnyPublisher<Bool, Never> {
+        transcriptionButtonVisibility.eraseToAnyPublisher()
+    }
     private(set) var enableMuteMode: Bool
     private(set) var showOriginalTranscript: Bool
     private(set) var transcriptFontSize: TranscriptFontSize
@@ -113,9 +117,9 @@ final class CallKitConfig {
         defaults.set(enable, forKey: Keys.muteMode)
     }
 
-    func updateAITranscriber(_ enable: Bool) {
-        configuredAITranscriber = enable
-        updateCurrentCallAITranscriber(enable)
+    func setTranscriptionButtonVisible(_ visible: Bool) {
+        guard isTranscriptionButtonVisible != visible else { return }
+        transcriptionButtonVisibility.send(visible)
     }
 
     func updateCurrentCallAITranscriber(_ enable: Bool) {
@@ -125,7 +129,7 @@ final class CallKitConfig {
     }
 
     func resetCurrentCallAITranscriber() {
-        enableAITranscriber = configuredAITranscriber
+        enableAITranscriber = false
         if !ccPresetEnabled {
             showOriginalTranscript = false
             transcriptFontSize = .md

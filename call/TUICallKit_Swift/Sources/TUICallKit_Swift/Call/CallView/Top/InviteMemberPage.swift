@@ -15,11 +15,16 @@ final class InviteMemberPage: UIView {
 
     fileprivate struct Row {
         let userID: String
-        let displayName: String
+        let names: [String]
         let avatarURL: String?
         let showsFriendTag: Bool
 
         var key: String { userID.lowercased() }
+        var displayName: String { names.first { !$0.isEmpty } ?? userID }
+
+        func matches(_ key: String) -> Bool {
+            self.key.contains(key) || names.contains { $0.lowercased().contains(key) }
+        }
     }
 
     private struct Section {
@@ -169,6 +174,9 @@ final class InviteMemberPage: UIView {
         tableView.dataSource = self
         tableView.delegate = self
         tableView.rowHeight = 62
+        tableView.estimatedRowHeight = 0
+        tableView.estimatedSectionHeaderHeight = 0
+        tableView.estimatedSectionFooterHeight = 0
         tableView.sectionHeaderTopPadding = 0
         tableView.backgroundColor = .clear
         tableView.separatorStyle = .none
@@ -238,24 +246,20 @@ final class InviteMemberPage: UIView {
     }
 
     private func bindStores() {
-        switch source {
-        case .friends:
-            ContactStore.shared.state
-                .subscribe(StatePublisherSelector { $0.friendList.map { "\($0.userID)|\($0.nickname ?? "")" }.joined(separator: ",") })
-                .removeDuplicates()
-                .receive(on: RunLoop.main)
-                .sink { [weak self] _ in
-                    self?.reloadContacts()
-                    self?.rebuild()
-                }
-                .store(in: &cancellables)
-        case .groupMembers:
+        ContactStore.shared.state
+            .subscribe(StatePublisherSelector { $0.friendList })
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.reloadContacts()
+                self?.rebuild()
+            }
+            .store(in: &cancellables)
+        if source == .groupMembers {
             let groupID = CallStore.shared.state.value.activeCall.chatGroupId
             let store = GroupMemberStore.create(groupID: groupID)
             memberStore = store
             store.state
-                .subscribe(StatePublisherSelector { $0.memberList.map(\.userID).joined(separator: ",") })
-                .removeDuplicates()
+                .subscribe(StatePublisherSelector { $0.memberList })
                 .receive(on: RunLoop.main)
                 .sink { [weak self] _ in
                     self?.reloadContacts()
@@ -305,20 +309,26 @@ final class InviteMemberPage: UIView {
     }
 
     private func reloadContacts() {
+        guard !isClosed else { return }
         let selfID = LoginStore.shared.state.value.loginUserInfo?.userID.lowercased() ?? ""
+        let friends = ContactStore.shared.state.value.friendList
         switch source {
         case .friends:
-            contactRows = ContactStore.shared.state.value.friendList.filter { $0.userID.lowercased() != selfID }.map { info in
+            contactRows = friends.filter { $0.userID.lowercased() != selfID }.map { info in
                 Row(userID: info.userID,
-                    displayName: info.nickname?.isEmpty == false ? info.nickname! : info.userID,
+                    names: [info.friendRemark, info.nickname].compactMap { $0 },
                     avatarURL: info.avatarURL,
                     showsFriendTag: true)
             }
         case .groupMembers:
             guard let memberStore else { return }
+            let friendsByID = Dictionary(friends.map { ($0.userID, $0) }, uniquingKeysWith: { _, latest in latest })
             contactRows = memberStore.state.value.memberList.filter { $0.userID.lowercased() != selfID }.map { member in
-                let name = [member.nameCard, member.nickname].compactMap { $0 }.first { !$0.isEmpty } ?? member.userID
-                return Row(userID: member.userID, displayName: name, avatarURL: member.avatarURL, showsFriendTag: false)
+                let remark = friendsByID[member.userID].map { $0.friendRemark } ?? member.friendRemark
+                return Row(userID: member.userID,
+                           names: [remark, member.nameCard, member.nickname].compactMap { $0 },
+                           avatarURL: member.avatarURL,
+                           showsFriendTag: false)
             }
         }
         if !contactRows.isEmpty {
@@ -357,29 +367,18 @@ final class InviteMemberPage: UIView {
         let contactIDs = Set(contactRows.map(\.key))
         return pickedOrder.compactMap { key in
             guard !contactIDs.contains(key), let row = pickedRows[key] else { return nil }
-            return Row(userID: row.userID, displayName: row.displayName, avatarURL: row.avatarURL, showsFriendTag: false)
+            return Row(userID: row.userID, names: row.names, avatarURL: row.avatarURL, showsFriendTag: false)
         }
     }
 
     private func sortedContacts() -> [Row] {
         let busy = busyMap()
-        let pickedIndex = Dictionary(uniqueKeysWithValues: pickedOrder.enumerated().map { ($0.element, $0.offset) })
-        return contactRows.enumerated().sorted { left, right in
-            let leftBusy = busy[left.element.key] != nil
-            let rightBusy = busy[right.element.key] != nil
-            if leftBusy != rightBusy { return leftBusy }
-            let leftPick = pickedIndex[left.element.key]
-            let rightPick = pickedIndex[right.element.key]
-            if (leftPick == nil) != (rightPick == nil) { return leftPick != nil }
-            if let leftPick, let rightPick, leftPick != rightPick { return leftPick < rightPick }
-            return left.offset < right.offset
-        }.map(\.element)
+        return contactRows.filter { busy[$0.key] != nil } + contactRows.filter { busy[$0.key] == nil }
     }
 
     private func matches(_ query: String) -> [Row] {
         let key = query.lowercased()
-        let localRows = contactRows.filter { $0.displayName.lowercased().contains(key) || $0.key.contains(key) }
-            + extraRows().filter { $0.displayName.lowercased().contains(key) || $0.key.contains(key) }
+        let localRows = contactRows.filter { $0.matches(key) } + extraRows().filter { $0.matches(key) }
         guard let searchedRow, searchedRow.key == key, !localRows.contains(where: { $0.key == key }) else {
             return localRows
         }
@@ -467,7 +466,7 @@ final class InviteMemberPage: UIView {
             CallKitToast.show(CallKitResources.text("callkit.invite.need_query"))
             return
         }
-        if containsIDSeparator(query) {
+        if containsIDSeparator(query), matches(query).isEmpty {
             addManualIDs(query)
             return
         }
@@ -511,7 +510,7 @@ final class InviteMemberPage: UIView {
         isSearching = false
         if let profile, let userID = profile.userID {
             searchedRow = Row(userID: userID,
-                              displayName: profile.nickName?.isEmpty == false ? profile.nickName! : userID,
+                              names: [profile.nickName].compactMap { $0 },
                               avatarURL: profile.faceURL,
                               showsFriendTag: false)
             rebuild()
@@ -535,7 +534,7 @@ final class InviteMemberPage: UIView {
     }
 
     private func containsIDSeparator(_ text: String) -> Bool {
-        text.range(of: #"[\\s,，;；、]"#, options: .regularExpression) != nil
+        text.range(of: #"[\s,，;；、]"#, options: .regularExpression) != nil
     }
 
     private func parseIDs(_ raw: String) -> [String] {
@@ -589,7 +588,7 @@ final class InviteMemberPage: UIView {
         for userID in ids where !unregisteredKeys.contains(userID.lowercased()) {
             let key = userID.lowercased()
             let row = contactRows.first(where: { $0.key == key })
-                ?? Row(userID: userID, displayName: userID, avatarURL: nil, showsFriendTag: false)
+                ?? Row(userID: userID, names: [], avatarURL: nil, showsFriendTag: false)
             if busy[key] != nil || pickedRows[key] != nil {
                 skipped.append(row)
                 continue

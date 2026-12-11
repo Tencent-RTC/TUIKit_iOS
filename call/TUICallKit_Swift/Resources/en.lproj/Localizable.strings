@@ -11,6 +11,8 @@
 "callkit.call.peer_busy" = "The other party is busy. Please try again later";
 "callkit.call.peer_canceled" = "Call canceled";
 "callkit.call.call_ended" = "Call ended";
+"callkit.route.speaker" = "Speaker";
+"callkit.route.earpiece" = "iPhone";
 "callkit.call.bluetooth_on" = "Bluetooth";
 "callkit.incoming.audio" = "Invites you to a voice call";
 "callkit.incoming.video" = "Invites you to a video call";

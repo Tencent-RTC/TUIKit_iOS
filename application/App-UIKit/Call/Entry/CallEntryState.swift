@@ -42,7 +42,7 @@ final class CallEntryState {
     var bannerOn = true
     var showFloatButton = true
     var blurBackgroundOn = true
-    var captionOn = true
+    var captionOn = false
 
     var muteModeEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: Keys.muteMode) }

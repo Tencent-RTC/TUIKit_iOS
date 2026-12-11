@@ -11,6 +11,8 @@ enum CallKitTheme {
     static let controlOffBackground = UIColor.white.withAlphaComponent(0.20)
     static let controlOffForeground = UIColor.white.withAlphaComponent(0.72)
     static let audioStateText = UIColor(hex: 0x8A9099)
+    static let bubbleBackground = UIColor(hex: 0x2B2B2E)
+    static let brandText = UIColor(hex: 0x7FB0FF)
 
     static let brand = UIColor(hex: 0x1C66E6)
     static let sheetText = UIColor(hex: 0x18191C)
