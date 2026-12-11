@@ -100,7 +100,7 @@ final class VoiceLoungeLivingView: UIView {
         likeStore.activate(liveID: liveID)
         headerView.activate()
         activateLikes()
-        installGiftPlayView(liveID: liveID)
+        installGiftPlayView(liveID: liveID, hostUserID: hostUserID)
         giftBarrageStore.onGiftBarrageSettled = { [weak self] gift in self?.commentStore.appendGiftBarrage(gift) }
         giftBarrageStore.hostUserID = hostUserID
         giftBarrageStore.activate(liveID: liveID)
@@ -112,6 +112,7 @@ final class VoiceLoungeLivingView: UIView {
     }
 
     func updateHostUserID(_ hostUserID: String) {
+        giftPlayView?.hostUserID = hostUserID
         commentStore.activate(liveID: liveID, hostUserID: hostUserID)
         giftBarrageStore.hostUserID = hostUserID
     }
@@ -471,19 +472,20 @@ final class VoiceLoungeLivingView: UIView {
     private func sendGift(_ gift: GiftSendPanelView.GiftItem, count: Int) {
         let normalizedCount = UInt(max(1, count))
         let profile = LoginStore.shared.state.value.loginUserInfo
+        let playView = giftPlayView
+        let receiverID = giftPanel.receiverID ?? ""
         let localGift = profile.map {
             GiftDisplayItem(
                 giftID: gift.id, name: gift.name, iconURL: gift.iconURL?.absoluteString ?? "",
                 resourceURL: gift.resourceURL?.absoluteString ?? "", coins: UInt(max(0, gift.coins)),
                 count: normalizedCount, senderID: $0.userID, senderName: $0.nickname ?? "",
-                senderAvatarURL: $0.avatarURL ?? "")
+                senderAvatarURL: $0.avatarURL ?? "", receiverID: playView?.noticeReceiverID(receiverID) ?? "",
+                receiverName: giftPanel.receiverName)
         }
-        let playView = giftPlayView
         let reservationID = localGift.flatMap { playView?.reserveLocalGift($0) }
         let giftID = gift.id
-        GiftStore.create(liveID: liveID).sendGift(
-            giftID: giftID, count: normalizedCount, receiver: giftPanel.receiverID ?? ""
-        ) { [weak playView] result in
+        GiftStore.create(liveID: liveID).sendGift(giftID: giftID, count: normalizedCount, receiver: receiverID) {
+            [weak playView] result in
             Task { @MainActor in
                 if case .failure(let error) = result {
                     LiveKitLog.error("[VoiceLounge] send gift failed gift=\(giftID) error=\(error)")
@@ -498,9 +500,10 @@ final class VoiceLoungeLivingView: UIView {
         }
     }
 
-    private func installGiftPlayView(liveID: String) {
+    private func installGiftPlayView(liveID: String, hostUserID: String) {
         giftPlayView?.removeFromSuperview()
         let playView = GiftDisplayView(liveID: liveID)
+        playView.hostUserID = hostUserID
         insertSubview(playView, belowSubview: giftPanel)
         playView.snp.makeConstraints { $0.edges.equalToSuperview() }
         playView.setActive(true)

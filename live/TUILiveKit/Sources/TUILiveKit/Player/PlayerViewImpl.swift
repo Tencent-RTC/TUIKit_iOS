@@ -11,11 +11,12 @@ import UIKit
     var onJoinLiveClicked: (() -> Void)?
 
     private let videoView = PlayerVideoView()
-    private let overlayView = LivingView()
+    private let overlayView = PortraitLivingView()
     private let previewView = PreviewView()
     private let summaryView = SummaryView()
     private let closeButton = UIButton(type: .custom)
     private var isLandscapeAvailable = false
+    private var isCommentComposerPresented = false
     private let orientationToggle = UIButton(type: .custom)
     private let landscapeOverlay = LandscapeLivingView()
     private var orientation: PlayerOrientation = .portrait
@@ -342,7 +343,10 @@ import UIKit
 
     private func configureOrientationToggle() {
         orientationToggle.setImage(LiveKitResources.image(named: "livekit_landscape_switch"), for: .normal)
+        orientationToggle.contentHorizontalAlignment = .fill
+        orientationToggle.contentVerticalAlignment = .fill
         orientationToggle.imageView?.contentMode = .scaleAspectFit
+        orientationToggle.adjustsImageWhenHighlighted = false
         orientationToggle.accessibilityLabel = "切换横屏"
         orientationToggle.addAction(
             UIAction { [weak self] _ in self?.applyOrientation(.landscape) }, for: .touchUpInside)
@@ -384,7 +388,8 @@ import UIKit
         let showsOverlay = statusPublisher.value == .inRoom || statusPublisher.value == .coGuest
         let landscape = orientation == .landscape
         landscapeOverlay.isHidden = !(showsOverlay && landscape)
-        orientationToggle.isHidden = !(showsOverlay && !landscape && isLandscapeAvailable)
+        let showsOrientationToggle = showsOverlay && !landscape && isLandscapeAvailable && !isCommentComposerPresented
+        orientationToggle.isHidden = !showsOrientationToggle
         closeButton.isHidden = !showsOverlay || landscape
     }
 
@@ -445,9 +450,15 @@ import UIKit
         }
         overlayView.onCoGuestUiStateChanged = { [weak self] state in self?.handleCoGuestUiState(state) }
         overlayView.player = player
+        landscapeOverlay.player = player
         overlayView.onFloatingWindowRequested = { [weak self] in
             guard let self else { return }
             self.requestFloatingView()
+        }
+        overlayView.onCommentComposerPresentationChanged = { [weak self] isPresented in
+            guard let self, self.isCommentComposerPresented != isPresented else { return }
+            self.isCommentComposerPresented = isPresented
+            self.applyOrientationPresentation()
         }
         previewView.onTapEnter = { [weak self] in self?.handleJoinLiveEntranceTap() }
     }

@@ -15,16 +15,12 @@ import UIKit
 
     override init(frame: CGRect) {
         qualityItem = MoreItemView(
-            icon: makeMoreQualityIcon(), title: LiveKitResources.localizedString("tuilivekit.player.more.auto"),
-            accessibilityLabel: LiveKitResources.localizedString("tuilivekit.player.more.quality"))
+            icon: makeMoreQualityIcon(), title: LiveKitResources.localizedString("tuilivekit.player.more.resolution"),
+            accessibilityLabel: LiveKitResources.localizedString("tuilivekit.player.more.resolution"))
         floatingItem = MoreItemView(
             icon: LiveKitResources.image(named: "livekit_float_window")?.withRenderingMode(.alwaysOriginal),
             title: LiveKitResources.localizedString("tuilivekit.player.floating_play"))
         super.init(frame: frame)
-        qualityPanel.onSwitched = { [weak self] in
-            guard let self, let name = self.qualityPanel.currentDisplayName else { return }
-            self.qualityItem.setTitle(name)
-        }
         configureUI()
     }
 
@@ -41,8 +37,6 @@ import UIKit
         generation += 1
         actionPending = false
         qualityPanel.refresh()
-        qualityItem.isHidden = !qualityPanel.hasMultipleQualities
-        if let name = qualityPanel.currentDisplayName { qualityItem.setTitle(name) }
         present()
     }
 
@@ -66,12 +60,16 @@ import UIKit
             make.height.equalTo(76)
         }
 
+        floatingItem.alpha = 0
+        floatingItem.isUserInteractionEnabled = false
+        floatingItem.isAccessibilityElement = false
+
         qualityItem.addAction(UIAction { [weak self] _ in self?.openQualityPanel() }, for: .touchUpInside)
         floatingItem.addAction(UIAction { [weak self] _ in self?.requestFloatingWindow() }, for: .touchUpInside)
     }
 
     private func openQualityPanel() {
-        guard qualityPanel.hasMultipleQualities, let window else { return }
+        guard let window else { return }
         if qualityPanel.superview !== window {
             window.addSubview(qualityPanel)
             qualityPanel.snp.remakeConstraints { make in make.edges.equalToSuperview() }

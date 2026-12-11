@@ -3,21 +3,23 @@ import SnapKit
 import UIKit
 
 @MainActor final class QualityPanel: BottomSheetView {
-    var onSwitched: (() -> Void)?
+    var landscape = false
 
     private var player: AtomicPlayer?
     private var liveID: String?
     private var qualities: [String] = []
     private var currentQuality: String?
     private let stack = UIStackView()
-
-    var hasMultipleQualities: Bool { qualities.count >= 2 }
-    var currentDisplayName: String? { currentQuality.map(QualityFormatter.displayName) }
+    private let landscapeTitle = UILabel()
 
     override var sheetHeight: CGFloat {
-        Style.listTop + CGFloat(qualities.count) * (Style.rowHeight + Style.rowGap) + Style.bottomPadding
-            + safeAreaInsets.bottom
+        landscape
+            ? 0
+            : Style.listTop + CGFloat(qualities.count) * (Style.rowHeight + Style.rowGap) + Style.bottomPadding
+                + safeAreaInsets.bottom
     }
+
+    override var dimsBackground: Bool { !landscape }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -28,6 +30,28 @@ import UIKit
         stack.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(Style.listTop)
             make.leading.trailing.equalToSuperview().inset(Style.horizontalInset)
+        }
+        landscapeTitle.text = LiveKitResources.localizedString("tuilivekit.player.more.quality")
+        landscapeTitle.font = .systemFont(ofSize: 14, weight: .medium)
+        landscapeTitle.textColor = .white
+    }
+
+    override func sheetWillPresent() {
+        guard landscape else { return }
+        sheetTitle = nil
+        contentView.snp.remakeConstraints { make in
+            make.top.bottom.trailing.equalToSuperview()
+            make.width.equalTo(250)
+        }
+        stack.snp.remakeConstraints { make in
+            make.top.equalToSuperview().offset(60)
+            make.leading.trailing.equalToSuperview().inset(18)
+        }
+        guard landscapeTitle.superview == nil else { return }
+        contentView.addSubview(landscapeTitle)
+        landscapeTitle.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(30)
+            make.top.equalToSuperview().offset(22)
         }
     }
 
@@ -46,12 +70,7 @@ import UIKit
             return
         }
         qualities = Self.fetchQualities(player: player)
-        if hasMultipleQualities {
-            let keepsCurrent = currentQuality.map(qualities.contains) ?? false
-            if !keepsCurrent { currentQuality = qualities.first }
-        } else {
-            currentQuality = nil
-        }
+        currentQuality = QualitySelection.resolve(player: player, liveID: liveID, qualities: qualities)
         rebuildRows()
     }
 
@@ -69,9 +88,9 @@ import UIKit
     }
 
     private func handleSelect(_ quality: String) {
+        QualitySelection.select(player: player, liveID: liveID, quality: quality)
         currentQuality = quality
         if let player, let liveID { Self.switchStream(player: player, liveID: liveID, quality: quality) }
-        onSwitched?()
     }
 
     private static func fetchQualities(player: AtomicPlayer) -> [String] {
@@ -156,6 +175,32 @@ private final class QualityRow: UIControl {
         static let horizontalInset: CGFloat = 16
         static let selectedText = UIColor.white
         static let normalText = UIColor.white.withAlphaComponent(0.75)
+    }
+}
+
+@MainActor private enum QualitySelection {
+    static var activeKey: String?
+    static var currentQuality: String?
+
+    static func key(player: AtomicPlayer?, liveID: String?) -> String {
+        guard let player else { return liveID ?? "" }
+        return "\(ObjectIdentifier(player).hashValue):\(liveID ?? "")"
+    }
+
+    static func resolve(player: AtomicPlayer?, liveID: String?, qualities: [String]) -> String? {
+        let key = key(player: player, liveID: liveID)
+        if activeKey != key {
+            activeKey = key
+            currentQuality = nil
+        }
+        if let current = currentQuality, qualities.contains(current) { return current }
+        currentQuality = qualities.first
+        return currentQuality
+    }
+
+    static func select(player: AtomicPlayer?, liveID: String?, quality: String) {
+        activeKey = key(player: player, liveID: liveID)
+        currentQuality = quality
     }
 }
 

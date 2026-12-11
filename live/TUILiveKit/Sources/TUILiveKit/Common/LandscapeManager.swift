@@ -8,7 +8,6 @@ enum PlayerOrientation {
     case landscape
 }
 
-
 @MainActor protocol LandscapeOrientationHosting: AnyObject {
     var playerInterfaceOrientationMask: UIInterfaceOrientationMask { get set }
 }
@@ -39,9 +38,9 @@ enum PlayerOrientation {
                 LiveKitLog.info("[PlayerOrientation] geometry update failed: \(error.localizedDescription)")
             }
         } else {
-            let raw = orientation == .landscape
-                ? UIInterfaceOrientation.landscapeLeft.rawValue
-                : UIInterfaceOrientation.portrait.rawValue
+            let raw =
+                orientation == .landscape
+                ? UIInterfaceOrientation.landscapeLeft.rawValue : UIInterfaceOrientation.portrait.rawValue
             UIDevice.current.setValue(raw, forKey: "orientation")
             UIViewController.attemptRotationToDeviceOrientation()
         }

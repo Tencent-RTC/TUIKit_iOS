@@ -2,7 +2,7 @@ import AtomicXCore
 import SnapKit
 import UIKit
 
-@MainActor final class LivingView: UIView, UIGestureRecognizerDelegate {
+@MainActor final class PortraitLivingView: SwipeCleanScreenView {
     private enum Constants {
         static let bottomBarBottomInset: CGFloat = 3
         static let bottomBarHeight: CGFloat = 39
@@ -15,6 +15,7 @@ import UIKit
     var videoSeatRegions: (() -> [CGRect])?
     var onToast: ((String) -> Void)?
     var onFloatingWindowRequested: (() -> Void)?
+    var onCommentComposerPresentationChanged: ((Bool) -> Void)?
     var player: AtomicPlayer?
     var onCoGuestUiStateChanged: ((CoGuestStatus) -> Void)? {
         get { coGuestView.onUiStateChanged }
@@ -73,7 +74,6 @@ import UIKit
     private(set) var isCleanScreen = false
     private var isLandscapeMode = false
     private var activatedRoomLiveID: String?
-    private var cleanScreenStateAtGestureStart = false
     private var lastStageLikeTapTime: TimeInterval = 0
     private var messageListNormalBottomConstraint: Constraint?
     private var messageListNormalHeightConstraint: Constraint?
@@ -264,11 +264,6 @@ import UIKit
         stageTap.delegate = self
         addGestureRecognizer(stageTap)
 
-        let horizontalPan = UIPanGestureRecognizer(target: self, action: #selector(handleHorizontalPan(_:)))
-        horizontalPan.delegate = self
-        horizontalPan.cancelsTouchesInView = false
-        addGestureRecognizer(horizontalPan)
-
         movableContentView.snp.makeConstraints { make in make.edges.equalToSuperview() }
         hostInfoView.snp.makeConstraints { make in
             make.leading.equalTo(layoutMarginsGuide.snp.leading).offset(20)
@@ -452,6 +447,7 @@ import UIKit
         commentComposerView.onSend = { [weak self] text in self?.sendComment(text) }
         commentComposerView.onPresentationChanged = { [weak self] isPresented in
             self?.setCommentComposerPresented(isPresented)
+            self?.onCommentComposerPresentationChanged?(isPresented)
         }
         giftSendPanel.onPresentationChanged = { [weak self] in
             self?.updateGiftPanelPresentation(isPresented: $0, heightAboveSafeArea: $1)
@@ -491,6 +487,10 @@ import UIKit
 
     func setCleanScreen(_ cleanScreen: Bool, animated: Bool) {
         isCleanScreen = cleanScreen
+        dismissInteractionOverlays()
+        lastStageLikeTapTime = 0
+        movableContentView.isUserInteractionEnabled = false
+        refreshSwipeTouchConsumption()
         updateGiftPresentationState()
         let targetProgress: CGFloat = cleanScreen ? 1 : 0
         cleanScreenButton.isHidden = false
@@ -714,55 +714,17 @@ import UIKit
         likeStore.sendLike()
     }
 
-    @objc private func handleHorizontalPan(_ recognizer: UIPanGestureRecognizer) {
-        guard isJoinedChannel else { return }
-        let translation = recognizer.translation(in: self)
-        switch recognizer.state {
-        case .began:
-            dismissInteractionOverlays()
-            beginCleanScreenTransition()
-        case .changed: updateCleanScreenTransition(translationX: translation.x)
-        case .ended:
-            endCleanScreenTransition(
-                translationX: translation.x, velocityX: recognizer.velocity(in: self).x, cancelled: false)
-        case .cancelled, .failed: endCleanScreenTransition(translationX: translation.x, velocityX: 0, cancelled: true)
-        default: break
-        }
+    override var swipeEnabled: Bool { isJoinedChannel }
+    override var consumesDownEvent: Bool { isCleanScreen }
+
+    override func onSwipeRight() {
+        guard !isCleanScreen else { return }
+        setCleanScreen(true, animated: true)
     }
 
-    private func beginCleanScreenTransition() {
-        lastStageLikeTapTime = 0
-        cleanScreenStateAtGestureStart = isCleanScreen
-        cleanScreenButton.isHidden = false
-        movableContentView.isUserInteractionEnabled = false
-    }
-
-    private func updateCleanScreenTransition(translationX: CGFloat) {
-        let distance = max(bounds.width, 1)
-        let gestureProgress: CGFloat
-        if cleanScreenStateAtGestureStart {
-            gestureProgress = min(max(-translationX / distance, 0), 1)
-            applyCleanScreenProgress(1 - gestureProgress)
-        } else {
-            gestureProgress = min(max(translationX / distance, 0), 1)
-            applyCleanScreenProgress(gestureProgress)
-        }
-    }
-
-    private func endCleanScreenTransition(translationX: CGFloat, velocityX: CGFloat, cancelled: Bool) {
-        guard !cancelled else {
-            setCleanScreen(cleanScreenStateAtGestureStart, animated: true)
-            return
-        }
-        let distance = max(bounds.width, 1)
-        let gestureProgress = min(abs(translationX) / distance, 1)
-        let shouldChange: Bool
-        if cleanScreenStateAtGestureStart {
-            shouldChange = translationX < 0 && (gestureProgress >= 0.22 || velocityX <= -450)
-        } else {
-            shouldChange = translationX > 0 && (gestureProgress >= 0.22 || velocityX >= 450)
-        }
-        setCleanScreen(shouldChange ? !cleanScreenStateAtGestureStart : cleanScreenStateAtGestureStart, animated: true)
+    override func onSwipeLeft() {
+        guard isCleanScreen else { return }
+        setCleanScreen(false, animated: true)
     }
 
     private func applyCleanScreenProgress(_ progress: CGFloat) {
@@ -791,13 +753,6 @@ import UIKit
             return false
         }
         return true
-    }
-
-    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
-        guard isJoinedChannel else { return false }
-        let velocity = pan.velocity(in: self)
-        return abs(velocity.x) > abs(velocity.y) * 1.15
     }
 
     func gestureRecognizer(

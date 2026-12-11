@@ -63,6 +63,7 @@
 "tuilivekit.player.gift.send" = "Send";
 "tuilivekit.player.gift.combo.hint" = "Hold to combo";
 "tuilivekit.player.more.quality" = "Quality";
+"tuilivekit.player.more.resolution" = "Resolution";
 "tuilivekit.player.more.quality_fhd" = "Full HD";
 "tuilivekit.player.more.quality_hd" = "HD";
 "tuilivekit.player.more.quality_sd" = "SD";
@@ -318,6 +319,7 @@
 "tuilivekit.pusher.audience.unmuted_toast" = "%@ has been unmuted";
 "tuilivekit.pusher.audience.removed_toast" = "%@ has been removed";
 "tuilivekit.pusher.gift.sent" = "Sent %@";
+"tuilivekit.pusher.gift.sent_to" = "Sent %2$@ to %1$@";
 "tuilivekit.common.gift.sent" = "sent";
 "tuilivekit.common.gift.sent_to" = "sent";
 "tuilivekit.pusher.gift.fallback" = "G";
