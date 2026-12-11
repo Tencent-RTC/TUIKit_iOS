@@ -74,6 +74,8 @@ final class CallView: UIView {
     private var videoCallingOverlay: VideoCallingOverlay?
     private let topBar = TopBarView()
     private let controlPanel = CallControlPanel()
+    private let routeBubble = AudioRouteBubble()
+    private let bubbleDismissOverlay = UIControl()
     private let transcriptView = TranscriptView()
     private let tapHintPill = TapHintPill()
     private weak var inviteMemberPage: InviteMemberPage?
@@ -212,11 +214,17 @@ final class CallView: UIView {
         immersiveTap.cancelsTouchesInView = false
         addGestureRecognizer(immersiveTap)
 
-        [backdropImageView, callCoreView, overlayContainer, transcriptView, tapHintPill, topBar, controlPanel].forEach { addSubview($0) }
-        [callCoreView, transcriptView].forEach { $0.isHidden = true }
-        [backdropImageView, callCoreView, overlayContainer].forEach { $0.snp.makeConstraints { $0.edges.equalToSuperview() } }
+        [backdropImageView, callCoreView, overlayContainer, transcriptView, tapHintPill, topBar, controlPanel, bubbleDismissOverlay, routeBubble].forEach { addSubview($0) }
+        [callCoreView, bubbleDismissOverlay, routeBubble, transcriptView].forEach { $0.isHidden = true }
+        [backdropImageView, callCoreView, overlayContainer, bubbleDismissOverlay].forEach { $0.snp.makeConstraints { $0.edges.equalToSuperview() } }
 
         overlayContainer.isUserInteractionEnabled = false
+        bubbleDismissOverlay.addAction(UIAction { [weak self] _ in self?.dismissBubbles() }, for: .touchUpInside)
+
+        controlPanel.onSpeakerBubbleToggle = { [weak self] in
+            guard let self else { return }
+            self.toggleBubble(self.routeBubble, anchor: self.controlPanel.speakerAnchor, width: BubbleWidth.route)
+        }
         controlPanel.onExpand = { [weak self] in self?.setImmersive(false) }
         transcriptView.onTap = { [weak self] in self?.handleTranscriptTap() }
         applyTranscriptConstraints()
@@ -226,6 +234,10 @@ final class CallView: UIView {
         }
         topBar.onInviteTap = { [weak self] in self?.presentInvitePage() }
         topBar.onMinimizeTap = { CallLauncher.shared.minimize() }
+        routeBubble.onSelect = { [weak self] device in
+            DeviceStore.shared.setCurrentSpeaker(device)
+            self?.dismissBubbles()
+        }
 
         topBar.snp.makeConstraints { make in
             make.top.equalTo(safeAreaLayoutGuide.snp.top)
@@ -233,6 +245,23 @@ final class CallView: UIView {
             make.height.equalTo(CallKitTheme.topBarHeight)
         }
         applyControlPanelConstraints(barMode: false)
+    }
+
+    private func toggleBubble(_ bubble: CallKitBubble, anchor: UIView?, width: CGFloat) {
+        let shouldShow = bubble.isHidden
+        dismissBubbles()
+        guard shouldShow, let anchor else { return }
+        layoutIfNeeded()
+        if bubble === routeBubble {
+            reloadRouteBubble()
+        }
+        bubbleDismissOverlay.isHidden = false
+        bubble.show(anchoredTo: anchor, width: width)
+    }
+
+    private func reloadRouteBubble() {
+        let state = DeviceStore.shared.state.value
+        routeBubble.reload(devices: state.speakerList, current: state.currentSpeaker)
     }
 
     private var lastTranscriptConstraintKey = ""
@@ -282,7 +311,13 @@ final class CallView: UIView {
         return sheet
     }
 
+    private func dismissBubbles() {
+        routeBubble.isHidden = true
+        bubbleDismissOverlay.isHidden = true
+    }
+
     private func presentInvitePage() {
+        dismissBubbles()
         inviteMemberPage?.removeFromSuperview()
         let page = InviteMemberPage()
         addSubview(page)
@@ -439,12 +474,13 @@ final class CallView: UIView {
     }
 
     private func handleTranscriptTap() {
-        guard hasConnected, openSheetCount == 0 else { return }
+        guard hasConnected, openSheetCount == 0, routeBubble.isHidden else { return }
         presentTranscriptionSettings()
     }
 
     private func setImmersive(_ immersive: Bool) {
         isImmersive = immersive
+        dismissBubbles()
         topBar.setConcealed(immersive && !didEnterMultiMode)
         if immersive {
             simpleHintWorkItem?.cancel()
@@ -483,6 +519,12 @@ final class CallView: UIView {
             }
             self.lastTranscriptionEnabled = enabled
         }
+        DeviceStore.shared.state
+            .subscribe(StatePublisherSelector { "\($0.currentSpeaker.deviceId)|\($0.speakerList.map { $0.deviceId }.joined(separator: ","))" })
+            .sinkOnMain(in: &cancellables) { [weak self] _ in
+                guard let self, !self.routeBubble.isHidden else { return }
+                self.reloadRouteBubble()
+            }
         CallStore.shared.state
             .subscribe(StatePublisherSelector { $0.allParticipants.map { "\($0.id):\($0.status.rawValue)" }.joined(separator: ",") })
             .sinkOnMain(in: &cancellables) { [weak self] _ in self?.diffParticipantChanges() }
@@ -564,7 +606,7 @@ final class CallView: UIView {
     }
 
     private func transitionToConnected() {
-        let isAudioOneToOne = !isVideo && !isMulti
+        let isAudioOneToOne = !isVideo && !didEnterMultiMode && !isMulti
         if wasIncomingRinging {
             controlPanel.alpha = 0
         }
@@ -624,6 +666,10 @@ final class CallView: UIView {
             }
         }
     }
+
+    private enum BubbleWidth {
+        static let route: CGFloat = 264
+    }
 }
 
 extension CallView: UIGestureRecognizerDelegate {
@@ -632,7 +678,8 @@ extension CallView: UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard hasConnected, openSheetCount == 0, !isInvitePagePresented else { return false }
+        guard hasConnected, openSheetCount == 0, !isInvitePagePresented,
+              routeBubble.isHidden else { return false }
         if touch.view?.isDescendant(of: transcriptView) == true { return false }
         let point = touch.location(in: self)
         if !topBar.isHidden, topBar.isUserInteractionEnabled, topBar.frame.contains(point) { return false }
