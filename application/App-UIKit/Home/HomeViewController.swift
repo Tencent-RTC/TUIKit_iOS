@@ -15,6 +15,7 @@ final class HomeViewController: UIViewController, UINavigationControllerDelegate
     private let navigationBackground = UIView()
     private var contentBottomConstraint: NSLayoutConstraint?
     private var contentUsesFullHeight = true
+    private static var roomInterfaceStyle: UIUserInterfaceStyle = .unspecified
     private var selectedTab: HomeTab = .live
     private var isSwitchingTab = false
     private var isRoomPresented = false
@@ -56,6 +57,19 @@ final class HomeViewController: UIViewController, UINavigationControllerDelegate
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        NotificationCenter.default.publisher(for: Notification.Name("RoomKitThemeDidChange"))
+            .compactMap { notification -> UIUserInterfaceStyle? in
+                guard let rawValue = notification.userInfo?["interfaceStyle"] as? Int else { return nil }
+                return UIUserInterfaceStyle(rawValue: rawValue)
+            }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] style in
+                guard let self else { return }
+                Self.roomInterfaceStyle = style
+                self.updateTheme()
+                self.setNeedsStatusBarAppearanceUpdate()
+            }
+            .store(in: &subscriptions)
         updateTheme()
 
         addChild(liveController)
@@ -103,6 +117,13 @@ final class HomeViewController: UIViewController, UINavigationControllerDelegate
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         restoreLivePreviewAfterPlayerPage()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        updateTheme()
+        setNeedsStatusBarAppearanceUpdate()
     }
 
     func restoreLivePreviewAfterPlayerPage() {
@@ -158,16 +179,25 @@ final class HomeViewController: UIViewController, UINavigationControllerDelegate
         ])
     }
 
+    private var isDarkAppearance: Bool {
+        if overrideUserInterfaceStyle != .unspecified {
+            return overrideUserInterfaceStyle == .dark
+        }
+        let systemStyle = viewIfLoaded?.window?.traitCollection.userInterfaceStyle ?? traitCollection.userInterfaceStyle
+        return systemStyle == .dark
+    }
+
     private func updateTheme(page: UIViewController? = nil) {
         switch selectedTab {
         case .live: overrideUserInterfaceStyle = .dark
-        case .meeting: overrideUserInterfaceStyle = .unspecified
+        case .meeting: overrideUserInterfaceStyle = Self.roomInterfaceStyle
         case .call, .messages, .profile: overrideUserInterfaceStyle = .light
         }
         let pageBackground: UIColor? =
             selectedTab != .live
             ? (page ?? branchNavigationControllers[selectedTab]?.topViewController)?.view.backgroundColor : nil
-        tabBar.setSelectedTab(selectedTab, backgroundColor: pageBackground)
+        tabBar.setSelectedTab(selectedTab, backgroundColor: pageBackground,
+            isDarkAppearance: isDarkAppearance)
         view.backgroundColor = tabBar.backgroundColor
         navigationBackground.backgroundColor = tabBar.backgroundColor
         tabBar.isUserInteractionEnabled = selectedTab != .live || liveInteractionEnabled

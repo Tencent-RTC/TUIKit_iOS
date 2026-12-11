@@ -46,7 +46,8 @@ enum RoomKitThemeController {
         guard mode != newMode else { return }
         mode = newMode
         dispatchThemeChanged()
-        NotificationCenter.default.post(name: themeDidChangeNotification, object: nil)
+        NotificationCenter.default.post(
+            name: themeDidChangeNotification, object: nil, userInfo: ["interfaceStyle": interfaceStyle.rawValue])
     }
 
     static func apply(to view: UIView) {
