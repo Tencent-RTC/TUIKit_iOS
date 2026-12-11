@@ -32,8 +32,12 @@ import UIKit
     }
     private(set) var pendingUserIDs: Set<String> = []
     private var invitedSeats: [String: Int] = [:]
+    private var attemptedAutoCancellations: Set<String> = []
+    private var cancelledInviteesAwaitingState: Set<String> = []
+    private var sessionID = UUID()
 
     private var store: CoGuestStore?
+    private var seatStore: LiveSeatStore?
     private var barrageStore: BarrageStore?
     static let micOpenBusinessID = "vl_mic_open"
     private static let autoSeatIndex = -1
@@ -78,6 +82,14 @@ import UIKit
                 self?.handleGuestEvent(event)
             }.store(in: &cancellables)
         case .host:
+            let seatStore = LiveSeatStore.create(liveID: liveID)
+            self.seatStore = seatStore
+            seatStore.state.subscribe().map { Self.occupiedSeats($0.seatList) }.removeDuplicates().receive(
+                on: DispatchQueue.main
+            ).sink { [weak self] _ in
+                guard let self else { return }
+                self.cancelInvitationsForOccupiedSeats()
+            }.store(in: &cancellables)
             store.hostEventPublisher.receive(on: DispatchQueue.main).sink { [weak self] event in
                 self?.handleHostEvent(event)
             }.store(in: &cancellables)
@@ -97,12 +109,16 @@ import UIKit
             if let inviterID = pendingInviter?.userID { store?.rejectInvitation(inviterID: inviterID, completion: nil) }
         }
         if role == .audience, guestStatus == .onSeat { DeviceStore.shared.closeLocalMicrophone() }
+        sessionID = UUID()
         cancellables.removeAll()
         store = nil
+        seatStore = nil
         barrageStore = nil
         liveID = ""
         pendingUserIDs = []
         invitedSeats = [:]
+        attemptedAutoCancellations = []
+        cancelledInviteesAwaitingState = []
         appliedSeatIndex = Self.autoSeatIndex
         pendingInviter = nil
         guestStatus = .idle
@@ -217,17 +233,65 @@ import UIKit
     private func clearPendingInvitation() { pendingInviter = nil }
 
     func invite(userID: String, seatIndex: Int) {
-        guard role == .host, !userID.isEmpty, !pendingUserIDs.contains(userID) else { return }
-        perform(userID: userID) { [inviteTimeout] store, completion in
+        guard store?.state.value.invitees.contains(where: { $0.userID == userID }) != true else { return }
+        perform(
+            userID: userID,
+            didFinish: { owner, result in if case .failure = result { owner.removeInvitationTracking(for: userID) } }
+        ) { [inviteTimeout] store, completion in
+            self.attemptedAutoCancellations.remove(userID)
             self.invitedSeats[userID] = seatIndex
             store.inviteToSeat(
                 userID: userID, seatIndex: seatIndex, timeout: inviteTimeout, extraInfo: nil, completion: completion)
         }
     }
 
-    func cancelInvitation(userID: String) {
-        perform(userID: userID) { store, completion in store.cancelInvitation(inviteeID: userID, completion: completion)
+    func cancelInvitation(userID: String) { cancelInvitation(userID: userID, automatic: false) }
+
+    private func cancelInvitation(userID: String, automatic: Bool) {
+        guard !cancelledInviteesAwaitingState.contains(userID) else { return }
+        perform(
+            userID: userID, showError: !automatic,
+            didFinish: { owner, result in
+                switch result {
+                case .success:
+                    owner.removeInvitationTracking(for: userID)
+                    if owner.store?.state.value.invitees.contains(where: { $0.userID == userID }) == true {
+                        owner.cancelledInviteesAwaitingState.insert(userID)
+                    }
+                case .failure(let error) where automatic:
+                    LiveKitLog.warn(
+                        "[VoiceLoungeCoGuest] auto cancel invitation failed: code=\(error.code), message=\(error.message)"
+                    )
+                case .failure: break
+                }
+            }
+        ) { store, completion in
+            if automatic { self.attemptedAutoCancellations.insert(userID) }
+            store.cancelInvitation(inviteeID: userID, completion: completion)
         }
+    }
+
+    private func cancelInvitationsForOccupiedSeats() {
+        guard let store, let seatStore, !invitedSeats.isEmpty else { return }
+        let occupied = Self.occupiedSeats(seatStore.state.value.seatList)
+        for invitee in store.state.value.invitees {
+            let userID = invitee.userID
+            guard !pendingUserIDs.contains(userID), !attemptedAutoCancellations.contains(userID),
+                let index = invitedSeats[userID], index >= 0, let occupant = occupied[index], occupant != userID
+            else { continue }
+            cancelInvitation(userID: userID, automatic: true)
+        }
+    }
+
+    private nonisolated static func occupiedSeats(_ seats: [SeatInfo]) -> [Int: String] {
+        var occupied: [Int: String] = [:]
+        for seat in seats where !seat.userInfo.userID.isEmpty { occupied[seat.index] = seat.userInfo.userID }
+        return occupied
+    }
+
+    private func removeInvitationTracking(for userID: String) {
+        invitedSeats.removeValue(forKey: userID)
+        attemptedAutoCancellations.remove(userID)
     }
 
     func accept(userID: String) {
@@ -245,29 +309,36 @@ import UIKit
         perform(userID: userID) { store, completion in store.rejectApplication(userID: userID, completion: completion) }
     }
 
-    private func perform(userID: String, action: (CoGuestStore, @escaping CompletionClosure) -> Void) {
-        guard role == .host, let store, !userID.isEmpty, !pendingUserIDs.contains(userID) else { return }
-        pendingUserIDs.insert(userID)
-        notifyApplicants()
-        let liveID = self.liveID
+    private func perform(
+        userID: String, showError: Bool = true,
+        didFinish: ((VoiceLoungeCoGuestStore, Result<Void, ErrorInfo>) -> Void)? = nil,
+        action: (CoGuestStore, @escaping CompletionClosure) -> Void
+    ) {
+        guard role == .host, let store, !userID.isEmpty, pendingUserIDs.insert(userID).inserted else { return }
+        let sessionID = self.sessionID
         action(store) { [weak self] result in
             Task { @MainActor in
-                guard let self, self.liveID == liveID else { return }
+                guard let self, self.sessionID == sessionID else { return }
                 self.pendingUserIDs.remove(userID)
-                if case .failure(let error) = result { self.onToast?(VoiceLoungeErrorText.coGuest(error)) }
+                didFinish?(self, result)
+                if showError, case .failure(let error) = result { self.onToast?(VoiceLoungeErrorText.coGuest(error)) }
+                self.cancelInvitationsForOccupiedSeats()
                 self.notifyApplicants()
             }
         }
+        notifyApplicants()
     }
 
     private func apply(_ state: CoGuestState) {
-        let selfID = selfUserID
         switch role {
         case .host:
-            let activeIDs = Set((state.applicants + state.invitees).map(\.userID))
-            pendingUserIDs.formIntersection(activeIDs)
+            if let store, !cancelledInviteesAwaitingState.isEmpty {
+                cancelledInviteesAwaitingState.formIntersection(store.state.value.invitees.map(\.userID))
+            }
+            cancelInvitationsForOccupiedSeats()
             notifyApplicants()
         case .audience:
+            let selfID = selfUserID
             guard !selfID.isEmpty else { return }
             let onSeat = state.connected.contains { $0.userID == selfID }
             if onSeat { guestStatus = .onSeat } else if guestStatus == .onSeat { guestStatus = .idle }

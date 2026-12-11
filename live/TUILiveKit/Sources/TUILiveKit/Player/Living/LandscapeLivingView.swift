@@ -6,12 +6,14 @@ import UIKit
 /// rotated. No transform is needed: the system rotates every view,
 /// including AtomicLiveView, panels and like animations.
 /// Controls are independent views reading the shared stores, never moved from
-/// the portrait LivingView.
+/// PortraitLivingView.
 @MainActor final class LandscapeLivingView: UIView, UIGestureRecognizerDelegate {
     var onExitLandscape: (() -> Void)?
+    var player: AtomicPlayer?
 
     /// Panels and stores are owned by the landscape view itself.
     private let commentComposerView = BarrageInputView()
+    private let qualityPanel = QualityPanel(frame: .zero)
     private let messageListView = BarrageStreamView()
     private let barrageStore = BarrageUIStore()
     private let giftBarrageStore = GiftBarrageStore()
@@ -19,7 +21,7 @@ import UIKit
     private let likeStore = LiveUIStore()
     private let likeAnimationView = LikeAnimationView()
     private weak var likeView: UIButton?
-    /// Same member shape as the portrait LivingView; ready before landscape is entered.
+    /// Same member shape as PortraitLivingView; ready before landscape is entered.
     private var liveInfo: LiveInfo?
 
     /// Panel host at the right side, occupying 40% of the landscape screen width.
@@ -43,6 +45,7 @@ import UIKit
     init() {
         super.init(frame: .zero)
         clipsToBounds = true
+        qualityPanel.landscape = true
         configureGradients()
         configureLikeAnimation()
         configureTopBar()
@@ -142,8 +145,20 @@ import UIKit
     func closePanel() {
         commentComposerView.dismiss()
         GiftSendPanelView.dismissPanel()
+        qualityPanel.dismiss()
         commentComposerView.isHidden = true
         drawerContainer.isHidden = true
+    }
+
+    private func openQualityPanel() {
+        guard let window, let player, let liveID = liveInfo?.liveID else { return }
+        qualityPanel.configure(player: player, liveID: liveID)
+        qualityPanel.refresh()
+        if qualityPanel.superview !== window {
+            window.addSubview(qualityPanel)
+            qualityPanel.snp.remakeConstraints { make in make.edges.equalToSuperview() }
+        }
+        qualityPanel.present()
     }
 
     @objc private func handleCanvasTap() {
@@ -299,7 +314,7 @@ import UIKit
         bottomBar.addArrangedSubview(comment)
         comment.snp.makeConstraints { make in
             make.height.equalTo(d(40))
-            make.width.equalTo(d(100))
+            make.width.equalTo(d(120))
         }
 
         let toggle = imageButton("livekit_barrage_toggle_on") { [weak self] in self?.toggleBarrage() }
@@ -317,11 +332,11 @@ import UIKit
         (glyphs + trailingGlyphs).forEach { button in button.snp.makeConstraints { make in make.width.equalTo(d(34)) } }
     }
 
-    /// Left-side barrage stream: 30pt from leading, 200x150pt, 10pt above bottomBar.
+    /// Left-side barrage stream: 50pt from leading, 200x150pt, 10pt above bottomBar.
     private func configureBarrageStream() {
         addSubview(messageListView)
         messageListView.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(d(30))
+            make.leading.equalToSuperview().offset(d(50))
             make.width.equalTo(d(200))
             make.height.equalTo(d(150))
             make.bottom.equalTo(bottomBar.snp.top).offset(-d(10))
@@ -374,7 +389,7 @@ import UIKit
         button.layer.cornerRadius = d(15)
         button.layer.borderWidth = d(1)
         button.layer.borderColor = UIColor.white.cgColor
-        button.addAction(UIAction { [weak self] _ in self?.showStayTuned() }, for: .touchUpInside)
+        button.addAction(UIAction { [weak self] _ in self?.openQualityPanel() }, for: .touchUpInside)
         return button
     }
 

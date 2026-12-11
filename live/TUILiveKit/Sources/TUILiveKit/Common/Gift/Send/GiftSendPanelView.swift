@@ -54,6 +54,7 @@ import UIKit
     private var comboGiftID: String?
     private var isLoading: Bool = false
     private(set) var receiverID: String?
+    private(set) var receiverName = ""
     private var receiverChipHeightConstraint: Constraint?
 
     private var state = State()
@@ -77,9 +78,11 @@ import UIKit
     var onDismiss: (() -> Void)?
 
     static func show(liveID: String, receiverID: String = "", landscape: Bool = false, onDismiss: (() -> Void)? = nil) {
-        guard let window = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .first(where: { $0.activationState == .foregroundActive })?.keyWindow else { return }
+        guard
+            let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: {
+                $0.activationState == .foregroundActive
+            })?.keyWindow
+        else { return }
         currentPanel?.dismiss()
         currentPanel = nil
         let panel = GiftSendPanelView()
@@ -239,6 +242,7 @@ import UIKit
     func setReceiver(userID: String?, name: String?, hostUserID: String? = nil) {
         let newID = userID?.isEmpty == false ? userID : nil
         receiverID = newID
+        receiverName = newID == nil ? "" : name ?? ""
         receiverChip.isHidden = newID == nil || newID == hostUserID
         receiverChipHeightConstraint?.update(offset: receiverChip.isHidden ? 0 : receiverChipHeight)
         if let newID {
@@ -467,9 +471,7 @@ import UIKit
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if landscapeMode {
-            backgroundHeightConstraint?.update(offset: bounds.height)
-        }
+        if landscapeMode { backgroundHeightConstraint?.update(offset: bounds.height) }
         layoutPages()
     }
 

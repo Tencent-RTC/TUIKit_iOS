@@ -30,7 +30,7 @@ final class GiftDisplayView: UIView {
 
     private struct LocalGiftReservation {
         let id: UUID
-        let comboKey: String
+        let comboKey: GiftDisplayItem.ComboKey
         let gift: GiftDisplayItem
         let presentationID: UUID?
         var remainingCount: UInt
@@ -64,6 +64,7 @@ final class GiftDisplayView: UIView {
     private var giftStore: GiftStore?
     private var cancellables = Set<AnyCancellable>()
     private var liveID = ""
+    var hostUserID: String?
     private var activatedLiveID: String?
     private var activationID = UUID()
     private let presentationGeneration = PresentationGeneration()
@@ -259,20 +260,32 @@ final class GiftDisplayView: UIView {
     }
 
     private func receive(_ event: GiftEvent, presentationID: UUID) {
-        guard case let .onReceiveGift(eventLiveID, gift, count, sender) = event, eventLiveID == activatedLiveID,
-            count > 0
-        else { return }
-
+        let payload: (String, Gift, UInt, LiveUserInfo, LiveUserInfo?)
+        switch event {
+        case let .onReceiveGiftWithReceiver(liveID, gift, count, sender, receiver) where hostUserID != nil:
+            payload = (liveID, gift, count, sender, receiver)
+        case let .onReceiveGift(liveID, gift, count, sender) where hostUserID == nil:
+            payload = (liveID, gift, count, sender, nil)
+        default: return
+        }
+        let (eventLiveID, gift, count, sender, receiver) = payload
+        guard eventLiveID == activatedLiveID, count > 0 else { return }
+        let receiverID = noticeReceiverID(receiver?.userID)
         let receivedGift = GiftDisplayItem(
             giftID: gift.giftID, name: gift.name, iconURL: gift.iconURL, resourceURL: gift.resourceURL,
             coins: gift.coins, count: count, senderID: sender.userID, senderName: sender.userName,
-            senderAvatarURL: sender.avatarURL)
+            senderAvatarURL: sender.avatarURL, receiverID: receiverID, receiverName: receiver?.userName ?? "")
         let visibleCounts = consumeLocalGiftReservations(comboKey: receivedGift.comboKey, count: receivedGift.count)
         guard presentationID == presentationGeneration.current else { return }
         for visibleCount in visibleCounts { show(Self.copy(receivedGift, count: visibleCount)) }
     }
 
-    private func consumeLocalGiftReservations(comboKey: String, count: UInt) -> [UInt] {
+    func noticeReceiverID(_ receiverID: String?) -> String {
+        guard let hostUserID, !hostUserID.isEmpty, let receiverID, receiverID != hostUserID else { return "" }
+        return receiverID
+    }
+
+    private func consumeLocalGiftReservations(comboKey: GiftDisplayItem.ComboKey, count: UInt) -> [UInt] {
         var unconsumedCount = count
         var visibleCounts: [UInt] = []
         var index = 0
@@ -311,13 +324,19 @@ final class GiftDisplayView: UIView {
         GiftDisplayItem(
             giftID: gift.giftID, name: gift.name, iconURL: gift.iconURL, resourceURL: gift.resourceURL,
             coins: gift.coins, count: count, senderID: gift.senderID, senderName: gift.senderName,
-            senderAvatarURL: gift.senderAvatarURL)
+            senderAvatarURL: gift.senderAvatarURL, receiverID: gift.receiverID, receiverName: gift.receiverName)
     }
 }
 
 // MARK: - Display data
 
 struct GiftDisplayItem: Equatable {
+    struct ComboKey: Equatable {
+        let senderID: String
+        let giftID: String
+        let receiverID: String
+    }
+
     let giftID: String
     let name: String
     let iconURL: String
@@ -327,7 +346,9 @@ struct GiftDisplayItem: Equatable {
     let senderID: String
     let senderName: String
     let senderAvatarURL: String
+    var receiverID = ""
+    var receiverName = ""
 
-    var comboKey: String { "\(senderID)_\(giftID)" }
+    var comboKey: ComboKey { ComboKey(senderID: senderID, giftID: giftID, receiverID: receiverID) }
     var isAdvanced: Bool { !resourceURL.isEmpty }
 }

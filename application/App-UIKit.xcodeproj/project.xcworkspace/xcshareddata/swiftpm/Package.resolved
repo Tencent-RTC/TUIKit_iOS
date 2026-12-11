@@ -1,13 +1,13 @@
 {
-  "originHash" : "5e6d4715fc18d20b0fe44887dfbcb4c30290798a4406b63b26bbaab700b53662",
+  "originHash" : "bdb94432c4fec3deb7b082d3abb26210f42a600a4c28deaa5a3faea41fa491c3",
   "pins" : [
     {
       "identity" : "atomicxcore_swiftpm",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tencent-RTC/AtomicXCore_SwiftPM.git",
       "state" : {
-        "revision" : "2f8147c44fe048dac5befd546a189edf6fe62339",
-        "version" : "5.4.0"
+        "revision" : "d423c01181d0c2cd0bf0df56ab6f744c9b438982",
+        "version" : "5.4.1"
       }
     },
     {

@@ -63,6 +63,7 @@
 "tuilivekit.player.gift.send" = "赠送";
 "tuilivekit.player.gift.combo.hint" = "长按连击";
 "tuilivekit.player.more.quality" = "清晰度";
+"tuilivekit.player.more.resolution" = "分辨率";
 "tuilivekit.player.more.quality_fhd" = "超清";
 "tuilivekit.player.more.quality_hd" = "高清";
 "tuilivekit.player.more.quality_sd" = "标清";
@@ -318,6 +319,7 @@
 "tuilivekit.pusher.audience.unmuted_toast" = "已解除禁言 %@";
 "tuilivekit.pusher.audience.removed_toast" = "已踢出 %@";
 "tuilivekit.pusher.gift.sent" = "送出 %@";
+"tuilivekit.pusher.gift.sent_to" = "送给 %1$@ %2$@";
 "tuilivekit.common.gift.sent" = "送出";
 "tuilivekit.common.gift.sent_to" = "送给";
 "tuilivekit.pusher.gift.fallback" = "礼";

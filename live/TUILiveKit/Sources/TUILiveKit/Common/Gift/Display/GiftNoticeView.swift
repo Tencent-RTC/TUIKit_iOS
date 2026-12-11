@@ -3,7 +3,7 @@ import UIKit
 import SnapKit
 
 /// Renders normal gifts in at most two independent channels. The merge key is
-/// always `senderID + giftID`.
+/// `senderID + giftID + receiverID`.
 final class GiftNoticeView: UIView {
     var onVisibleContentHeightChanged: ((CGFloat) -> Void)?
 
@@ -22,7 +22,7 @@ final class GiftNoticeView: UIView {
     }
 
     private final class Entry {
-        let key: String
+        let key: GiftDisplayItem.ComboKey
         let view = GiftNoticeItemView()
         var gift: GiftDisplayItem
         var count: UInt
@@ -45,7 +45,7 @@ final class GiftNoticeView: UIView {
     }
 
     private struct PendingEntry {
-        let key: String
+        let key: GiftDisplayItem.ComboKey
         var gift: GiftDisplayItem
         var count: UInt
     }
@@ -212,7 +212,13 @@ private final class GiftNoticeItemView: UIView {
     func bind(_ gift: GiftDisplayItem, count: UInt) {
         let senderName = gift.senderName.isEmpty ? gift.senderID : gift.senderName
         senderLabel.text = senderName
-        detailLabel.text = String(format: LiveKitResources.localizedString("tuilivekit.pusher.gift.sent"), gift.name)
+        if gift.receiverID.isEmpty {
+            detailLabel.text = LiveKitResources.localizedFormat("tuilivekit.pusher.gift.sent", gift.name)
+        } else {
+            let receiverName = gift.receiverName.isEmpty ? gift.receiverID : gift.receiverName
+            detailLabel.text = LiveKitResources.localizedFormat(
+                "tuilivekit.pusher.gift.sent_to", receiverName, gift.name)
+        }
         updateCount(count, animated: false)
         loadAvatar(gift.senderAvatarURL)
         loadGiftImage(gift.iconURL)

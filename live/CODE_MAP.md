@@ -59,6 +59,7 @@ Sources/TUILiveKit/
 │   ├── Theme/                  # Token、文本、Slider、Toast、BottomSheet、LiveSeat、徽章、多行输入
 │   ├── DebouncedClick.swift
 │   ├── KeyMetrics.swift
+│   ├── LandscapeManager.swift
 │   ├── LiveKitErrorText.swift
 │   └── LiveKitResources.swift
 ├── LiveList/                   # 纵向 Feed
@@ -69,7 +70,7 @@ Sources/TUILiveKit/
 │   ├── PlayerViewImpl.swift
 │   ├── Video/                  # 播放画布与席位挂件
 │   ├── Preview/                # 房外进房入口卡
-│   ├── Living/                 # 房内浮层；audience/、coguest/、hostinfo/
+│   ├── Living/                 # 房内浮层：PortraitLivingView、LandscapeLivingView；audience/、coguest/、hostinfo/
 │   └── Summary/                # 结束提示（不含主播统计）
 └── Pusher/                     # 主播端
     ├── PusherView.swift
@@ -123,22 +124,27 @@ Sources/TUILiveKit/
 | `Player/Video/PlayerVideoView.swift` | `AtomicLiveView(.playView)`、模糊背景图与连线舞台背景；私有 `LiveVideoViewAdapter` 弱引用席位、广播状态、汇总几何与音量 |
 | `Player/Video/PlayerUnitView.swift` | `PlayerUnitView` 为 `LiveSeat` 子类；`inRoom` / `coGuest` 时显示非主播席位挂件，跨房连线期间同时显示本房主播挂件 |
 | `Player/Preview/PreviewView.swift` | 房外进房入口卡（含 `EntranceAnimationView`），点击经 `onTapEnter` 上报 |
-| `Player/Living/LivingView.swift` | 房内装配：底栏评论胶囊含独立文字/表情入口，表情入口直接打开面板；底栏「更多」入口（礼物与点赞之间）；清屏手势、评论、礼物、点赞、入场横幅；持有房内功能 Store 与 `MorePanel`（小窗+清晰度） |
-| `Player/Living/more/` | 观众端「更多」（小窗+清晰度），见[更多与清晰度](#更多与清晰度) |
+| `Player/Living/PortraitLivingView.swift` | 房内装配：底栏评论胶囊含独立文字/表情入口，表情入口直接打开面板；底栏「更多」入口（礼物与点赞之间）；清屏手势、评论、礼物、点赞、入场横幅；持有房内功能 Store 与 `MorePanel`（清晰度可见，小窗入口隐藏） |
+| `Player/Living/LandscapeLivingView.swift` | 横屏画布：导航条、弹幕流、评论/礼物/点赞三条交互链路与自持 Store，见[观众横屏适配](#观众横屏适配物理横屏) |
+| `Player/Living/more/` | 观众端「更多」（清晰度可见，小窗入口隐藏），见[更多与清晰度](#更多与清晰度) |
 | `Player/Living/hostinfo/HostInfoView.swift` | 主播信息、点赞数展示、关注 |
 | `Player/Living/audience/` | `AudienceView`（顶部观众、入场与禁言事件）、`AudienceListPanel`、`AudienceProfilePanel` |
 | `Player/Living/coguest/` | 观众连麦，见[观众连麦](#观众连麦) |
 | `Player/Summary/SummaryView.swift` | 结束 / 被踢覆盖层；不含主播统计 |
 | `Player/Floating/PlayerViewController.swift` | 完整页控制器；负责列表数据注入、关闭、登录态、屏幕常亮与未认领会话清理，不再决定首屏拉流时机 |
 
+`Common/SwipeCleanScreenView.swift` 是 `UIView` 基类，只封装横滑 UI 手势：`UIPanGestureRecognizer`、1.15 倍速度门禁、`swipeEnabled` / `consumesDownEvent`，以及阈值 `min(54pt, 14% 宽)` 与消费标记；越过阈值时只回调 `onSwipeRight()` / `onSwipeLeft()`，不引用 Store 或房间状态。`PortraitLivingView` 继承该类，覆写门禁为 `isJoinedChannel` / `isCleanScreen`，钩子在状态判定后调 `setCleanScreen`；浮层收起、连点计时重置与交互禁用收敛在 `setCleanScreen`，`applyCleanScreenProgress` 只用于 0.3s 一次性动画的目标状态，舞台点赞 tap 与 delegate 过滤保留在 Living。
+
+`QualityPanel` 的 `landscape` 模式横屏时靠屏幕右侧、宽 250pt、高撑满屏幕（`sheetWillPresent` 重排 `contentView` 与档位列表约束并加标题，top/bottom 撑满，`dimsBackground = false`，无关闭按钮），竖屏保持底部抽屉；两形态共用 `fetchQualities` / `QualityFormatter.displayName` / `switchStream`。横屏清晰度按钮改为 `openQualityPanel()`，`LandscapeLivingView.player` 由 `PlayerViewImpl` 注入，`closePanel` 收起。`MorePanel` 的 qualityItem 文案固定为 `tuilivekit.player.more.resolution`，删除 `onSwitched` 与 `show()` 里的档名刷新。`QualityPanel.swift` 同文件 `@MainActor QualitySelection` 单槽位（key 为 player 身份 + liveID）闭环选中档位，`refresh()` / `handleSelect()` 读写同一值；`hasMultipleQualities` 已删除，MorePanel 的清晰度入口常显且不再按档位数门禁。
+
 ### 房间调用链
 
 ```text
 PageCell → PlayerView.setLiveInfo → PlayerViewImpl.setLiveInfo
-  liveID 变化时：stopPlay、静默离房、LivingView.prepareForReuse、状态回 idle
+  liveID 变化时：stopPlay、静默离房、PortraitLivingView.prepareForReuse、状态回 idle
 → startPlay → AtomicPlayer.setView(coreView) → startPlay(url: "livekit://liveid=<id>") → playing
 → joinChannel → AtomicPlayer.joinChannel(liveID:)
-→ handleJoinSuccess → CoGuestStore.disConnect → LivingView.activateRoomFeatures → inRoom
+→ handleJoinSuccess → CoGuestStore.disConnect → PortraitLivingView.activateRoomFeatures → inRoom
 → leaveChannel → performLeave → 停用连麦与房内功能 → AtomicPlayer.leaveChannel → playing / idle
 AtomicPlayer.playerEvent：liveEnded / kickedOut → finishRoom → SummaryView（带结束原因）→ end
 小窗态：PlayerViewImpl 移交后 isPlayerHandedOver 忽略事件；FloatingPlayerManager.setupSessionObservers 订阅 .liveEnded / .kickedOut → release() 关闭浮窗
@@ -151,7 +157,7 @@ AtomicPlayer.playerEvent：liveEnded / kickedOut → finishRoom → SummaryView�
 | 状态 | 显示 |
 |---|---|
 | `idle` / `playing` | 视频层；`joinLiveEntranceEnabled` 为真时显示 `PreviewView` |
-| `inRoom` / `coGuest` | 视频层、`LivingView`、关闭按钮 |
+| `inRoom` / `coGuest` | 视频层、`PortraitLivingView`、关闭按钮 |
 | `end` | 仅 `SummaryView`；只能由 `startPlay` 解除 |
 
 同时调用 `PlayerVideoView.setPlayerStatus` 把状态广播给所有 `PlayerUnitView`。
@@ -162,11 +168,11 @@ AtomicPlayer.playerEvent：liveEnded / kickedOut → finishRoom → SummaryView�
 
 | 功能 | 持有方 | AtomicXCore |
 |---|---|---|
-| 评论 | `LivingView` 持有 `BarrageUIStore` | `BarrageStore` |
-| 礼物评论结算 | `LivingView` 持有 `GiftBarrageStore` | `GiftStore` |
-| 送礼 | `LivingView` 只持有 `GiftSendPanelView` 并调用 `present(liveID:receiverID:)` / `dismiss()`；目录、发送、连击全部在面板内闭环 | `GiftStore` |
-| 收礼展示 | `LivingView` 进房时创建 `GiftDisplayView(liveID:)`，自持订阅 | `GiftStore` |
-| 点赞 | `LivingView` 持有 `Common/Like/LiveUIStore`（内含 `LikeSender`），`HostInfoView` 消费 | `LikeStore` |
+| 评论 | `PortraitLivingView` 持有 `BarrageUIStore` | `BarrageStore` |
+| 礼物评论结算 | `PortraitLivingView` 持有 `GiftBarrageStore` | `GiftStore` |
+| 送礼 | `PortraitLivingView` 只持有 `GiftSendPanelView` 并调用 `present(liveID:receiverID:)` / `dismiss()`；目录、发送、连击全部在面板内闭环 | `GiftStore` |
+| 收礼展示 | `PortraitLivingView` 进房时创建 `GiftDisplayView(liveID:)`，自持订阅 | `GiftStore` |
+| 点赞 | `PortraitLivingView` 持有 `Common/Like/LiveUIStore`（内含 `LikeSender`），`HostInfoView` 消费 | `LikeStore` |
 | 观众数与列表 | `AudienceView` / `AudienceListPanel` 只保存 liveID，每次用 `LiveAudienceStore.create(liveID:)` 现取 | `LiveAudienceStore` |
 | 连麦 | `CoGuestIcon` | `CoGuestStore`、`LiveSeatStore`、`DeviceStore` |
 
@@ -174,10 +180,10 @@ AtomicPlayer.playerEvent：liveEnded / kickedOut → finishRoom → SummaryView�
 
 ### 更多与清晰度
 
-`Player/Living/more/` 两个文件，均为 `BottomSheetView` 子类，挂到 window：`MorePanel`（观众端「更多」，小窗+清晰度双入口）与 `QualityPanel`（清晰度二级面板）。
+`Player/Living/more/` 两个文件，均为 `BottomSheetView` 子类，挂到 window：`MorePanel`（观众端「更多」，仅清晰度入口可见，小窗播放入口隐藏）与 `QualityPanel`（清晰度二级面板）。
 
-- 清晰度逻辑闭环：`PlayerViewImpl` 把 `AtomicPlayer` 注入 `LivingView.player`；`LivingView.presentMorePanel` 在 `show()` 前经 `morePanel.configure(player:liveID:)`（`liveID` 取 `activatedRoomLiveID`）注入，`MorePanel` 的清晰度入口再把 `player`+`liveID` 透传给 `QualityPanel`。取档/解析/切流全部收敛在 `QualityPanel` 的静态与实例方法。
-- `MorePanel.swift`：观众端「更多」面板（含私有 `MoreItemView` 项视图），双入口——清晰度 `qualityItem` + 小窗播放 `floatingItem`（`livekit_float_window` 图标，点击经 `requestFloatingWindow` 防重后回调 `onFloatingWindowRequested` → `PlayerViewImpl.requestFloatingView`）。`show()` 前 `refreshQualities` 调 `QualityPanel.fetchQualities(player:)`，仅当 ≥2 档时显示清晰度入口并把文案更新为当前档名（超清/高清/标清，`QualityFormatter.displayName`），默认选中最高档；点击 `qualityItem` 关闭自身后打开 `QualityPanel`，选档回调仅同步入口文案。`MoreItemView` 为 44pt 圆底 8% 白 + 22pt 图标 + 11pt 75% 白文案、按压 0.65 透明度，与 Android 对齐。
+- 清晰度逻辑闭环：`PlayerViewImpl` 把 `AtomicPlayer` 注入 `PortraitLivingView.player`；`PortraitLivingView.presentMorePanel` 在 `show()` 前经 `morePanel.configure(player:liveID:)`（`liveID` 取 `activatedRoomLiveID`）注入，`MorePanel` 的清晰度入口再把 `player`+`liveID` 透传给 `QualityPanel`。取档/解析/切流全部收敛在 `QualityPanel` 的静态与实例方法。
+- `MorePanel.swift`：观众端「更多」面板（含私有 `MoreItemView` 项视图），两个入口——清晰度 `qualityItem` + 小窗播放 `floatingItem`（`livekit_float_window` 图标，点击经 `requestFloatingWindow` 防重后回调 `onFloatingWindowRequested` → `PlayerViewImpl.requestFloatingView`）。`floatingItem` 当前隐藏且禁用交互与读屏，仍占五列网格第二列；小窗能力、`MorePanel` 回调与 `PlayerViewImpl` 请求链保留，仅用户不可达。`show()` 前 `refreshQualities` 调 `QualityPanel.fetchQualities(player:)`；清晰度入口常显、文案固定为「分辨率」；点击 `qualityItem` 关闭自身后打开 `QualityPanel`，选中档位由同文件 `QualitySelection` 闭环。`MoreItemView` 为 44pt 圆底 8% 白 + 22pt 图标 + 11pt 75% 白文案、按压 0.65 透明度，与 Android 对齐。
 - `QualityPanel.swift`：清晰度二级面板，透传持有 `player`+`liveID`，取档/切流闭环在本面板：静态 `fetchQualities(player:)`（`AtomicPlayer.getStreamList()` 返回 `[VideoStream]`，取 `quality`、去重、按分辨率降序）、`parseStreamQualities`（入参 `[VideoStream]`）、`switchStream` 均为本类方法。标题「清晰度」，每档为 `QualityRow`（`UIControl`），12pt 圆角、文字左对齐；选中态复用音效面板样式——`CAGradientLayer` 竖直蓝色渐变填充（`PusherSettingsSelectionStyle.selectedTop`→`selectedBottom`）、1.5pt `LiveTheme.Color.brandBlue` 描边、白色加粗文字，未选中为音效 idle 背景/描边 + 75% 白常规文字；不显示勾选标记，与音效面板一致。点选后 `dismissWithCompletion` 内闭环调 `switchStream` 切流并回调同步入口文案。`QualityFormatter.displayName` 按分辨率数值映射为清晰度名称（≥1080 `超清`/Full HD、≥720 `高清`/HD、其余 `标清`/SD，兜底按数值就近归档），文案走 `tuilivekit.player.more.quality_fhd`/`_hd`/`_sd` 词条，两面板共用。`switchStream` 调 `AtomicPlayer.switchStream(url: "livekit://liveid=<id>?quality=<q>")`。退房、换房、清屏、关闭经 `dismissInteractionOverlays` 与 `BottomSheetView.dismissAll()` 收起面板。
 
 ### 观众连麦
@@ -193,7 +199,7 @@ CoGuestIcon 订阅 guestEventPublisher.onGuestApplicationResponded(accept)
 onKickedOffSeat → 关闭本地麦克风与摄像头
 ```
 
-- 生命周期：`LivingView.bind / updateLiveInfo` 调用 `CoGuestIcon.activate`；`PlayerViewImpl.performLeave / finishRoom` 调用 `deactivateCoGuest`。
+- 生命周期：`PortraitLivingView.bind / updateLiveInfo` 调用 `CoGuestIcon.activate`；`PlayerViewImpl.performLeave / finishRoom` 调用 `deactivateCoGuest`。
 - `CoGuestIcon` 把连麦 UI 状态上报 `PlayerViewImpl.handleCoGuestUiState`，驱动 `coGuest` / `inRoom` 切换。
 - `SettingsPanel` 持有上麦前摄像头测试（`requestMediaAccess` 后 `DeviceStore.startCameraTest`）、镜像、翻转和独立 `BeautyPanel`；按钮经 `DebouncedClick` 防连点。翻转镜头切到后置前用面板私有 `frontMirrorBeforeFlip` 记下当前 `localMirrorType`（完整 `MirrorType`），仅非 `.disable` 时写 `.disable`；切回前置时写回记录值并清空。`startPreview` 的强制前置 + `.enable` 重置记录，`stopPreview` 不清空以便 `preview → connected` 复用后面板仍能复原。此处是观众侧策略，与 Pusher 的「切回前置强制 `enable`」不同。
 - `CoGuestIcon.applyCoGuestState` 比较前后席位的 `allowOpenMicrophone` 并提示禁麦 / 解禁，不自动恢复设备。
@@ -212,7 +218,7 @@ Player 以 Android 为同步基准，以下为 iOS 专有处理，代码均在 `
 
 - 系统弹窗会让 App 短暂进入 `.inactive`。开摄像头完成回调只在 `shouldStopCaptureForHostUnavailable(window:)` 为真（真正进后台或宿主不在窗口）时放弃，前台按 `canContinueCoGuestCapture` 判定，不检查成员列表是否已包含自己。
 - 主播同意但成员列表尚未补齐时置 `awaitingAcceptedSeat`，补齐前 `applyCoGuestState` 不回落 idle。
-- 开摄期间进后台时，`PlayerViewImpl.suspendCapture` 通过 `LivingView.isCoGuestOpeningCamera` 记录待恢复摄像头，必须在 `invalidateCoGuestCameraRequests` 之前读取。
+- 开摄期间进后台时，`PlayerViewImpl.suspendCapture` 通过 `PortraitLivingView.isCoGuestOpeningCamera` 记录待恢复摄像头，必须在 `invalidateCoGuestCameraRequests` 之前读取。
 
 ## Pusher
 
@@ -363,6 +369,8 @@ enterLivingPhase → PusherCoGuestStore.activate → 订阅 CoGuestStore.state�
 
 语聊房麦位只投影 SDK `LiveSeatStore` 的 `seatList`，不再维护本地虚拟 / 半透明席位；观众点击空麦位按目标座位申请，申请中切换目标座位，底栏连线按钮走自动分配且先消费待处理邀请再判断满位。连麦状态由 SDK `connected` 推进，拒绝申请入口在 `VoiceLoungeCoGuestManagePanel` 申请行，成员面板只处理已上麦用户。`VoiceLoungeCoGuestStore.switchApplication` 撤回原申请失败时保留原申请并提示 `tuilivekit.voiceroom.comic.switch_failed`，不再重新申请。`twoV8` 的 index 1 称 FeaturedHost（`VoiceLoungeSeat.Role.featuredHost`，界面「主咖」），与主播连线 CoHost 区分；`VoiceLoungeSeatUserPanel.handleFeaturedHost` 「设为主咖」行由 `render()` 按 `VoiceLoungeSeatStore.seats` 中主咖位的 `.locked` 投影（与麦位锁图标同一来源）设置 `ToggleRow.isLocked`：锁定时整行 0.4 透明度灰显、开关禁用，点击整行只 Toast `tuilivekit.voiceroom.featured_host.locked`，不进入 `handleFeaturedHost`；取消主咖时普通麦位已满则直接 `kickUserOutOfSeat`；替换确认框由 `VoiceLoungeAlertView.show` 返回的 dismiss 句柄经 `VoiceLoungeLivingActions.confirm` 回传，面板订阅麦位变化，主咖位原用户离开即关闭；设为主咖或取消主咖一经操作即关闭麦位成员面板再发起移麦 / 抱下麦，面板不再保留主咖的待定状态。`VoiceLoungeCoGuestBannerView` 三种横幅均带关闭叉号，申请中横幅不自动消失，叉号只隐藏不撤回。主播 `accept` 遇 `100210` 时自动 `rejectApplication`；观众记录 `appliedSeatIndex`，被拒且目标座位已被他人占用时提示「麦位已被占用，请重新发起申请」。同步 ID：`IOS-LIVE-20261130-01`～`IOS-LIVE-20261130-09`。
 
+主播侧 `Living/CoGuest/VoiceLoungeCoGuestStore.swift` 以 `invitedSeats` 关联邀请和目标麦位。在 `LiveSeatStore.seatList` 或 `CoGuestStore.invitees` 更新时核对 SDK 状态，目标麦位被他人占用则对仍待响应的观众调用 `CoGuestStore.cancelInvitation`；已占位者、其他未被占用的麦位及自动分配邀请不受影响。自动撤销防重复，失败只记日志；离房释放订阅并忽略旧会话回调。观众接通仍沿用 SDK 的占麦判断。
+
 ## Common 共用能力
 
 ### 评论
@@ -378,7 +386,7 @@ enterLivingPhase → PusherCoGuestStore.activate → 订阅 CoGuestStore.state�
 
 ```text
 Pusher：LiveVideoViewAdapter.smallWindowRegions / gridRegions → PusherVideoView → PusherView → PusherLivingView
-Player：PlayerUnitView → LiveVideoViewAdapter.visibleSeatRegions → PlayerViewImpl → LivingView.videoSeatRegions
+Player：PlayerUnitView → LiveVideoViewAdapter.visibleSeatRegions → PlayerViewImpl → PortraitLivingView.videoSeatRegions
 ```
 
 ### 礼物
@@ -406,7 +414,7 @@ GiftStore.giftEventPublisher.onReceiveGift
 
 ### 入场与点赞
 
-- `Audience/AudienceWelcomeView.swift`：`AudienceWelcomeView` 入场横幅队列与动画，`AudienceWelcome` 承载 userID、userName、level；不订阅 SDK，两端各持一个实例。事件来源：Pusher `PusherAudienceStore.onAudienceEntered → PusherLivingView`；Player `AudienceView.onAudienceEntered → LivingView`。
+- `Audience/AudienceWelcomeView.swift`：`AudienceWelcomeView` 入场横幅队列与动画，`AudienceWelcome` 承载 userID、userName、level；不订阅 SDK，两端各持一个实例。事件来源：Pusher `PusherAudienceStore.onAudienceEntered → PusherLivingView`；Player `AudienceView.onAudienceEntered → PortraitLivingView`。
 - `Like/LikeAnimationView.swift`：点赞动画，`activate(liveID:)` 期间订阅 SDK 收赞事件。
 - `Like/LiveUIStore.swift`：Player 用 `LiveUIStore`（持有 `LikeStore` 总数订阅）；两端共用 `LikeSender`（首次即时发送、按 6 秒窗口合并，停用时补发或丢弃）。
 
@@ -441,6 +449,7 @@ GiftStore.giftEventPublisher.onReceiveGift
 | `LiveKitResources.swift` | `LiveKitResources`：组件 Bundle、`image(named:)`、`localizedString` / `localizedFormat`（先查宿主 `TUILiveKitLocalized` 表，再回退组件表）、预置封面、默认背景、`giftLanguageCode`；同文件 `LiveScreenAwake`（按 UUID 租约管理 `isIdleTimerDisabled`，最后一个租约释放时恢复原值） |
 | `LiveKitErrorText.swift` | SDK `ErrorInfo` 转用户文案，`PusherView` 与 `PusherCoGuestStore` 使用 |
 | `DebouncedClick.swift` | 按控件独立防连点，Player `SettingsPanel` 使用 |
+| `LandscapeManager.swift` | `PlayerOrientation` 枚举、`LandscapeOrientationHosting` 与 `LandscapeManager.apply(_:from:)`，按宿主 windowScene 切换物理方向 |
 | `KeyMetrics.swift` | 公开类型；入房 / 开播时上报组件使用 |
 | `Log/LiveKitLog.swift` | `info / warn / error`，模块固定 `TUILiveKit`，携带文件与行号 |
 
@@ -467,7 +476,7 @@ GiftStore.giftEventPublisher.onReceiveGift
 | 列表加载、分页游标、防重、错误展示 | 接入层 `LiveSelectListStore` | 宿主出现 / 接近尾部 | 宿主释放 |
 | Feed 当前页、PageCell 缓存、`SwipeBehavior`、分页手势锁 | `PagerView` | `setData` / `appendData` | 离开 Window |
 | 单房间播放、进退房、`PlayerStatus`、待处理回调 | `PlayerViewImpl` | `setLiveInfo` / `startPlay` / `joinChannel` | `stopPlay` / `leaveChannel` / 换房 |
-| Player 房内浮层、清屏、评论 / 礼物 / 点赞启停 | `LivingView` | `activateRoomFeatures` | `deactivateRoomFeatures` / `prepareForReuse` |
+| Player 房内浮层、清屏、评论 / 礼物 / 点赞启停 | `PortraitLivingView` | `activateRoomFeatures` | `deactivateRoomFeatures` / `prepareForReuse` |
 | Player 连麦状态、设备开启编排 | `CoGuestIcon`（面板：`RequestingPanel` / `CoGuestingPanel` / `SettingsPanel`） | `activate` | `deactivate` |
 | Pusher 阶段、计时、直播起止、请求防重、迟到回调 | `PusherView` | `init` / `startLive` | `cleanupSession` |
 | Pusher 设备 / 设置 / 主播资料展示投影 | `PusherView.presentationState` | `init` | `cleanupSession` |
@@ -487,7 +496,7 @@ UIKit 更新必须回到主线程；SDK 回调先 `receive(on: DispatchQueue.mai
 
 ```text
 LiveKitAccess/LiveKitAccess/
-├── AppDelegate                    # NWPathMonitor 网络可用时初始化美颜与礼物许可证
+├── AppDelegate                    # Bugly；NWPathMonitor 网络可用时初始化美颜与礼物许可证
 ├── LiveKitAccessCoordinator       # userID 缓存（UserDefaults）、GenerateTestUserSig、LoginStore.login、账号被踢返回登录
 ├── LoginViewController
 ├── WaterfallViewController        # 首页：两列选择列表；viewDidAppear 刷新；标题长按 2 秒打开 LogShare
@@ -518,10 +527,10 @@ LiveSelectListView 下拉刷新 / 滚动 → LiveSelectListStore.refresh / loadM
 
 `Player/Floating/PlayerViewController` 通过内部 `LandscapeOrientationHosting` 保存本页 `playerInterfaceOrientationMask`，默认 portrait，用户手动进入横屏后只允许 landscape。`LandscapeManager.apply(_:from:)` 先更新所属宿主 mask，再刷新宿主/导航/根控制器方向支持并请求 sourceView.window.windowScene 的 geometry update；不是只执行一次旋转请求，竖持设备也不会自动选回 portrait。LiveKitAccess 的 RootNavigationController 转发顶层控制器方向策略。`PlayerViewImpl.update` 忽略宽高为 0 的暂缺统计，实际有效竖向码流及退出/换房/结束仍复位方向。`LiveList/viewpager/PagerView` 尺寸变化时按当前 liveID 重定位 offset，过渡期抑制分页进退房回调，防止旋转被误认成切房进而 stopPlay/resetOrientation。此为 iOS 平台适配，不改变其他端方向契约。
 
-`Player/Landscape/LandscapeLivingView.swift` 自持 `GiftBarrageStore`：`onGiftBarrageSettled` 检查当前有效房间后调用 `barrageStore.appendGiftBarrage`，由既有 `BarrageStreamView` 渲染。`bind` 与 `isHidden` / `didMoveToWindow` 驱动礼物接收，返回竖屏或移出窗口时释放订阅和未结算连击；前后台由公共 GiftBarrageStore 管理。移出窗口同步释放评论与点赞 Store，重挂载重新绑定。弹幕开关仅控制显示，不丢弃隐藏期间的新礼物评论。
+`Player/Living/LandscapeLivingView.swift` 自持 `GiftBarrageStore`：`onGiftBarrageSettled` 检查当前有效房间后调用 `barrageStore.appendGiftBarrage`，由既有 `BarrageStreamView` 渲染。`bind` 与 `isHidden` / `didMoveToWindow` 驱动礼物接收，返回竖屏或移出窗口时释放订阅和未结算连击；前后台由公共 GiftBarrageStore 管理。移出窗口同步释放评论与点赞 Store，重挂载重新绑定。弹幕开关仅控制显示，不丢弃隐藏期间的新礼物评论。
 
-横屏点赞对齐 Android `LandscapeLivingView.sendLike`：横屏页独立持有 `LikeAnimationView` 与 `likeView` 按钮，动画层铺满画布并位于导航控件下方，不参与触摸测试。`sendLike` 将按钮顶部中心转换到动画层坐标，先调用 `showButtonLike(from:)` 即时显示既有点赞图片的弹出上浮动画，再调用横屏自持 `LiveUIStore.sendLike` 发送 SDK 点赞；不依赖竖屏 `LivingView`。换房、退出横屏或移出窗口清理动画，导航条自动隐藏不清理正在播放的动画。
+横屏点赞对齐 Android `LandscapeLivingView.sendLike`：横屏页独立持有 `LikeAnimationView` 与 `likeView` 按钮，动画层铺满画布并位于导航控件下方，不参与触摸测试。`sendLike` 将按钮顶部中心转换到动画层坐标，先调用 `showButtonLike(from:)` 即时显示既有点赞图片的弹出上浮动画，再调用横屏自持 `LiveUIStore.sendLike` 发送 SDK 点赞；不依赖竖屏 `PortraitLivingView`。换房、退出横屏或移出窗口清理动画，导航条自动隐藏不清理正在播放的动画。
 
-通过 `PlayerOrientationSwitcher` 真正切换物理屏幕方向，系统会把所有视图（含 `AtomicLiveView`、礼物面板、弹幕发送面板、点赞动画）一起旋转并重新布局，组件层不做任何 `rotate(90°)` 变换；横屏画布占满屏幕宽高，设计稿占满宽/高的元素按实际占满，其余常量直接用 dp/pt/vp、不做整屏缩放（Android 经 `ScreenUtil.dip2px` 转 px）。`Player/Orientation` 下新增四端严格同名的 `PalyerLandscapeManager`（`PlayerOrientation` 枚举 + `PlayerOrientationSwitcher`）、`PlayerLandscapeOverlay`；能力位 `isLandscapeAvailable` / `update` / `reset` 由 `PlayerViewImpl` 闭环；竖屏态切换按钮由 `PlayerViewImpl` 用原生控件内联闭环，不设独立文件。`statistics.videoWidth/videoHeight` 经 `PlayerViewImpl.update` 单次 `width > height` 即产出「可进入横屏」能力位，控制竖屏态切换按钮可见性；方向由用户手动切换，换房 / `stopPlay` / `end` / 能力位消失时复位。横屏态隐藏 `closeButton`，返回竖屏后随状态呈现恢复；切换按钮不进清屏可移动控件集合；按钮改用四端同名静态图片 `livekit_landscape_switch`，显示尺寸 28dp，位置为屏幕垂直中心向下 70dp、right 20dp。
+通过 `LandscapeManager` 真正切换物理屏幕方向，系统会把所有视图（含 `AtomicLiveView`、礼物面板、弹幕发送面板、点赞动画）一起旋转并重新布局，组件层不做任何 `rotate(90°)` 变换；横屏画布占满屏幕宽高，设计稿占满宽/高的元素按实际占满，其余常量直接用 dp/pt/vp、不做整屏缩放（Android 经 `ScreenUtil.dip2px` 转 px）。方向切换由 `Common/LandscapeManager.swift` 的 `LandscapeManager`（同文件 `PlayerOrientation` 枚举）闭环，横屏画布 `Player/Living/LandscapeLivingView.swift` 与竖屏房内浮层 `Player/Living/PortraitLivingView.swift` 同在 `Player/Living`；能力位 `isLandscapeAvailable` / `update` / `reset` 由 `PlayerViewImpl` 闭环；竖屏态切换按钮由 `PlayerViewImpl` 用原生控件内联闭环，不设独立文件。`statistics.videoWidth/videoHeight` 经 `PlayerViewImpl.update` 单次 `width > height` 即产出「可进入横屏」能力位，控制竖屏态切换按钮可见性；方向由用户手动切换，换房 / `stopPlay` / `end` / 能力位消失时复位。横屏态隐藏 `closeButton`，返回竖屏后随状态呈现恢复；切换按钮不进清屏可移动控件集合；按钮改用四端同名静态图片 `livekit_landscape_switch`，显示尺寸 28dp，位置为屏幕垂直中心向下 70dp、right 20dp。竖屏弹幕发送面板呈现期间，`PortraitLivingView` 经 `onCommentComposerPresentationChanged` 上报状态，`PlayerViewImpl` 在 `applyOrientationPresentation` 中隐藏切换按钮，避免其浮在弹幕面板与键盘之上，面板收起后按原条件恢复。
 
-`PlayerViewImpl` 负责订阅 statistics、调用物理方向切换、挂载横屏画布与按钮、复位；`LivingView` 在横屏时隐藏竖屏控件但保持共享 Store 激活，并暴露评论 / 礼物 / 点赞三条复用入口。清晰度、弹幕开关、弹幕设置点击只提示「敬请期待」，该提示由 `PlayerLandscapeOverlay` 内部闭环、不对外暴露 `onStayTuned` 回调；弹幕发送、点赞、礼物发送复用既有 Store。横屏弹幕轨道暂不实现；面板抽屉按交互稿右侧位置展示尚未改造到既有面板呈现链路。物理横屏下系统键盘方向正常，但各端接入层方向白名单与真机效果需验收。完整「职责 → 四端文件」映射表见 `docs/live/CROSS_PLATFORM_MAP.md`。
+`PlayerViewImpl` 负责订阅 statistics、调用物理方向切换、挂载横屏画布与按钮、复位；`PortraitLivingView` 在横屏时隐藏竖屏控件但保持共享 Store 激活，并暴露评论 / 礼物 / 点赞三条复用入口。清晰度、弹幕开关、弹幕设置点击只提示「敬请期待」，该提示由 `LandscapeLivingView` 内部闭环、不对外暴露 `onStayTuned` 回调；弹幕发送、点赞、礼物发送复用既有 Store。横屏弹幕轨道暂不实现；面板抽屉按交互稿右侧位置展示尚未改造到既有面板呈现链路。物理横屏下系统键盘方向正常，但各端接入层方向白名单与真机效果需验收。完整「职责 → 四端文件」映射表见 `docs/live/CROSS_PLATFORM_MAP.md`。

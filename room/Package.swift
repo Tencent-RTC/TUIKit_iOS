@@ -6,10 +6,10 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.iOS(.v14)],
     products: [
-        .library(name: "TUIRoomKit", targets: ["TUIRoomKit"])
+        .library(name: "TUIRoomKit", targets: ["TUIRoomKit"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/Tencent-RTC/AtomicXCore_SwiftPM.git", from: "5.4.0"),
+        .package(url: "https://github.com/Tencent-RTC/AtomicXCore_SwiftPM.git", from: "5.4.1"),
         .package(url: "https://github.com/Tencent-RTC/Professional_SwiftPM.git", from: "13.3.20845"),
         .package(url: "https://github.com/Tencent-RTC/Chat_SDK_SwiftPM.git", from: "9.1.7824"),
         .package(url: "https://github.com/SnapKit/SnapKit.git", from: "5.7.1"),
@@ -30,9 +30,9 @@ let package = Package(
                 .process("Resources/TUIRoomKitLocalized.xcstrings"),
             ],
             linkerSettings: [
-                .linkedFramework("ReplayKit")
+                .linkedFramework("ReplayKit"),
             ]
-        )
+        ),
     ],
     swiftLanguageModes: [.v5]
 )
