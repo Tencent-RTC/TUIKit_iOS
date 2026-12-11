@@ -44,9 +44,20 @@ public final class RoomScheduleListView: UIView {
         requestGeneration += 1
         isLoading = false
         cancellableSet.removeAll()
-        guard window != nil else { return }
+        guard window != nil else {
+            RoomKitThemeController.unregister(self)
+            return
+        }
+        RoomKitThemeController.register(self) { [weak self] in self?.applyTheme() }
+        applyTheme()
         setupBindings()
         refresh()
+    }
+
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
     }
 
     private func setupViews() {
@@ -77,7 +88,9 @@ public final class RoomScheduleListView: UIView {
         tableView.backgroundColor = .roomKitBgSurface
         tableView.separatorStyle = .none
         tableView.showsVerticalScrollIndicator = false
-        tableView.sectionHeaderTopPadding = 0
+        if #available(iOS 15.0, *) {
+            tableView.sectionHeaderTopPadding = 0
+        }
         tableView.contentInset.bottom = 8
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 64
@@ -93,6 +106,14 @@ public final class RoomScheduleListView: UIView {
         emptyLabel.textColor = .roomKitFgSecondary
         emptyLabel.textAlignment = .center
         emptyLabel.numberOfLines = 0
+    }
+
+    private func applyTheme() {
+        RoomKitThemeController.apply(to: self)
+        backgroundColor = .roomKitBgSurface
+        tableView.backgroundColor = .roomKitBgSurface
+        emptyLabel.textColor = .roomKitFgSecondary
+        RoomKitThemeController.applyToHierarchy(self)
     }
 
     private func setupBindings() {

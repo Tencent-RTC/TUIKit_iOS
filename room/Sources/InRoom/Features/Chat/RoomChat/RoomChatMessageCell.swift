@@ -65,7 +65,8 @@ final class RoomChatMessageCell: UITableViewCell {
         statusLabel.isHidden = message.status != .sending
         failureButton.isHidden =
             !(message.isSentBySelf && (message.status == .sendFail || message.status == .violation))
-        bubbleView.backgroundColor = message.isSentBySelf ? .roomChatOwnBubble : .roomChatOtherBubble
+        bubbleView.backgroundColor = message.isSentBySelf ? .roomKitBubbleSelfBg : .roomKitBubbleOtherBg
+        messageTextLabel.textColor = message.isSentBySelf ? .roomKitBubbleSelfFg : .roomKitBubbleOtherFg
         configureStacks(isSelf: message.isSentBySelf, stacked: stacked)
         configurePayload(message)
     }

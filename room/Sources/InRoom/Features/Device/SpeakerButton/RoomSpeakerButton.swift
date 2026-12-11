@@ -56,6 +56,7 @@ final class RoomSpeakerButton: UIControl {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         DeviceStore.shared.state
             .subscribe(StatePublisherSelector(keyPath: \DeviceState.currentAudioRoute))
             .removeDuplicates()
@@ -76,8 +77,9 @@ final class RoomSpeakerButton: UIControl {
         popup.show(in: self)
     }
 
-    private func applyTheme() {
+    @objc private func applyTheme() {
         backgroundColor = UIColor.roomKitBgHover
+        applyIcon()
     }
 
     private func applyIcon() {

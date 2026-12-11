@@ -104,24 +104,26 @@ final class RoomParticipantListCell: UITableViewCell {
         }
         selfTag.textColor = UIColor.roomKitRoleSelfFg
         selfTag.backgroundColor = UIColor.roomKitRoleSelfBg
-        ownerTag.textColor = UIColor.roomKitRoleOwnerFg
-        ownerTag.backgroundColor = UIColor.roomKitRoleOwnerBg
-        adminTag.textColor = UIColor.roomKitRoleAdminFg
-        adminTag.backgroundColor = UIColor.roomKitRoleAdminBg
+        ownerTag.textColor = UIColor.roomKitRoleOwnerSoftFg
+        ownerTag.backgroundColor = UIColor.roomKitRoleOwnerSoft
+        adminTag.textColor = UIColor.roomKitRoleAdminSoftFg
+        adminTag.backgroundColor = UIColor.roomKitRoleAdminSoft
         selfTag.text = .participantsMe
         ownerTag.text = .participantsOwner
         adminTag.text = .participantsAdmin
-        sharingTag.backgroundColor = UIColor.roomKitRoleOwnerBg
+        sharingTag.backgroundColor = UIColor.roomKitRoleOwnerSoft
         sharingTag.layer.cornerRadius = 9
         sharingTag.layer.masksToBounds = true
         sharingTag.setContentCompressionResistancePriority(.required, for: .horizontal)
         sharingIcon.contentMode = .scaleAspectFit
         sharingIcon.image = RoomKitResources.image(named: "roomkit_icon_screen_share_tag")
         sharingLabel.font = .systemFont(ofSize: 10, weight: .semibold)
-        sharingLabel.textColor = UIColor.roomKitRoleOwnerFg
+        sharingLabel.textColor = UIColor.roomKitRoleOwnerSoftFg
         sharingLabel.text = .participantsSharing
         microphoneStatus.contentMode = .scaleAspectFit
+        microphoneStatus.tintColor = UIColor.roomKitFgTertiary
         cameraStatus.contentMode = .scaleAspectFit
+        cameraStatus.tintColor = UIColor.roomKitFgTertiary
     }
 
     func bind(participant: RoomParticipant) {
@@ -135,8 +137,8 @@ final class RoomParticipantListCell: UITableViewCell {
         sharingTag.isHidden = participant.screenShareStatus != .on
         let microphoneOn = participant.microphoneStatus == .on
         let cameraOn = participant.cameraStatus == .on
-        microphoneStatus.image = RoomKitResources.image(named: microphoneOn ? "roomkit_icon_microphone" : "roomkit_icon_microphone_off")
-        cameraStatus.image = RoomKitResources.image(named: cameraOn ? "roomkit_icon_camera" : "roomkit_icon_camera_off")
+        microphoneStatus.image = RoomKitResources.image(named: microphoneOn ? "roomkit_icon_microphone" : "roomkit_icon_microphone_off_tertiary")
+        cameraStatus.image = RoomKitResources.image(named: cameraOn ? "roomkit_icon_camera" : "roomkit_icon_camera_off_tertiary")
     }
 }
 

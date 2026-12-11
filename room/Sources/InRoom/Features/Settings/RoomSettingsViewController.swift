@@ -17,6 +17,7 @@ public final class RoomSettingsViewController: UIViewController, RouterContext {
     public init(mode: RoomSettingsView.Mode) {
         self.mode = mode
         super.init(nibName: nil, bundle: nil)
+        hidesBottomBarWhenPushed = true
     }
 
     required init?(coder: NSCoder) {
@@ -25,6 +26,7 @@ public final class RoomSettingsViewController: UIViewController, RouterContext {
 
     public override func loadView() {
         view = rootView
+        RoomKitThemeController.apply(to: self)
     }
 
     public override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }

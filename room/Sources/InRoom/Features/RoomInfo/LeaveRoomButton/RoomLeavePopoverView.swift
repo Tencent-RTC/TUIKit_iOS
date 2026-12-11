@@ -1,14 +1,28 @@
 import UIKit
 import SnapKit
 
+private final class RoomLeavePopoverButton: UIButton {
+    var normalBackground: UIColor = .clear { didSet { updateBackground() } }
+    var pressedBackground: UIColor = .clear { didSet { updateBackground() } }
+
+    override var isHighlighted: Bool {
+        didSet { updateBackground() }
+    }
+
+    private func updateBackground() {
+        backgroundColor = isHighlighted ? pressedBackground : normalBackground
+    }
+}
+
+@MainActor
 final class RoomLeavePopoverView {
 
     var onSelect: ((RoomLeaveRoomButton.Kind) -> Void)?
     var onDismiss: (() -> Void)?
 
     private let popover: RoomPopover
-    private let endItem = UIButton(type: .system)
-    private let leaveItem = UIButton(type: .system)
+    private let endItem = RoomLeavePopoverButton(frame: .zero)
+    private let leaveItem = RoomLeavePopoverButton(frame: .zero)
 
     init(anchor: UIView) {
         popover = RoomPopover(anchor: anchor)
@@ -20,12 +34,18 @@ final class RoomLeavePopoverView {
 
         Self.configure(
             endItem, title: RoomKitResources.localizedString("roomkit.main.leave_end"),
-            background: .roomKitDanger, pressed: .roomKitDangerPressed, titleColor: .roomKitFgOnDanger
+            background: .roomKitDanger, pressed: .roomKitDangerHover, titleColor: .roomKitFgOnDanger
         )
         Self.configure(
             leaveItem, title: RoomKitResources.localizedString("roomkit.main.leave_self"),
             background: .roomKitBgHover, pressed: .roomKitBgPress, titleColor: .roomKitFgPrimary
         )
+        RoomKitThemeController.bind(popover.contentView) { [weak self] in self?.applyTheme() }
+        if #available(iOS 17.0, *) {
+            popover.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (popover: RoomPopover, _) in
+                popover.applyTheme()
+            }
+        }
 
         let stack = UIStackView(arrangedSubviews: [endItem, leaveItem])
         stack.axis = .vertical
@@ -45,8 +65,25 @@ final class RoomLeavePopoverView {
         RoomPopover.makeAnimator()
     }
 
+    private func applyTheme() {
+        applyButtonTheme(
+            endItem, background: .roomKitDanger, pressed: .roomKitDangerHover, titleColor: .roomKitFgOnDanger
+        )
+        applyButtonTheme(
+            leaveItem, background: .roomKitBgHover, pressed: .roomKitBgPress, titleColor: .roomKitFgPrimary
+        )
+    }
+
+    private func applyButtonTheme(
+        _ button: RoomLeavePopoverButton, background: UIColor, pressed: UIColor, titleColor: UIColor
+    ) {
+        button.normalBackground = background
+        button.pressedBackground = pressed
+        button.setTitleColor(titleColor, for: .normal)
+    }
+
     private static func configure(
-        _ button: UIButton, title: String, background: UIColor, pressed: UIColor, titleColor: UIColor
+        _ button: RoomLeavePopoverButton, title: String, background: UIColor, pressed: UIColor, titleColor: UIColor
     ) {
         button.setTitle(title, for: .normal)
         button.setTitleColor(titleColor, for: .normal)
@@ -54,8 +91,8 @@ final class RoomLeavePopoverView {
         button.layer.cornerRadius = 12
         button.clipsToBounds = true
         button.snp.makeConstraints { $0.height.equalTo(44) }
-        button.setBackgroundImage(.solid(background), for: .normal)
-        button.setBackgroundImage(.solid(pressed), for: .highlighted)
+        button.normalBackground = background
+        button.pressedBackground = pressed
     }
 }
 

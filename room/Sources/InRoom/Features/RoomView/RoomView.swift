@@ -120,7 +120,7 @@ public final class RoomView: UIView {
     }
 
     private func applyTheme() {
-        backgroundColor = UIColor.roomKitBgSurface
+        backgroundColor = .clear
         emptyLabel.textColor = UIColor.roomKitFgSecondary
     }
 

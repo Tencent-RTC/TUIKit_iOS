@@ -7,6 +7,7 @@ final class RoomSettingsOptionsView: UIView {
     enum Mode {
         case resolution
         case language
+        case theme
     }
 
     var onBack: (() -> Void)?
@@ -116,6 +117,7 @@ final class RoomSettingsOptionsView: UIView {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         NotificationCenter.default.addObserver(self, selector: #selector(handleLanguageChanged),
                                                name: RoomKitResources.languageDidChangeNotification, object: nil)
     }
@@ -137,6 +139,7 @@ final class RoomSettingsOptionsView: UIView {
         switch mode {
         case .resolution: return .settingsResolution
         case .language: return .settingsLanguage
+        case .theme: return .settingsTheme
         }
     }
 
@@ -154,11 +157,20 @@ final class RoomSettingsOptionsView: UIView {
             return languages.map { language in
                 (language.displayName, language == current, { RoomKitResources.setLanguage(language) })
             }
+        case .theme:
+            let current = RoomKitThemeController.mode
+            let modes: [RoomKitThemeController.Mode] = [.system, .light, .dark]
+            return modes.map { mode in
+                (mode.displayName, mode == current, { RoomKitThemeController.setMode(mode) })
+            }
         }
     }
 
-    private func applyTheme() {
+    @objc private func applyTheme() {
         backgroundColor = UIColor.roomKitBgCanvas
+        navBar.backgroundColor = .roomKitBgSurface
+        navBackIcon.tintColor = UIColor.roomKitFgPrimary
+        navTitleLabel.textColor = .roomKitFgPrimary
     }
 
     private func select(at index: Int) {
@@ -183,6 +195,7 @@ final class RoomSettingsOptionsView: UIView {
 extension String {
     fileprivate static var settingsResolution: String { RoomKitResources.localizedString("roomkit.settings.resolution") }
     fileprivate static var settingsLanguage: String { RoomKitResources.localizedString("roomkit.settings.language") }
+    fileprivate static var settingsTheme: String { RoomKitResources.localizedString("roomkit.settings.theme") }
 }
 
 extension VideoQuality {
@@ -208,6 +221,17 @@ extension RoomKitResources.Language {
     }
 }
 
+extension RoomKitThemeController.Mode {
+
+    var displayName: String {
+        switch self {
+        case .system: return .settingsThemeSystem
+        case .light: return .settingsThemeLight
+        case .dark: return .settingsThemeDark
+        }
+    }
+}
+
 extension String {
     fileprivate static var settingsQuality1080P: String { RoomKitResources.localizedString("roomkit.settings.quality_1080p") }
     fileprivate static var settingsQuality720P: String { RoomKitResources.localizedString("roomkit.settings.quality_720p") }
@@ -215,6 +239,9 @@ extension String {
     fileprivate static var settingsQuality360P: String { RoomKitResources.localizedString("roomkit.settings.quality_360p") }
     fileprivate static var settingsLanguageZhHans: String { RoomKitResources.localizedString("roomkit.settings.language_zh_hans") }
     fileprivate static var settingsLanguageEn: String { RoomKitResources.localizedString("roomkit.settings.language_en") }
+    fileprivate static var settingsThemeSystem: String { RoomKitResources.localizedString("roomkit.settings.theme_system") }
+    fileprivate static var settingsThemeLight: String { RoomKitResources.localizedString("roomkit.settings.theme_light") }
+    fileprivate static var settingsThemeDark: String { RoomKitResources.localizedString("roomkit.settings.theme_dark") }
 }
 
 extension RoomSettingsOptionsView {

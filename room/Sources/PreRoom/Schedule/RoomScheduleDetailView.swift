@@ -381,7 +381,7 @@ final class RoomScheduleDetailView: UIView {
 
     @objc private func editRoom() {
         closeMenu()
-        routerContext?.push(RoomScheduleViewController(roomID: roomID), animated: true)
+        routerContext?.push(RoomScheduleViewController(roomID: roomID, isEditMode: true), animated: true)
     }
 
     @objc private func cancelRoom() {
@@ -422,6 +422,7 @@ final class RoomScheduleDetailView: UIView {
         [roomIDCopyButton, passwordCopyButton].filter { $0 !== button }.forEach(resetCopyButton)
         resetCopyButton(button)
         button.setImage(RoomKitResources.image(named: "roomkit_icon_check_success"), for: .normal)
+        button.tintColor = .roomKitCopySuccessFg
         button.backgroundColor = UIColor.roomKitSuccess.withAlphaComponent(0.12)
         perform(#selector(resetCopyButton(_:)), with: button, afterDelay: 1.8)
     }
@@ -429,6 +430,7 @@ final class RoomScheduleDetailView: UIView {
     @objc private func resetCopyButton(_ button: UIButton) {
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(resetCopyButton(_:)), object: button)
         button.setImage(RoomKitResources.image(named: "roomkit_icon_copy"), for: .normal)
+        button.tintColor = .roomKitFgTertiary
         button.backgroundColor = .clear
     }
 

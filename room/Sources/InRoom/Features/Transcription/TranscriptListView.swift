@@ -36,6 +36,17 @@ final class TranscriptListView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { applyTheme() }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
     func prepareForReuse() {
         storeCancellables.removeAll()
     }
@@ -135,7 +146,6 @@ final class TranscriptListView: UIView {
         searchInput.backgroundColor = .roomKitBgSurface
         searchInput.layer.cornerRadius = 16
         searchInput.layer.borderWidth = 1
-        searchInput.layer.borderColor = UIColor.roomKitBorder.cgColor
         searchInput.tintColor = .roomKitAccent
         searchInput.inputAccessoryView = makeKeyboardToolbar()
         tableView.backgroundColor = .clear
@@ -148,17 +158,34 @@ final class TranscriptListView: UIView {
         jumpButton.backgroundColor = .roomKitBgSurface
         jumpButton.layer.cornerRadius = 14
         jumpButton.layer.borderWidth = 1
-        jumpButton.layer.borderColor = UIColor.roomKitBorder.cgColor
-        jumpButton.layer.shadowColor = UIColor.black.cgColor
-        jumpButton.layer.shadowOpacity = 0.18
+        jumpButton.layer.shadowOpacity = 1
         jumpButton.layer.shadowRadius = 4
         jumpButton.layer.shadowOffset = CGSize(width: 0, height: 2)
         emptyView.backgroundColor = .roomKitBgSurface
         emptyView.isHidden = true
         jumpButton.isHidden = true
+        applyTheme()
+    }
+
+    @objc private func applyTheme() {
+        RoomKitThemeController.performUpdate(in: self) {
+            searchInput.attributedPlaceholder = NSAttributedString(
+                string: RoomKitResources.localizedString("roomkit_caption_search_native"),
+                attributes: [
+                    .font: UIFont.systemFont(ofSize: 11),
+                    .foregroundColor: UIColor.roomKitFgTertiary,
+                ]
+            )
+            searchInput.layer.borderColor = UIColor.roomKitBorder.resolvedColor(with: traitCollection).cgColor
+            jumpButton.layer.borderColor = UIColor.roomKitBorder.resolvedColor(with: traitCollection).cgColor
+            jumpButton.layer.shadowColor = UIColor.roomKitTranscriptJumpShadow.resolvedColor(with: traitCollection).cgColor
+            updateEmptyText()
+            updateVisibleCells()
+        }
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         tableView.dataSource = self
         tableView.delegate = self
         searchInput.addTarget(self, action: #selector(updateSearch), for: .editingChanged)
@@ -199,20 +226,7 @@ final class TranscriptListView: UIView {
         let isAtBottom = tableView.contentOffset.y >= tableView.contentSize.height - tableView.bounds.height - 1
         let isEmpty = displayedMessages.isEmpty
         emptyView.isHidden = !isEmpty
-        let emptyParagraphStyle = NSMutableParagraphStyle()
-        emptyParagraphStyle.minimumLineHeight = 18.7
-        emptyParagraphStyle.maximumLineHeight = 18.7
-        emptyParagraphStyle.alignment = .center
-        emptyText.attributedText = NSAttributedString(
-            string: RoomKitResources.localizedString(
-                searchWords.isEmpty ? "roomkit_transcription_empty_hint" : "roomkit_transcription_no_match"
-            ),
-            attributes: [
-                .font: UIFont.systemFont(ofSize: 11),
-                .foregroundColor: UIColor.roomKitFgTertiary,
-                .paragraphStyle: emptyParagraphStyle,
-            ]
-        )
+        updateEmptyText()
         copyButton.accessibilityLabel = RoomKitResources.localizedString(
             searchWords.isEmpty ? "roomkit_transcription_copy_all" : "roomkit_transcription_copy_results"
         )
@@ -233,6 +247,23 @@ final class TranscriptListView: UIView {
         }
         tableView.layoutIfNeeded()
         updateJumpVisibility()
+    }
+
+    private func updateEmptyText() {
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.minimumLineHeight = 18.7
+        paragraphStyle.maximumLineHeight = 18.7
+        paragraphStyle.alignment = .center
+        emptyText.attributedText = NSAttributedString(
+            string: RoomKitResources.localizedString(
+                searchWords.isEmpty ? "roomkit_transcription_empty_hint" : "roomkit_transcription_no_match"
+            ),
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 11),
+                .foregroundColor: UIColor.roomKitFgTertiary,
+                .paragraphStyle: paragraphStyle,
+            ]
+        )
     }
 
     private func updateJumpVisibility() {

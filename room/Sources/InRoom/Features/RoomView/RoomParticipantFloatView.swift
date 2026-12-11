@@ -19,7 +19,7 @@ final class RoomParticipantFloatView: UIView {
 
     init() {
         super.init(frame: .zero)
-        backgroundColor = UIColor.roomKitBgCanvas
+        backgroundColor = UIColor.roomKitBgVideo
         clipsToBounds = true
         layer.cornerRadius = 12
         panGesture.addTarget(self, action: #selector(handlePan(_:)))

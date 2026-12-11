@@ -3,6 +3,16 @@
     {
       "filename": "roomkit_illustration_agenda_empty.svg",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "roomkit_illustration_agenda_empty_dark.svg",
+      "idiom": "universal"
     }
   ],
   "info": {

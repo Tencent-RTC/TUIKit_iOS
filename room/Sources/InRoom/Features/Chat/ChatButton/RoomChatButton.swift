@@ -67,7 +67,7 @@ final class RoomChatButton: UIControl {
         backgroundColor = .roomKitBgHover
         layer.cornerRadius = 22
         iconView.image = RoomKitResources.image(named: "roomkit_icon_chat")?.withRenderingMode(.alwaysTemplate)
-        iconView.tintColor = .roomKitFgIcon
+        iconView.tintColor = .roomKitFgPrimary
         iconView.contentMode = .scaleAspectFit
         iconView.isUserInteractionEnabled = false
         unreadDot.backgroundColor = .roomKitDanger
@@ -123,7 +123,7 @@ final class RoomChatButton: UIControl {
     private func applyActiveState() {
         let active = chatView != nil
         backgroundColor = active ? .roomKitAccentSoft : .roomKitBgHover
-        iconView.tintColor = active ? .roomKitAccent : .roomKitFgIcon
+        iconView.tintColor = active ? .roomKitAccent : .roomKitFgPrimary
     }
 }
 

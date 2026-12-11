@@ -5,12 +5,16 @@ import UIKit
 
 public final class RoomScheduleViewController: UIViewController, RouterContext {
 
-    private let rootView: RoomScheduleView
+    private let roomID: String
+    private let isEditMode: Bool
+    public var onCreated: ((String) -> Void)?
+    public var isShowDetailPage = true
+    private lazy var rootView = RoomScheduleView(roomID: roomID, isEditMode: isEditMode)
 
-    public init(roomID: String = "") {
-        rootView = RoomScheduleView(roomID: roomID)
+    public init(roomID: String = "", isEditMode: Bool = false) {
+        self.roomID = roomID
+        self.isEditMode = isEditMode
         super.init(nibName: nil, bundle: nil)
-        rootView.routerContext = self
     }
 
     @available(*, unavailable)
@@ -19,7 +23,11 @@ public final class RoomScheduleViewController: UIViewController, RouterContext {
     }
 
     public override func loadView() {
+        rootView.routerContext = self
+        rootView.onCreated = { [weak self] roomID in self?.onCreated?(roomID) }
+        rootView.isShowDetailPage = isShowDetailPage
         view = rootView
+        RoomKitThemeController.apply(to: self)
     }
 
     public override func viewWillAppear(_ animated: Bool) {

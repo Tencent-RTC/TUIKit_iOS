@@ -43,6 +43,15 @@ final class RoomNavigationBar: UIView {
             $0.leading.greaterThanOrEqualTo(backButton.snp.trailing).offset(8)
             $0.trailing.lessThanOrEqualTo(moreButton.snp.leading).offset(-8)
         }
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
+        applyTheme()
+    }
+
+    private func applyTheme() {
+        backgroundColor = .roomKitBgSurface
+        titleLabel.textColor = .roomKitFgPrimary
+        backButton.tintColor = .roomKitFgPrimary
+        moreButton.tintColor = .roomKitFgSecondary
     }
 
     override func didMoveToSuperview() {

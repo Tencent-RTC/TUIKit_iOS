@@ -241,10 +241,18 @@ final class RoomChatInputView: UIView {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         sendButton.addTarget(self, action: #selector(handleSendTap), for: .touchUpInside)
         emojiButton.addTarget(self, action: #selector(handleEmojiButtonTap), for: .touchUpInside)
         attachmentButton.addTarget(self, action: #selector(handleAttachmentTap), for: .touchUpInside)
         emojiView.onSelect = { [weak self] emoji in self?.insertEmoji(emoji) }
+    }
+
+    @objc private func applyTheme() {
+        configure(emojiButton, icon: "roomkit_icon_emoji")
+        configure(attachmentButton, icon: "roomkit_icon_paperclip")
+        sendButton.backgroundColor = .roomKitAccent
+        sendButton.tintColor = .roomKitFgOnAccent
     }
 
     private func configure(_ button: UIButton, icon: String) {

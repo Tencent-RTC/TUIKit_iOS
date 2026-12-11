@@ -22,8 +22,8 @@ public final class RoomPopup: UIView {
     public var panelBorderWidth: CGFloat = 1 {
         didSet { panelView.layer.borderWidth = panelBorderWidth }
     }
-    public var panelBorderColor: UIColor = .roomKitPopupBorder {
-        didSet { panelView.layer.borderColor = panelBorderColor.cgColor }
+    public var panelBorderColor: UIColor = .roomKitBorderStrong {
+        didSet { panelView.layer.borderColor = panelBorderColor.resolvedColor(with: traitCollection).cgColor }
     }
     public var showsHandleBar: Bool = true {
         didSet { applyHandleBarVisibility() }
@@ -60,10 +60,22 @@ public final class RoomPopup: UIView {
 
     public override func didMoveToWindow() {
         super.didMoveToWindow()
+        if window != nil {
+            RoomKitThemeController.register(self) { [weak self] in self?.applyTheme() }
+            applyTheme()
+        } else {
+            RoomKitThemeController.unregister(self)
+        }
+    }
+
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
     }
 
     deinit {
-        NotificationCenter.default.removeObserver(self)
+        RoomKitThemeController.unregister(self)
     }
 
     private func setupViews() {
@@ -100,18 +112,25 @@ public final class RoomPopup: UIView {
     }
 
     private func setupStyles() {
-        dimmingView.backgroundColor = .roomKitScrim
-
-        panelView.backgroundColor = panelBackgroundColor
         panelView.layer.cornerRadius = 16
         panelView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         panelView.layer.borderWidth = panelBorderWidth
-        panelView.layer.borderColor = panelBorderColor.cgColor
         panelView.layer.masksToBounds = true
 
-        handleBar.backgroundColor = .roomKitDragHandle
         handleBar.layer.cornerRadius = 2
+        applyTheme()
         applyHandleBarVisibility()
+    }
+
+    private func applyTheme() {
+        RoomKitThemeController.apply(to: self)
+        RoomKitThemeController.performUpdate(in: self) {
+            dimmingView.backgroundColor = .roomKitBgOverlay
+            panelView.backgroundColor = panelBackgroundColor
+            panelView.layer.borderColor = panelBorderColor.resolvedColor(with: traitCollection).cgColor
+            handleBar.backgroundColor = .roomKitBorderStrong
+        }
+        RoomKitThemeController.applyToHierarchy(self)
     }
 
     private func applyHandleBarVisibility() {

@@ -57,8 +57,17 @@ public final class RoomPopover: UIControl {
     public override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil {
+            RoomKitThemeController.register(self) { [weak self] in self?.applyTheme() }
             applyTheme()
+        } else {
+            RoomKitThemeController.unregister(self)
         }
+    }
+
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
     }
 
     public override func layoutSubviews() {
@@ -66,8 +75,16 @@ public final class RoomPopover: UIControl {
         layoutBubble()
     }
 
-    private func applyTheme() {
-        bubble.applyTheme()
+    deinit {
+        RoomKitThemeController.unregister(self)
+    }
+
+    func applyTheme() {
+        RoomKitThemeController.apply(to: self)
+        RoomKitThemeController.performUpdate(in: self) {
+            bubble.applyTheme(with: traitCollection)
+        }
+        RoomKitThemeController.applyToHierarchy(self)
     }
 
     public static func makeAnimator() -> UIViewPropertyAnimator {
@@ -167,6 +184,8 @@ extension RoomPopover {
 final class RoomPopoverBubble: UIView {
 
     private let shape = CAShapeLayer()
+    private let fillView = UIView()
+    private let fillMask = CAShapeLayer()
     private var placement: RoomPopover.Placement = .top
     private var align: RoomPopover.Align = .center
     private var showsArrow = false
@@ -174,8 +193,15 @@ final class RoomPopoverBubble: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        fillView.isUserInteractionEnabled = false
+        fillView.backgroundColor = .roomKitBgPopoverSolid
+        fillMask.fillColor = UIColor.black.cgColor
+        fillView.layer.mask = fillMask
+        insertSubview(fillView, at: 0)
+        shape.fillColor = nil
         shape.lineWidth = 1
         shape.lineJoin = .miter
+        shape.zPosition = 1
         layer.insertSublayer(shape, at: 0)
         layer.shadowOffset = CGSize(width: 0, height: 8)
         layer.shadowRadius = 12
@@ -190,6 +216,9 @@ final class RoomPopoverBubble: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let path = makePath()
+        fillView.frame = bounds
+        fillMask.frame = bounds
+        fillMask.path = path
         shape.frame = bounds
         shape.path = path
         layer.shadowPath = path
@@ -208,10 +237,10 @@ final class RoomPopoverBubble: UIView {
         setNeedsLayout()
     }
 
-    func applyTheme() {
-        shape.fillColor = UIColor.roomKitBgPopoverSolid.cgColor
-        shape.strokeColor = UIColor.roomKitBorderStrong.cgColor
-        layer.shadowColor = UIColor.roomKitShadowLg.cgColor
+    func applyTheme(with traitCollection: UITraitCollection) {
+        fillView.backgroundColor = .roomKitBgPopoverSolid
+        shape.strokeColor = UIColor.roomKitBorderStrong.resolvedColor(with: traitCollection).cgColor
+        layer.shadowColor = UIColor.roomKitShadowLg.resolvedColor(with: traitCollection).cgColor
     }
 
     private func makePath() -> CGPath {

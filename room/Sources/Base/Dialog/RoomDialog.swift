@@ -131,6 +131,8 @@ public final class RoomDialog: UIViewController {
     private let config: Config
     private var cardCenterY: NSLayoutConstraint?
     private var keyboardToken: RoomKeyboardGuide.Token?
+    private var messageLabel: UILabel?
+    private var actionButtonStyles: [(button: UIButton, normal: UIColor, pressed: UIColor)] = []
 
     private var isConfirmStyle: Bool {
         !config.closable
@@ -154,7 +156,7 @@ public final class RoomDialog: UIViewController {
 
     override public func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .roomKitScrim
+        view.backgroundColor = .roomKitBgOverlay
 
         if config.cancelable {
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleBackgroundTap))
@@ -194,7 +196,9 @@ public final class RoomDialog: UIViewController {
             if let previous = contentStack.arrangedSubviews.last {
                 contentStack.setCustomSpacing(8, after: previous)
             }
-            contentStack.addArrangedSubview(makeMessageLabel(message))
+            let messageLabel = makeMessageLabel(message)
+            self.messageLabel = messageLabel
+            contentStack.addArrangedSubview(messageLabel)
         }
 
         if let contentView = config.contentView {
@@ -214,6 +218,42 @@ public final class RoomDialog: UIViewController {
         keyboardToken = RoomKeyboardGuide.shared.onChange { [weak self] frame, duration in
             self?.handleKeyboard(frame: frame, duration: duration)
         }
+        applyTheme()
+    }
+
+    public override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        RoomKitThemeController.register(self) { [weak self] in self?.applyTheme() }
+        applyTheme()
+    }
+
+    public override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        RoomKitThemeController.unregister(self)
+    }
+
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
+    @objc private func applyTheme() {
+        RoomKitThemeController.apply(to: self)
+        RoomKitThemeController.performUpdate(in: self) {
+            if let messageLabel, let message = config.message {
+                messageLabel.attributedText = makeMessageAttributedText(message)
+            }
+            actionButtonStyles.forEach { style in
+                let normal = style.normal.resolvedColor(with: traitCollection)
+                let pressed = style.pressed.resolvedColor(with: traitCollection)
+                style.button.setBackgroundImage(.solid(normal), for: .normal)
+                style.button.setBackgroundImage(.solid(pressed), for: .highlighted)
+            }
+        }
+        if let view = viewIfLoaded {
+            RoomKitThemeController.applyToHierarchy(view)
+        }
     }
 
     private func handleKeyboard(frame: CGRect, duration: TimeInterval) {
@@ -232,6 +272,7 @@ public final class RoomDialog: UIViewController {
     }
 
     deinit {
+        RoomKitThemeController.unregister(self)
         if let keyboardToken {
             RoomKeyboardGuide.shared.remove(keyboardToken)
         }
@@ -281,19 +322,22 @@ public final class RoomDialog: UIViewController {
     }
 
     private func makeMessageLabel(_ text: String) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.attributedText = makeMessageAttributedText(text)
+        return label
+    }
+
+    private func makeMessageAttributedText(_ text: String) -> NSAttributedString {
         let font = UIFont.systemFont(ofSize: 13)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = textAlignment
         paragraph.lineSpacing = max(13 * 1.45 - font.lineHeight, 0)
-
-        let label = UILabel()
-        label.numberOfLines = 0
-        label.attributedText = NSAttributedString(string: text, attributes: [
+        return NSAttributedString(string: text, attributes: [
             .font: font,
             .foregroundColor: UIColor.roomKitFgSecondary,
             .paragraphStyle: paragraph,
         ])
-        return label
     }
 
     private func makeActions() -> UIStackView {
@@ -343,10 +387,11 @@ public final class RoomDialog: UIViewController {
         case .danger:
             normalBackground = .roomKitDanger
             normalTitle = .roomKitFgOnDanger
-            pressedBackground = .roomKitDangerPressed
+            pressedBackground = .roomKitDangerHover
         }
         button.setBackgroundImage(.solid(normalBackground), for: .normal)
         button.setBackgroundImage(.solid(pressedBackground), for: .highlighted)
+        actionButtonStyles.append((button, normalBackground, pressedBackground))
         button.setTitleColor(normalTitle, for: .normal)
         button.addAction(UIAction { _ in onTap() }, for: .touchUpInside)
         return button
@@ -370,6 +415,7 @@ private final class DialogCloseButton: UIControl {
         clipsToBounds = true
 
         let iconView = UIImageView(image: RoomKitResources.image(named: "roomkit_icon_close"))
+        iconView.tintColor = .roomKitFgSecondary
         iconView.isUserInteractionEnabled = false
         iconView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(iconView)

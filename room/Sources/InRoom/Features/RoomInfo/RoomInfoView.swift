@@ -96,6 +96,12 @@ final class RoomInfoView: UIControl {
         }
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
     private func setupLayout() {
         nameLabel.snp.makeConstraints {
             $0.leading.equalToSuperview().offset(6)
@@ -122,6 +128,7 @@ final class RoomInfoView: UIControl {
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         RoomStore.shared.state
             .subscribe(StatePublisherSelector(keyPath: \RoomState.currentRoom))
             .receive(on: RunLoop.main)
@@ -180,10 +187,12 @@ final class RoomInfoView: UIControl {
                       seconds % 60)
     }
 
-    private func applyTheme() {
-        backgroundColor = isHighlighted ? UIColor.roomKitBgPress : .clear
-        separator.backgroundColor = UIColor.roomKitSeparator
-        applyTexts()
+    @objc private func applyTheme() {
+        RoomKitThemeController.performUpdate(in: self) {
+            backgroundColor = isHighlighted ? UIColor.roomKitBgPress : .clear
+            separator.backgroundColor = UIColor.roomKitSeparator
+            applyTexts()
+        }
     }
 
     private func applyTexts() {

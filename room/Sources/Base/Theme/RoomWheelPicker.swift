@@ -59,6 +59,7 @@ public final class RoomWheelPicker: NSObject {
         popup.dragDismiss = true
         popup.handleAreaHeight = 12
         setupContent()
+        RoomKitThemeController.bind(pickerView) { [weak self] in self?.applyTheme() }
     }
 
     public func show(title: String, columns: [Column], in host: UIView) {
@@ -116,6 +117,16 @@ public final class RoomWheelPicker: NSObject {
         pickerContainer.snp.makeConstraints { $0.top.equalTo(header.snp.bottom); $0.leading.trailing.bottom.equalToSuperview() }
     }
 
+    @objc private func applyTheme() {
+        RoomKitThemeController.performUpdate(in: popup) {
+            for component in 0..<pickerView.numberOfComponents {
+                for row in 0..<pickerView.numberOfRows(inComponent: component) {
+                    styleRow(row, inComponent: component, on: pickerView)
+                }
+            }
+        }
+    }
+
     private func actionButton(title: String, isConfirm: Bool) -> UIButton {
         let button = UIButton(type: .custom)
         button.setTitle(title, for: .normal)
@@ -154,8 +165,9 @@ extension RoomWheelPicker: UIPickerViewDataSource, UIPickerViewDelegate {
     public func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
         let label = (view as? UILabel) ?? UILabel()
         label.textAlignment = .center
-        label.attributedText = rowText(row, inComponent: component,
-                                       isSelected: pickerView.selectedRow(inComponent: component) == row)
+        let isSelected = pickerView.selectedRow(inComponent: component) == row
+        label.attributedText = rowText(row, inComponent: component, isSelected: isSelected)
+        label.alpha = isSelected ? 1 : 0.38
         (pickerView as? WheelView)?.hideSystemDecorationsLater()
         return label
     }
@@ -168,20 +180,23 @@ extension RoomWheelPicker: UIPickerViewDataSource, UIPickerViewDelegate {
 
     private func styleRow(_ row: Int, inComponent component: Int, on pickerView: UIPickerView) {
         guard let label = pickerView.view(forRow: row, forComponent: component) as? UILabel else { return }
-        label.attributedText = rowText(row, inComponent: component,
-                                       isSelected: pickerView.selectedRow(inComponent: component) == row)
+        let isSelected = pickerView.selectedRow(inComponent: component) == row
+        label.attributedText = rowText(row, inComponent: component, isSelected: isSelected)
+        label.alpha = isSelected ? 1 : 0.38
     }
 
     private func rowText(_ row: Int, inComponent component: Int, isSelected: Bool) -> NSAttributedString {
         let column = columns[component]
-        let textColor = isSelected ? UIColor.roomKitFgPrimary : UIColor.roomKitFgPrimary.withAlphaComponent(0.38)
         let text = NSMutableAttributedString(
             string: column.items[row].label,
-            attributes: [.font: UIFont.systemFont(ofSize: 15, weight: isSelected ? .medium : .regular), .foregroundColor: textColor])
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 15, weight: isSelected ? .medium : .regular),
+                .foregroundColor: UIColor.roomKitFgPrimary,
+            ])
         if isSelected, !column.suffix.isEmpty {
             text.append(NSAttributedString(
                 string: column.suffix,
-                attributes: [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: textColor]))
+                attributes: [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.roomKitFgPrimary]))
         }
         return text
     }

@@ -2,6 +2,10 @@ import UIKit
 
 enum HomeTab: Int { case meeting, live, call, messages, profile }
 
+private func homeTabUsesDarkContent(_ tab: HomeTab, isDarkAppearance: Bool) -> Bool {
+    tab == .live || (tab == .meeting && isDarkAppearance)
+}
+
 // Ardot 5074:2217：56pt 内容区，系统 Home Indicator 安全区由宿主保留。
 final class HomeTabBar: UIView {
     var onSelectTab: ((HomeTab) -> Void)?
@@ -62,8 +66,9 @@ final class HomeTabBar: UIView {
                 ? UIColor("EBEDF5")
                 : UIColor(red: CGFloat(16) / 255, green: CGFloat(17) / 255, blue: CGFloat(22) / 255, alpha: 1))
         let selectedColor: UIColor =
-            isLight
-            ? UIColor(red: CGFloat(23) / 255, green: CGFloat(24) / 255, blue: CGFloat(34) / 255, alpha: 1) : .white
+            homeTabUsesDarkContent(tab, isDarkAppearance: traitCollection.userInterfaceStyle == .dark)
+            ? .white
+            : UIColor(red: CGFloat(23) / 255, green: CGFloat(24) / 255, blue: CGFloat(34) / 255, alpha: 1)
         let unselectedColor =
             isLight
             ? UIColor(red: CGFloat(103) / 255, green: CGFloat(104) / 255, blue: CGFloat(111) / 255, alpha: 1)

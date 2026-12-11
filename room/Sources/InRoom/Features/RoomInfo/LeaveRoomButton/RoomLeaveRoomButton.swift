@@ -121,7 +121,7 @@ final class RoomLeaveRoomButton: UIControl {
             backgroundColor = UIColor.roomKitBgPress
             cancelLabel.textColor = UIColor.roomKitFgPrimary
         } else {
-            backgroundColor = isHighlighted ? UIColor.roomKitDangerPressed : UIColor.roomKitDanger
+            backgroundColor = isHighlighted ? UIColor.roomKitDangerHover : UIColor.roomKitDanger
         }
     }
 }

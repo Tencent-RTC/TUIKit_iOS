@@ -37,6 +37,7 @@ public final class MeetingView: UIView {
     private var recordingDialog: RoomDialog?
     private var transcriptPopup: RoomPopup?
     private var transcriptContent: TranscriptListView?
+    private var passwordDialog: MeetingPasswordDialog?
 
     private let topBar: MeetingTopBar
     private let roomView: RoomView
@@ -60,6 +61,7 @@ public final class MeetingView: UIView {
         setupConstraints()
         setupStyles()
         setupBindings()
+        RoomKitThemeController.apply(to: self)
         loadingView.show()
         RoomDataReporter.reportComponent()
         switch behavior {
@@ -116,8 +118,14 @@ public final class MeetingView: UIView {
         loadingView.snp.makeConstraints { $0.edges.equalToSuperview() }
     }
     
+    @objc private func applyTheme() {
+        RoomKitThemeController.apply(to: self)
+        setupStyles()
+        RoomKitThemeController.applyToHierarchy(self)
+    }
+
     private func setupStyles() {
-        backgroundColor = UIColor.roomKitBgSurface
+        backgroundColor = UIColor.roomKitMeetingBg
         topBar.backgroundColor = .clear
         toolBar.backgroundColor = .clear
     }
@@ -135,6 +143,32 @@ public final class MeetingView: UIView {
             .receive(on: RunLoop.main)
             .sink { [weak self] in self?.handleRoomEvent($0) }
             .store(in: &cancellableSet)
+    }
+
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            RoomKitThemeController.register(self) { [weak self] in self?.applyTheme() }
+            applyTheme()
+        } else {
+            RoomKitThemeController.unregister(self)
+            passwordDialog?.dismiss(animated: false)
+            passwordDialog = nil
+            transcriptContent?.prepareForReuse()
+            transcriptPopup?.dismiss()
+            transcriptPopup = nil
+            transcriptContent = nil
+        }
+    }
+
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
+    deinit {
+        RoomKitThemeController.unregister(self)
     }
 
     private func showTranscript() {
@@ -251,18 +285,25 @@ public final class MeetingView: UIView {
     }
 
     private func presentPassword(wrongPassword: Bool) {
-        MeetingPasswordDialog.present(
+        passwordDialog?.dismiss(animated: false)
+        passwordDialog = MeetingPasswordDialog.present(
             in: self,
             wrongPassword: wrongPassword,
             onSubmit: { [weak self] password in
+                self?.passwordDialog = nil
                 self?.loadingView.show()
                 self?.joinRoom(password: password)
             },
-            onCancel: { [weak self] in self?.closeMeetingPage() }
+            onCancel: { [weak self] in
+                self?.passwordDialog = nil
+                self?.closeMeetingPage()
+            }
         )
     }
 
     private func closeMeetingPage() {
+        passwordDialog?.dismiss(animated: false)
+        passwordDialog = nil
         transcriptContent?.prepareForReuse()
         transcriptPopup?.dismiss()
         routerContext?.pop(animated: true)

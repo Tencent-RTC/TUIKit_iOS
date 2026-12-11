@@ -6,7 +6,7 @@ extension UISwitch {
         onTintColor = UIColor.roomKitAccent
         backgroundColor = UIColor.clear
         clipsToBounds = true
-        thumbTintColor = .white
+        thumbTintColor = .roomKitControlKnob
         transform = CGAffineTransform(scaleX: 0.8, y: 0.8)
     }
 }

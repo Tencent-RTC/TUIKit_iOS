@@ -57,6 +57,17 @@ final class RoomParticipantListView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { applyTheme() }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
     private func setupViews() {
         addSubview(titleText)
         addSubview(searchInput)
@@ -164,10 +175,9 @@ final class RoomParticipantListView: UIView {
         clearButton.setTitle(.participantsClearSearch, for: .normal)
         clearButton.setTitleColor(UIColor.roomKitFgPrimary, for: .normal)
         clearButton.titleLabel?.font = .systemFont(ofSize: 11, weight: .medium)
-        clearButton.backgroundColor = UIColor.white
+        clearButton.backgroundColor = UIColor.roomKitBgSurface
         clearButton.layer.cornerRadius = 15
         clearButton.layer.borderWidth = 1
-        clearButton.layer.borderColor = UIColor.roomKitBorder.cgColor
         clearButton.contentEdgeInsets = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14)
         clearButton.snp.makeConstraints { $0.height.equalTo(30) }
 
@@ -204,21 +214,37 @@ final class RoomParticipantListView: UIView {
             applyFooterStyle(button, active: false)
         }
         moreButton.setTitle(.roomMore, for: .normal)
+        applyTheme()
+    }
+
+    @objc private func applyTheme() {
+        RoomKitThemeController.performUpdate(in: self) {
+            searchInput.attributedPlaceholder = NSAttributedString(
+                string: .participantsSearchPlaceholder,
+                attributes: [.foregroundColor: UIColor.roomKitFgTertiary]
+            )
+            clearButton.layer.borderColor = UIColor.roomKitBorder.resolvedColor(with: traitCollection).cgColor
+            [muteAllMicrophoneButton, muteAllCameraButton, moreButton].forEach {
+                applyFooterStyle($0, active: $0.isSelected)
+            }
+        }
     }
 
     private func applyFooterStyle(_ button: UIButton, active: Bool) {
+        button.isSelected = active
         if active {
             button.backgroundColor = UIColor.roomKitAccentSoft
-            button.layer.borderColor = UIColor.roomKitAccentBorder.cgColor
+            button.layer.borderColor = UIColor.roomKitAccentBorder.resolvedColor(with: traitCollection).cgColor
             button.setTitleColor(UIColor.roomKitAccent, for: .normal)
         } else {
             button.backgroundColor = UIColor.roomKitBgSurface
-            button.layer.borderColor = UIColor.roomKitBorder.cgColor
+            button.layer.borderColor = UIColor.roomKitBorder.resolvedColor(with: traitCollection).cgColor
             button.setTitleColor(UIColor.roomKitFgPrimary, for: .normal)
         }
     }
 
     private func setupBindings() {
+        RoomKitThemeController.bind(self) { [weak self] in self?.applyTheme() }
         searchInput.addTarget(self, action: #selector(searchTextChanged), for: .editingChanged)
         clearButton.addTarget(self, action: #selector(clearSearch), for: .touchUpInside)
 

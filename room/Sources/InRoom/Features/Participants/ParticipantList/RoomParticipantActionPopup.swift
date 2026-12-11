@@ -122,13 +122,13 @@ final class RoomParticipantActionPopup: UIView {
         let microphoneOn = target.microphoneStatus == .on
         let cameraOn = target.cameraStatus == .on
         addAction(
-            icon: microphoneOn ? "roomkit_icon_microphone" : "roomkit_icon_microphone_off",
+            icon: microphoneOn ? "roomkit_icon_microphone" : "roomkit_icon_microphone_off_secondary",
             label: microphoneOn ? .participantsMicClose : .participantsMicOpen
         ) { [weak self] in
             self?.toggleSelfMicrophone(microphoneOn: microphoneOn)
         }
         addAction(
-            icon: cameraOn ? "roomkit_icon_camera" : "roomkit_icon_camera_off",
+            icon: cameraOn ? "roomkit_icon_camera" : "roomkit_icon_camera_off_secondary",
             label: cameraOn ? .participantsCamClose : .participantsCamOpen
         ) { [weak self] in
             self?.toggleSelfCamera(cameraOn: cameraOn)
@@ -178,13 +178,13 @@ final class RoomParticipantActionPopup: UIView {
         let cameraOn = target.cameraStatus == .on
         let chatMuted = participantStore.state.value.messageDisabledUserList.contains { $0.userID == target.userID }
         addAction(
-            icon: microphoneOn ? "roomkit_icon_microphone" : "roomkit_icon_microphone_off",
+            icon: microphoneOn ? "roomkit_icon_microphone" : "roomkit_icon_microphone_off_secondary",
             label: microphoneOn ? .participantsAudioDisable : .participantsAudioAllow
         ) { [weak self] in
             self?.toggleParticipantDevice(target: target, deviceType: .microphone, on: microphoneOn)
         }
         addAction(
-            icon: cameraOn ? "roomkit_icon_camera" : "roomkit_icon_camera_off",
+            icon: cameraOn ? "roomkit_icon_camera" : "roomkit_icon_camera_off_secondary",
             label: cameraOn ? .participantsVideoDisable : .participantsVideoAllow
         ) { [weak self] in
             self?.toggleParticipantDevice(target: target, deviceType: .camera, on: cameraOn)
@@ -418,7 +418,7 @@ final class RenameInputField: UITextField {
         backgroundColor = .roomKitBgSurface
         layer.cornerRadius = 12
         layer.borderWidth = 1
-        layer.borderColor = UIColor.roomKitBorder.cgColor
+        layer.borderColor = UIColor.roomKitBorder.resolvedColor(with: traitCollection).cgColor
         let spacer = UIView(frame: CGRect(x: 0, y: 0, width: 14, height: 44))
         leftView = spacer
         rightView = spacer
@@ -443,8 +443,15 @@ final class RenameInputField: UITextField {
         }
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        handleEditingChanged()
+    }
+
     @objc private func handleEditingChanged() {
-        layer.borderColor = (isFirstResponder ? UIColor.roomKitAccent : UIColor.roomKitBorder).cgColor
+        let borderColor = isFirstResponder ? UIColor.roomKitAccent : UIColor.roomKitBorder
+        layer.borderColor = borderColor.resolvedColor(with: traitCollection).cgColor
     }
 
     @objc private func handleTextChanged() {
@@ -478,6 +485,7 @@ final class RoomParticipantActionRow: UIControl {
     init(icon: String, label text: String, danger: Bool) {
         super.init(frame: .zero)
         iconView.image = RoomKitResources.image(named: icon)
+        iconView.tintColor = danger ? UIColor.roomKitDanger : UIColor.roomKitFgSecondary
         label.text = text
         label.font = .systemFont(ofSize: 13)
         label.textColor = danger ? UIColor.roomKitDanger : UIColor.roomKitFgPrimary

@@ -29,6 +29,17 @@ final class CaptionOverlay: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { applyTheme() }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        applyTheme()
+    }
+
     func prepareForReuse() {
         storeCancellables.removeAll()
         rowViews.forEach { $0.hide() }
@@ -73,21 +84,25 @@ final class CaptionOverlay: UIView {
 
     private func setupStyles() {
         clipsToBounds = true
-        cardView.backgroundColor = .roomKitCaptionOverlay
         cardView.layer.cornerRadius = 12
         cardView.layer.borderWidth = 1
-        cardView.layer.borderColor = UIColor.roomKitCaptionBorder.cgColor
-        cardView.layer.shadowColor = UIColor.black.cgColor
-        cardView.layer.shadowOpacity = 0.22
+        cardView.layer.shadowOpacity = 1
         cardView.layer.shadowRadius = 12
         cardView.layer.shadowOffset = CGSize(width: 0, height: 8)
         rowsContainer.axis = .vertical
         rowsContainer.spacing = 7
         let closeImage = RoomKitResources.image(named:"roomkit_icon_close")?.withRenderingMode(.alwaysTemplate)
         closeButton.setImage(closeImage, for: .normal)
-        closeButton.tintColor = .roomKitFgOnMedia.withAlphaComponent(0.95)
+        closeButton.tintColor = .roomKitFgOnMediaMuted
         closeButton.accessibilityLabel = RoomKitResources.localizedString("roomkit_caption_close")
         isHidden = true
+        applyTheme()
+    }
+
+    private func applyTheme() {
+        cardView.backgroundColor = .roomKitCaptionOverlayBg
+        cardView.layer.borderColor = UIColor.roomKitCaptionOverlayBorder.resolvedColor(with: traitCollection).cgColor
+        cardView.layer.shadowColor = UIColor.roomKitCaptionOverlayShadow.resolvedColor(with: traitCollection).cgColor
     }
 
     private func setupBindings() {
