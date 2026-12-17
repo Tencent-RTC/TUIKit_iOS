@@ -2612,6 +2612,13 @@
         }
       }
     },
+    "roomkit.room_info.invitation_link": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "链接：%@" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Link: %@" } }
+      }
+    },
     "roomkit.room_info.invitation_password": {
       "extractionState": "manual",
       "localizations": {
@@ -3768,6 +3775,108 @@
         }
       }
     },
+    "roomkit.settings.video_effect_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视觉效果"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visual effects"
+          }
+        }
+      }
+    },
+    "roomkit.beauty.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "美颜"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beauty"
+          }
+        }
+      }
+    },
+    "roomkit.beauty.smooth": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "磨皮"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smooth"
+          }
+        }
+      }
+    },
+    "roomkit.beauty.whitening": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "美白"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whitening"
+          }
+        }
+      }
+    },
+    "roomkit.beauty.ruddy": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "红润"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rosy"
+          }
+        }
+      }
+    },
+    "roomkit.beauty.reset": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        }
+      }
+    },
     "roomkit_caption_copied": {
       "extractionState": "manual",
       "localizations": {
@@ -4046,6 +4155,13 @@
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "周三" } },
         "en": { "stringUnit": { "state": "translated", "value": "Wed" } }
+      }
+    },
+    "roomkit.invitation_link": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "会议链接" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Link" } }
       }
     },
     "roomkit.invitation_room_name": {

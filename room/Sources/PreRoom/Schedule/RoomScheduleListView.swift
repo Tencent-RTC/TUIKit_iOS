@@ -19,11 +19,7 @@ public final class RoomScheduleListView: UIView {
     private let emptyLabel = UILabel()
     private var cancellableSet = Set<AnyCancellable>()
     private var sections: [Section] = []
-    private var rooms: [RoomInfo] = []
-    private var isLoggedIn = LoginStore.shared.state.value.loginUserInfo != nil
     private var isLoading = false
-    private var hasLoaded = false
-    private var requestGeneration = 0
 
     public init() {
         super.init(frame: .zero)
@@ -41,8 +37,6 @@ public final class RoomScheduleListView: UIView {
 
     public override func didMoveToWindow() {
         super.didMoveToWindow()
-        requestGeneration += 1
-        isLoading = false
         cancellableSet.removeAll()
         guard window != nil else {
             RoomKitThemeController.unregister(self)
@@ -117,57 +111,30 @@ public final class RoomScheduleListView: UIView {
     }
 
     private func setupBindings() {
-        LoginStore.shared.state.subscribe(
-            StatePublisherSelector(projector: { $0.loginStatus == .logined ? $0.loginUserInfo : nil })
-        ).receive(on: RunLoop.main).sink { [weak self] userInfo in
-            guard let self else { return }
-            let wasLoggedIn = self.isLoggedIn
-            self.isLoggedIn = userInfo != nil
-            if wasLoggedIn && !self.isLoggedIn {
-                self.requestGeneration += 1
-                self.isLoading = false
-                self.hasLoaded = false
-                self.rooms = []
-                self.sections = []
-                self.tableView.reloadData()
-            }
-            if !wasLoggedIn && self.isLoggedIn { self.refresh() }
-            self.updateVisibility()
-        }.store(in: &cancellableSet)
         RoomStore.shared.state.subscribe(
             StatePublisherSelector(keyPath: \RoomState.scheduledRoomList)
-        ).receive(on: RunLoop.main).sink { [weak self] in self?.updateRooms($0) }.store(in: &cancellableSet)
+        ).sink { [weak self] in self?.updateRooms($0) }.store(in: &cancellableSet)
     }
 
     private func refresh() {
-        guard !isLoading, isLoggedIn else {
-            updateVisibility()
-            return
-        }
         isLoading = true
-        hasLoaded = false
         updateVisibility()
-        let generation = requestGeneration
         var cursors = Set<String>()
         func loadPage(_ cursor: String?) {
             RoomStore.shared.getScheduledRoomList(cursor: cursor) { [weak self] result in
-                DispatchQueue.main.async {
-                    guard let self, self.window != nil, generation == self.requestGeneration else { return }
-                    switch result {
-                    case .success((_, let nextCursor)):
-                        if !nextCursor.isEmpty && cursors.insert(nextCursor).inserted {
-                            loadPage(nextCursor)
-                        } else {
-                            self.isLoading = false
-                            self.hasLoaded = true
-                            self.updateVisibility()
-                        }
-                    case .failure(let error):
+                guard let self else { return }
+                switch result {
+                case .success((_, let nextCursor)):
+                    if !nextCursor.isEmpty && cursors.insert(nextCursor).inserted {
+                        loadPage(nextCursor)
+                    } else {
                         self.isLoading = false
-                        self.hasLoaded = true
                         self.updateVisibility()
-                        ErrorLocalized.showError(code: error.code, message: error.message)
                     }
+                case .failure(let error):
+                    self.isLoading = false
+                    self.updateVisibility()
+                    ErrorLocalized.showError(code: error.code, message: error.message)
                 }
             }
         }
@@ -176,9 +143,8 @@ public final class RoomScheduleListView: UIView {
 
     private func updateRooms(_ roomList: [RoomInfo]) {
         let now = Int(Date().timeIntervalSince1970)
-        rooms = roomList.filter { $0.roomStatus == .running || $0.scheduledEndTime > now }
+        let rooms = roomList.filter { $0.roomStatus == .running || $0.scheduledEndTime > now }
             .sorted { $0.scheduledStartTime < $1.scheduledStartTime }
-        if !rooms.isEmpty { hasLoaded = true }
         var newSections: [Section] = []
         for room in rooms {
             let date = Date(timeIntervalSince1970: TimeInterval(room.scheduledStartTime))
@@ -195,13 +161,12 @@ public final class RoomScheduleListView: UIView {
     }
 
     private func updateVisibility() {
-        let showLoading = isLoggedIn && (isLoading || !hasLoaded) && rooms.isEmpty
-        let showList = isLoggedIn && !rooms.isEmpty
+        let showLoading = isLoading && sections.isEmpty
+        let showList = !sections.isEmpty
         loadingView.isHidden = !showLoading
         tableView.isHidden = !showList
         emptyStack.isHidden = showLoading || showList
-        emptyLabel.text = RoomKitResources.localizedString(
-            isLoggedIn ? "roomkit.calendar_empty_recent" : "roomkit.calendar_login_to_view")
+        emptyLabel.text = RoomKitResources.localizedString("roomkit.calendar_empty_recent")
     }
 
     private func openDetail(_ roomInfo: RoomInfo) {

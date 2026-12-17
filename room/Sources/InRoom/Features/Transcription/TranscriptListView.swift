@@ -3,7 +3,7 @@ import SnapKit
 import Combine
 import AtomicXCore
 
-final class TranscriptListView: UIView {
+public final class TranscriptListView: UIView {
 
     private let roomID: String
     private let searchInput = UITextField()
@@ -22,7 +22,7 @@ final class TranscriptListView: UIView {
     private var displayedMessages: [TranscriberMessage] = []
     private var searchWords = ""
 
-    init(roomID: String) {
+    public init(roomID: String) {
         self.roomID = roomID
         super.init(frame: .zero)
         setupViews()
@@ -36,12 +36,12 @@ final class TranscriptListView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func didMoveToWindow() {
+    public override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil { applyTheme() }
     }
 
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
         applyTheme()
@@ -345,18 +345,18 @@ final class TranscriptListView: UIView {
 
 extension TranscriptListView: UITableViewDataSource, UITableViewDelegate {
 
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+    public func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         displayedMessages.count
     }
 
-    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+    public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "TranscriptCell", for: indexPath) as! TranscriptCell
         let message = displayedMessages[indexPath.row]
         cell.bind(message: message, roomID: roomID, highlighted: highlighted)
         return cell
     }
 
-    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+    public func scrollViewDidScroll(_ scrollView: UIScrollView) {
         updateJumpVisibility()
     }
 }

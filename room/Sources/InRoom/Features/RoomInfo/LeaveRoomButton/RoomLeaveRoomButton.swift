@@ -104,10 +104,19 @@ final class RoomLeaveRoomButton: UIControl {
 
     private func leave(_ kind: Kind) {
         AITranscriberStore.create(roomID: roomID).stopTranscription(completion: nil)
-        let completion: CompletionClosure = { [weak self] _ in
+        let completion: CompletionClosure = { [weak self] result in
             DispatchQueue.main.async {
-                RoomToast.show(kind == .endAll ? .mainEnded : .mainLeft)
-                self?.routerContext?.pop(animated: true)
+                switch result {
+                case .success:
+                    RoomToast.show(kind == .endAll ? .mainEnded : .mainLeft)
+                    if let self {
+                        RoomKitManagerImpl.instance?.onMeetingExited(
+                            roomID: self.roomID, reason: kind == .endAll ? .roomDismiss : .roomLeave)
+                    }
+                case .failure(let error):
+                    ErrorLocalized.showError(code: error.code, message: error.message)
+                }
+                closePage(self?.routerContext, animated: true)
             }
         }
         switch kind {

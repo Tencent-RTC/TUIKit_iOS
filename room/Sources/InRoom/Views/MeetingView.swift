@@ -12,11 +12,13 @@ public struct RoomConnectConfig {
     public let autoEnableMicrophone: Bool
     public let autoEnableCamera: Bool
     public let autoEnableSpeaker: Bool
+    public let password: String?
 
-    public init(autoEnableMicrophone: Bool, autoEnableCamera: Bool, autoEnableSpeaker: Bool) {
+    public init(autoEnableMicrophone: Bool, autoEnableCamera: Bool, autoEnableSpeaker: Bool, password: String? = nil) {
         self.autoEnableMicrophone = autoEnableMicrophone
         self.autoEnableCamera = autoEnableCamera
         self.autoEnableSpeaker = autoEnableSpeaker
+        self.password = password
     }
 }
 
@@ -64,11 +66,12 @@ public final class MeetingView: UIView {
         RoomKitThemeController.apply(to: self)
         loadingView.show()
         RoomDataReporter.reportComponent()
+        RoomKitManagerImpl.instance?.attachMeeting(self, roomID: roomID)
         switch behavior {
         case .createAndJoinRoom(let options):
             quickStart(options: options)
         case .join:
-            joinRoom()
+            joinRoom(password: connectConfig.password)
         }
     }
 
@@ -169,6 +172,7 @@ public final class MeetingView: UIView {
 
     deinit {
         RoomKitThemeController.unregister(self)
+        MainActor.assumeIsolated { RoomKitManagerImpl.instance?.detachMeeting(self) }
     }
 
     private func showTranscript() {
@@ -301,12 +305,12 @@ public final class MeetingView: UIView {
         )
     }
 
-    private func closeMeetingPage() {
+    func closeMeetingPage() {
         passwordDialog?.dismiss(animated: false)
         passwordDialog = nil
         transcriptContent?.prepareForReuse()
         transcriptPopup?.dismiss()
-        routerContext?.pop(animated: true)
+        closePage(routerContext, animated: true)
     }
 
     // RoomEvent
@@ -314,6 +318,7 @@ public final class MeetingView: UIView {
         switch event {
         case .onRoomEnded:
             RoomToast.show(RoomKitResources.localizedString(.roomEndedByHost))
+            RoomKitManagerImpl.instance?.onMeetingExited(roomID: roomID, reason: .roomDismiss)
             closeMeetingPage()
 
         case .onRecordingStarted(_, let operatorUser):
@@ -354,6 +359,7 @@ public final class MeetingView: UIView {
             @unknown default: message = RoomKitResources.localizedString(.defaultKickedOut)
             }
             RoomToast.show(message)
+            RoomKitManagerImpl.instance?.onMeetingExited(roomID: roomID, reason: .kickedOut)
             closeMeetingPage()
 
         case .onParticipantDeviceClosed(let device, let operatorUser):
@@ -408,7 +414,7 @@ public final class MeetingView: UIView {
                 isMicrophone ? .microphoneInvitationReceived : .cameraInvitationReceived,
                 invitation.senderName
             )
-            guard let presenter = self.routerContext as? UIViewController else { return }
+            guard let presenter = self.routerContext?.presenter else { return }
             var dialog: RoomDialog?
             dialog = RoomDialog.Builder(in: presenter)
                 .title(RoomKitResources.localizedString(.commonNotification))
@@ -461,7 +467,7 @@ public final class MeetingView: UIView {
         guard !operatorUser.userID.isEmpty, !isLocal(operatorUser.userID) else { return }
         recordingDialog?.dismiss(animated: false)
         CloudRecordingConfirm.dismiss { [weak self] in
-            guard let self, let presenter = self.routerContext as? UIViewController else { return }
+            guard let self, let presenter = self.routerContext?.presenter else { return }
             self.recordingDialog = RoomDialog.Builder(in: presenter)
                 .title(RoomKitResources.localizedString(.recordingNoticeTitle))
                 .message(RoomKitResources.localizedFormat(.recordingNoticeContent, operatorUser.displayName))

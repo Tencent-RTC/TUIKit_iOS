@@ -13,6 +13,7 @@ protocol MeetingToolBarPopupItem: AnyObject {
 extension RoomScreenShareButton: MeetingToolBarPopupItem {}
 extension RoomRecordingButton: MeetingToolBarPopupItem {}
 extension RoomSettingsButton: MeetingToolBarPopupItem {}
+extension RoomVideoEffectButton: MeetingToolBarPopupItem {}
 
 final class MeetingToolBar: UIView {
 

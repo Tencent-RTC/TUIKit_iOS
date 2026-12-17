@@ -3,6 +3,7 @@ import Combine
 import SnapKit
 import UIKit
 
+@MainActor
 final class RoomUserPicker: NSObject {
 
     var onConfirm: (([RoomUser]) -> Void)?
@@ -46,6 +47,16 @@ final class RoomUserPicker: NSObject {
         selected = attendees
         isSelectedPage = false
         searchInput.text = ""
+        if let providedContacts = RoomKitManagerImpl.instance?.contactList {
+            contacts = providedContacts.map { providedContact($0) }
+        } else {
+            observeFriendContacts()
+        }
+        popup.show(in: host)
+        updateViews()
+    }
+
+    private func observeFriendContacts() {
         contacts = ContactStore.shared.state.value.friendList.map { contactUser($0) }
         ContactStore.shared.state.subscribe(
             StatePublisherSelector(keyPath: \ContactState.friendList)
@@ -61,8 +72,15 @@ final class RoomUserPicker: NSObject {
                 }
             }
         }
-        popup.show(in: host)
-        updateViews()
+    }
+
+    private func providedContact(_ contact: RoomKitContact) -> RoomUser {
+        var user = RoomUser()
+        let userName = contact.userName ?? ""
+        user.userID = contact.userID
+        user.userName = userName.isEmpty ? contact.userID : userName
+        user.avatarURL = contact.avatarUrl ?? ""
+        return user
     }
 
     func dismiss() {

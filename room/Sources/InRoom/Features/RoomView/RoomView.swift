@@ -229,14 +229,16 @@ public final class RoomView: UIView {
 
     private func decidePlayablePage() {
         decidePlayablePageWorkItem?.cancel()
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            let isViewVisible = self.isEffectivelyVisible && UIApplication.shared.applicationState != .background
-            let canPlay = isViewVisible && self.targetPageIndex == nil
-            self.setPlayingPage(canPlay ? self.currentPageIndex : nil)
-        }
+        let workItem = DispatchWorkItem { [weak self] in self?.updatePlayablePage() }
         decidePlayablePageWorkItem = workItem
         DispatchQueue.main.async(execute: workItem)
+    }
+
+    private func updatePlayablePage() {
+        let isViewVisible = isEffectivelyVisible &&
+            UIApplication.shared.applicationState != .background
+        let canPlay = isViewVisible && targetPageIndex == nil
+        setPlayingPage(canPlay ? currentPageIndex : nil)
     }
 
     private func applyVideo(participants: [RoomParticipant],

@@ -27,13 +27,10 @@ final class RoomScheduleDetailView: UIView {
 
     private var roomInfo: RoomInfo?
     private var attendees: [RoomUser] = []
-    private var allMembers: [RoomUser] = []
     private var cancellableSet = Set<AnyCancellable>()
     private var popover: RoomPopover?
     private var memberList: RoomSelectedUserListView?
-    private var requestGeneration = 0
     private var isLoadingRoomInfo = false
-    private var isCancelling = false
     private var skipsFirstReload = false
 
     init(roomID: String, roomInfo: RoomInfo? = nil) {
@@ -45,6 +42,7 @@ final class RoomScheduleDetailView: UIView {
         setupConstraints()
         setupStyles()
         setupBindings()
+        setupStoreBindings()
         if roomInfo != nil {
             skipsFirstReload = true
             updateRoomInfo()
@@ -58,20 +56,15 @@ final class RoomScheduleDetailView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        cancellableSet.removeAll()
         guard window != nil else {
-            requestGeneration += 1
-            isLoadingRoomInfo = false
             closeMenu()
             memberList?.dismiss()
             return
         }
-        setupStoreBindings()
         if roomInfo == nil { loadRoomInfo() }
     }
 
     func reload() {
-        guard !isCancelling else { return }
         if skipsFirstReload {
             skipsFirstReload = false
             return
@@ -150,11 +143,10 @@ final class RoomScheduleDetailView: UIView {
     }
 
     private func setupStoreBindings() {
-        RoomStore.shared.roomEventPublisher.receive(on: RunLoop.main).sink { [weak self] event in
-            guard let self, !self.isCancelling else { return }
+        RoomStore.shared.roomEventPublisher.sink { [weak self] event in
+            guard let self else { return }
             switch event {
-            case .onScheduledRoomCancelled(let info, _), .onRemovedFromScheduledRoom(let info, _):
-                guard info.roomID == self.roomID else { return }
+            case .onScheduledRoomCancelled, .onRemovedFromScheduledRoom:
                 RoomToast.show(RoomKitResources.localizedString("roomkit.schedule_meeting_cancelled"))
                 self.routerContext?.pop(animated: true)
             default:
@@ -261,35 +253,32 @@ final class RoomScheduleDetailView: UIView {
     }
 
     private func loadRoomInfo() {
-        guard !roomID.isEmpty, !isLoadingRoomInfo else { return }
+        guard !isLoadingRoomInfo else { return }
         isLoadingRoomInfo = true
-        requestGeneration += 1
-        let generation = requestGeneration
         RoomStore.shared.getRoomInfo(roomID: roomID) { [weak self] result in
-            DispatchQueue.main.async {
-                if case .failure(let error) = result { ErrorLocalized.showError(code: error.code, message: error.message) }
-                guard let self, generation == self.requestGeneration else { return }
-                self.isLoadingRoomInfo = false
-                guard self.window != nil, case .success(let info) = result else { return }
+            guard let self else { return }
+            self.isLoadingRoomInfo = false
+            switch result {
+            case .success(let info):
                 self.roomInfo = info
                 self.attendees = info.scheduleAttendees
                 self.updateRoomInfo()
-                self.loadAttendees(generation)
+                self.loadAttendees()
+            case .failure(let error):
+                ErrorLocalized.showError(code: error.code, message: error.message)
             }
         }
     }
 
-    private func loadAttendees(_ generation: Int) {
+    private func loadAttendees() {
         RoomStore.shared.getScheduledAttendees(roomID: roomID, cursor: nil) { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self, self.window != nil, generation == self.requestGeneration, !self.isCancelling else { return }
-                switch result {
-                case .success((let users, _)):
-                    self.attendees = users
-                    self.updateMembers()
-                case .failure(let error):
-                    ErrorLocalized.showError(code: error.code, message: error.message)
-                }
+            guard let self else { return }
+            switch result {
+            case .success((let users, _)):
+                self.attendees = users
+                self.updateMembers()
+            case .failure(let error):
+                ErrorLocalized.showError(code: error.code, message: error.message)
             }
         }
     }
@@ -315,7 +304,7 @@ final class RoomScheduleDetailView: UIView {
 
     private func updateMembers() {
         guard let info = roomInfo else { return }
-        allMembers = [info.roomOwner] + attendees.filter { $0.userID != info.roomOwner.userID }
+        let allMembers = [info.roomOwner] + attendees.filter { $0.userID != info.roomOwner.userID }
         membersControl.isHidden = allMembers.count <= 1
         membersControl.snp.updateConstraints { $0.height.equalTo(allMembers.count <= 1 ? 0 : 56) }
         memberAvatarStack.setAvatars(Array(allMembers.prefix(3)), size: 24)
@@ -328,7 +317,7 @@ final class RoomScheduleDetailView: UIView {
     }
 
     @objc private func showMoreMenu() {
-        guard let info = roomInfo, canManage(info), !isCancelling else { return }
+        guard roomInfo != nil else { return }
         closeMenu()
         let content = UIStackView()
         content.axis = .vertical
@@ -385,26 +374,21 @@ final class RoomScheduleDetailView: UIView {
     }
 
     @objc private func cancelRoom() {
-        guard !isCancelling else { return }
         closeMenu()
-        isCancelling = true
         copyInviteButton.isEnabled = false
         enterButton.isEnabled = false
         navigation.moreButton.isEnabled = false
         RoomStore.shared.cancelScheduledRoom(roomID: roomID) { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self, self.window != nil else { return }
-                switch result {
-                case .success:
-                    RoomToast.show(RoomKitResources.localizedString("roomkit.schedule_meeting_cancelled"))
-                    self.routerContext?.pop(animated: true)
-                case .failure(let error):
-                    self.isCancelling = false
-                    self.copyInviteButton.isEnabled = true
-                    self.enterButton.isEnabled = true
-                    self.navigation.moreButton.isEnabled = true
-                    ErrorLocalized.showError(code: error.code, message: error.message)
-                }
+            guard let self else { return }
+            switch result {
+            case .success:
+                RoomToast.show(RoomKitResources.localizedString("roomkit.schedule_meeting_cancelled"))
+                self.routerContext?.pop(animated: true)
+            case .failure(let error):
+                self.copyInviteButton.isEnabled = true
+                self.enterButton.isEnabled = true
+                self.navigation.moreButton.isEnabled = true
+                ErrorLocalized.showError(code: error.code, message: error.message)
             }
         }
     }
@@ -413,7 +397,6 @@ final class RoomScheduleDetailView: UIView {
 
     @objc private func copyPassword() { copyField(roomInfo?.password ?? "", button: passwordCopyButton) }
     private func copyField(_ text: String, button: UIButton) {
-        guard !text.isEmpty else { return }
         UIPasteboard.general.string = text
         flashCopied(button)
     }
@@ -442,6 +425,7 @@ final class RoomScheduleDetailView: UIView {
 
     @objc private func openAttendees() {
         guard let info = roomInfo else { return }
+        let allMembers = [info.roomOwner] + attendees.filter { $0.userID != info.roomOwner.userID }
         memberList = RoomSelectedUserListView(members: allMembers, hostID: info.roomOwner.userID)
         memberList?.show(in: self)
     }
@@ -451,7 +435,7 @@ final class RoomScheduleDetailView: UIView {
             roomID: roomID,
             behavior: .join,
             config: RoomConnectConfig(autoEnableMicrophone: true, autoEnableCamera: false, autoEnableSpeaker: true))
-        if let navigation = (routerContext as? UIViewController)?.navigationController {
+        if let navigation = routerContext?.navigationController {
             navigation.popViewController(animated: false)
             navigation.pushViewController(meeting, animated: true)
         } else {

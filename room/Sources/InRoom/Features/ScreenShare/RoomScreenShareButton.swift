@@ -121,7 +121,7 @@ final class RoomScreenShareButton: UIControl {
 extension RoomScreenShareButton {
 
     private var presenter: UIViewController? {
-        (routerContext as? UIViewController) ?? Self.viewController(from: self)
+        routerContext?.presenter ?? Self.viewController(from: self)
     }
 
     private static func viewController(from view: UIView) -> UIViewController? {
@@ -260,8 +260,11 @@ extension RoomScreenShareButton {
     @objc private func handleTap() {
         if isSharing {
             confirmStopSharing()
-        } else {
-            requestStartSharing()
+            return
+        }
+        Task { @MainActor [weak self] in
+            let isIntercepted = await RoomKitManagerImpl.instance?.isIntercepted(.startScreenShare) == true
+            if !isIntercepted { self?.requestStartSharing() }
         }
     }
 }

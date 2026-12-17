@@ -1,3 +1,4 @@
+import CoreFoundation
 import UIKit
 import ReplayKit
 import AtomicXCore
@@ -19,8 +20,30 @@ public final class RoomScreenShareLauncher {
     private var preferredExtension = ""
 
     private let deviceStore = DeviceStore.shared
+    private var isBroadcastStarted = false
     private var isCapturing = false
     private var stopWorkItem: DispatchWorkItem?
+
+    private static var broadcastStartedNotificationName: String {
+        broadcastNotificationName(suffix: "screenShare.started")
+    }
+
+    private static var broadcastFinishedNotificationName: String {
+        broadcastNotificationName(suffix: "screenShare.finished")
+    }
+
+    private static let darwinCallback: CFNotificationCallback = { _, observer, name, _, _ in
+        guard let observer, let name else { return }
+        let launcher = Unmanaged<RoomScreenShareLauncher>.fromOpaque(observer).takeUnretainedValue()
+        let notificationName = name.rawValue as String
+        DispatchQueue.main.async {
+            if notificationName == RoomScreenShareLauncher.broadcastStartedNotificationName {
+                launcher.handleBroadcastStarted()
+            } else if notificationName == RoomScreenShareLauncher.broadcastFinishedNotificationName {
+                launcher.handleBroadcastFinished()
+            }
+        }
+    }
 
     private init() {
         NotificationCenter.default.addObserver(
@@ -29,6 +52,7 @@ public final class RoomScreenShareLauncher {
             name: UIScreen.capturedDidChangeNotification,
             object: nil
         )
+        registerBroadcastNotifications()
     }
 
     public func configure(appGroup: String? = nil, preferredExtension: String) {
@@ -53,33 +77,67 @@ public final class RoomScreenShareLauncher {
 
     public func stop() {
         guard isCapturing else { return }
+        stopWorkItem?.cancel()
+        stopWorkItem = nil
         isCapturing = false
         deviceStore.stopScreenShare()
     }
 
     @objc private func handleCapturedDidChange() {
         guard #available(iOS 11.0, *) else { return }
-        let captured = UIScreen.main.isCaptured
-        guard captured else {
+        if UIScreen.main.isCaptured && isBroadcastStarted {
+            stopWorkItem?.cancel()
+            stopWorkItem = nil
+        } else {
             scheduleStop()
-            return
         }
+    }
+
+    private func handleBroadcastStarted() {
         stopWorkItem?.cancel()
         stopWorkItem = nil
+        isBroadcastStarted = true
         guard !isCapturing else { return }
         isCapturing = true
         deviceStore.startScreenShare(appGroup: appGroup ?? "")
     }
 
+    private func handleBroadcastFinished() {
+        isBroadcastStarted = false
+        scheduleStop()
+    }
+
+    private func registerBroadcastNotifications() {
+        let center = CFNotificationCenterGetDarwinNotifyCenter()
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        for name in [Self.broadcastStartedNotificationName, Self.broadcastFinishedNotificationName] {
+            CFNotificationCenterAddObserver(
+                center,
+                observer,
+                Self.darwinCallback,
+                name as CFString,
+                nil,
+                .deliverImmediately
+            )
+        }
+    }
+
     private func scheduleStop() {
+        guard isCapturing else { return }
         stopWorkItem?.cancel()
         let workItem = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            guard !UIScreen.main.isCaptured else { return }
-            self.stop()
+            guard let self, self.isCapturing else { return }
+            if !self.isBroadcastStarted || !UIScreen.main.isCaptured {
+                self.stop()
+            }
         }
         stopWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.STOP_DEBOUNCE, execute: workItem)
+    }
+
+    private static func broadcastNotificationName(suffix: String) -> String {
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.tencentcloud.tuikit.room"
+        return "\(bundleID).\(suffix)"
     }
 }
 

@@ -6,6 +6,14 @@ extension UserProfile {
         if let nickname, !nickname.isEmpty { return nickname }
         return userID
     }
+
+    var roomUser: RoomUser {
+        var user = RoomUser()
+        user.userID = userID
+        user.userName = displayName
+        user.avatarURL = avatarURL ?? ""
+        return user
+    }
 }
 
 extension RoomParticipant {

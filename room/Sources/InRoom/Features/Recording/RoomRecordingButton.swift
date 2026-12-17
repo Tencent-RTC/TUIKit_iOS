@@ -164,7 +164,7 @@ extension RoomRecordingButton {
 
     @objc private func handleTap() {
         onRequestDismiss?()
-        guard let presenter = routerContext as? UIViewController else { return }
+        guard let presenter = routerContext?.presenter else { return }
         if isRecording {
             CloudRecordingConfirm.showStopDialog(in: presenter)
         } else {
