@@ -3,11 +3,11 @@ import UIKit
 import SnapKit
 
 final class MessageCenteredTextCell: UITableViewCell {
-    private static let timeTopPadding = CGFloat(SpacingScheme.contentSpacing)
+    private static let timeTopPadding = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let timeBottomPadding = CGFloat(SpacingScheme.contentSpacing)
+    private static let timeBottomPadding = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let tipBottomPadding = CGFloat(SpacingScheme.contentSpacing)
+    private static let tipBottomPadding = CGFloat(SpacingScheme.smallSpacing)
 
     private static let tipHorizontalMargin = CGFloat(SpacingScheme.normalSpacing)
 
@@ -79,11 +79,11 @@ final class MessageCenteredTextCell: UITableViewCell {
         backgroundColor = .clear
         contentView.backgroundColor = .clear
         timeLabel.textAlignment = .center
-        timeLabel.font = FontScheme.caption2Regular
-        timeLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
+        timeLabel.font = FontScheme.fontTip
+        timeLabel.textColor = TUIChatKitTheme.colors.textColorSummary
         tipLabel.textAlignment = .center
         tipLabel.numberOfLines = 0
-        tipLabel.font = FontScheme.caption2Regular
-        tipLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
+        tipLabel.font = FontScheme.fontTip
+        tipLabel.textColor = TUIChatKitTheme.colors.textColorTertiary
     }
 }

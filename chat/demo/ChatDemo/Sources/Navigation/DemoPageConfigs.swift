@@ -1,8 +1,8 @@
 import TUIChatKit
 import AtomicXCore
+import UIKit
 
 internal enum DemoPageConfigs {
-    private static let assistantStreamingCharacterLimit: Double = 100
 
     internal static func makeConversationsConfig() -> ConversationActionConfig {
         var config = ConversationActionConfig()
@@ -29,7 +29,7 @@ internal enum DemoPageConfigs {
     internal static func makeMessageListConfig() -> ChatMessageListConfig {
         var config = ChatMessageListConfig()
         config.isShowLeftAvatar = nil
-        config.isShowRightAvatar = nil
+        config.isShowRightAvatar = true
         config.isShowLeftNickname = nil
         config.isShowRightNickname = nil
         config.isSupportTranslate = nil
@@ -41,7 +41,6 @@ internal enum DemoPageConfigs {
     }
 
     internal static func makeMessageInputConfig(conversationID: String) -> ChatMessageInputConfig {
-        let sdkAppID = LoginStore.shared.sdkAppID
         var config = ChatMessageInputConfig()
         config.enableReadReceipt = nil
         config.enableRealtimeVoiceToText = nil
@@ -53,12 +52,6 @@ internal enum DemoPageConfigs {
         let enableReadReceipt = config.enableReadReceipt ?? AppBuilderConfig.shared.enableReadReceipt
         config.actionCustomizer = { editor in
             editor.add(CustomLinkMessageManager.makeMenuAction(conversationID: conversationID, enableReadReceipt: enableReadReceipt))
-            editor.replace(MessageInputDefaultActionIDs.videoCall) { action in
-                DemoCallMenuBadge.addUnreadBadgeIfNeeded(to: action, sdkAppID: sdkAppID)
-            }
-            editor.replace(MessageInputDefaultActionIDs.audioCall) { action in
-                DemoCallMenuBadge.addUnreadBadgeIfNeeded(to: action, sdkAppID: sdkAppID)
-            }
         }
         return config
     }
@@ -97,27 +90,49 @@ internal enum DemoPageConfigs {
         config.isShowClearHistory = true
         config.isShowDeleteAndQuit = true
         config.isShowDismiss = true
+        #if BUILDAPPSTORE
+        config.itemCustomizer = { editor in
+            editor.addCustomRow(DemoReportSettingRow(), after: .actions)
+        }
+        #else
         config.itemCustomizer = nil
+        #endif
         return config
     }
 
-    internal static func makeAssistantConfig() -> AIAssistantPageConfig {
-        var config = AIAssistantPageConfig()
-        config.streamingMaxCharactersPerSecond = assistantStreamingCharacterLimit
-        config.enableRealtimeVoiceToText = true
-        config.userEnableSendRecordedVoice = nil
-        config.userEnableChatbotReplyPlaceholder = nil
-        config.callConfig = makeAssistantCallConfig()
-        return config
+
+}
+
+#if BUILDAPPSTORE
+private final class DemoReportSettingRow: UIControl {
+    private static let reportURL = "https://cloud.tencent.com/act/event/report-platform"
+
+    private let titleLabel = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        addSubview(titleLabel)
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(greaterThanOrEqualToConstant: TUIChatKitTheme.metrics.settingCellH),
+            titleLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 15),
+            titleLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -15)
+        ])
+        backgroundColor = TUIChatKitTheme.colors.listColorDefault
+        titleLabel.font = TUIChatKitTheme.fonts.fontBody
+        titleLabel.textColor = TUIChatKitTheme.colors.textColorError
+        titleLabel.text = LocalizedDemoString("ReportGroup")
+        addTarget(self, action: #selector(handleTap), for: .touchUpInside)
     }
 
-    internal static func makeAssistantCallConfig() -> AICallConfig {
-        var config = AICallConfig()
-        config.userTTSSpeed = nil
-        config.userSilenceHoldMs = nil
-        config.userThinkingTimeoutMs = nil
-        config.userEnableVoiceprintDenoise = nil
-        config.userSyncTextWithSpeech = false
-        return config
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    @objc private func handleTap() {
+        guard let url = URL(string: Self.reportURL) else { return }
+        UIApplication.shared.open(url)
     }
 }
+#endif

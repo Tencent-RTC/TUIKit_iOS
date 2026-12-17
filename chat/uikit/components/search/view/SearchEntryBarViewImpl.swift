@@ -5,13 +5,13 @@ import SnapKit
 final class SearchEntryBarViewImpl: UIView {
     private let onTapItem: SearchResultHandler
 
-    private static let barHeight: CGFloat = 36
+    private static let barHeight: CGFloat = MetricsScheme.searchBarH
 
-    private static let barHorizontalInset: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let barHorizontalInset: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let barCornerRadius: CGFloat = 10
+    private static let barCornerRadius: CGFloat = MetricsScheme.searchBarRadius
 
-    private static let iconSize: CGFloat = 16
+    private static let iconSize: CGFloat = 18
 
     private static let iconTextGap: CGFloat = 6
 
@@ -75,13 +75,13 @@ final class SearchEntryBarViewImpl: UIView {
         inputContainer.layer.cornerRadius = Self.barCornerRadius
         inputContainer.layer.masksToBounds = true
 
-        iconView.image = UIImage(systemName: "magnifyingglass")
-        iconView.tintColor = colors.textColorSecondary
+        iconView.image = AtomicXChatResources.image(named: "contact_search")
+        iconView.tintColor = colors.textColorTertiary
         iconView.contentMode = .scaleAspectFit
 
         placeholderLabel.text = LocalizedChatString("Search")
-        placeholderLabel.font = FontScheme.caption2Regular
-        placeholderLabel.textColor = colors.textColorSecondary
+        placeholderLabel.font = FontScheme.fontSubBody
+        placeholderLabel.textColor = colors.textColorTertiary
     }
 
     @objc private func handleTap() {

@@ -6,35 +6,51 @@ import SnapKit
 import UIKit
 
 final class SettingsViewController: UIViewController {
-    private static let horizontalPadding: CGFloat = 16
+    private static let horizontalPadding: CGFloat = TUIChatKitTheme.metrics.screenPaddingH
 
-    private static let headerHeight: CGFloat = 44
+    private static let groupSpacerHeight: CGFloat = TUIChatKitTheme.metrics.groupGap
 
-    private static let groupSpacerHeight: CGFloat = 10
+    private static let dividerHeight: CGFloat = TUIChatKitTheme.metrics.hairline
 
-    private static let dividerHeight: CGFloat = 0.5
-
-    private static let rowVerticalPadding: CGFloat = 12
+    private static let rowVerticalPadding: CGFloat = 16
 
     private static let arrowSpacing: CGFloat = 8
 
-    private static let logoutCornerRadius: CGFloat = 8
+    // 06-01: entry rows are 50pt with a 24x22 leading icon and 12pt icon-title gap.
+    private static let entryRowMinHeight: CGFloat = 50
 
-    private static let entryRowMinHeight: CGFloat = 48
+    private static let entryIconSize = CGSize(width: 24, height: 22)
 
-    private static let primaryColorPreviewSize: CGFloat = 24
+    private static let entryIconSpacing: CGFloat = 12
+
+    private static let arrowSize: CGFloat = 16
+
+    private static let profileAvatarSize: CGFloat = 64
+
+    private static let profileAvatarRadius: CGFloat = 8
+
+    private static let profileAvatarFontSize: CGFloat = 27
+
+    private static let profileTextSpacing: CGFloat = 6
+
+    // 头像上沿与「通讯录」搜索框上沿同一 y：通讯录 = 安全区上沿 + 标题栏 navBarH(44)
+    // + ContactSearchBarView.containerInsets.top(SpacingScheme.smallSpacing = 8，demo 不可见，取等值的 groupGap)
+    private static let profileTopPadding: CGFloat = TUIChatKitTheme.metrics.navBarH + TUIChatKitTheme.metrics.groupGap
+
+    private static let profileBottomPadding: CGFloat = 24
+
+    private static let primaryColorPreviewSize: CGFloat = 20
 
     private let scrollView = UIScrollView()
 
     private let contentStack = UIStackView()
 
-    private let headerLabel = UILabel()
-
     private let headerBackgroundView = UIView()
 
     private let profileRow = UIControl()
 
-    private let avatarView = ChatAvatarView(size: .l, isRound: true)
+    private let avatarView = ChatAvatarView(cornerRadius: SettingsViewController.profileAvatarRadius,
+                                            fontSize: SettingsViewController.profileAvatarFontSize)
 
     private let nicknameLabel = UILabel()
 
@@ -52,10 +68,10 @@ final class SettingsViewController: UIViewController {
 
     private let translateValueLabel = UILabel()
 
-    private let readReceiptSwitch = UISwitch()
+    private let readReceiptSwitch = ChatSwitch()
 
     #if !BUILDAPPSTORE
-    private let callsTabSwitch = UISwitch()
+    private let callsTabSwitch = ChatSwitch()
     #endif
 
     private let readReceiptDescLabel = UILabel()
@@ -91,9 +107,9 @@ final class SettingsViewController: UIViewController {
     // MARK: - Actions
 
     private func constructViewHierarchy() {
-        view.addSubview(headerBackgroundView)
-        view.addSubview(headerLabel)
+        let colors = TUIChatKitTheme.colors
         view.addSubview(scrollView)
+        view.addSubview(headerBackgroundView)
         scrollView.addSubview(contentStack)
         contentStack.axis = .vertical
         contentStack.spacing = 0
@@ -103,23 +119,25 @@ final class SettingsViewController: UIViewController {
         let groupOne = UIStackView()
         groupOne.axis = .vertical
         groupOne.spacing = 0
-        groupOne.addArrangedSubview(makeEntryRow(title: LocalizedChatString("SelectThemeMode"), valueLabel: themeValueLabel, action: #selector(handleThemeTapped)))
+        groupOne.addArrangedSubview(makeEntryRow(title: LocalizedDemoString("SelectThemeMode"), icon: EntryIcon(name: "demo_ic_me_theme", color: colors.tagColorLevel2),
+                                                 valueLabel: themeValueLabel, action: #selector(handleThemeTapped)))
+        groupOne.addArrangedSubview(makeRowDivider())
+        groupOne.addArrangedSubview(makeEntryRow(title: LocalizedDemoString("SelectLanguage"), icon: EntryIcon(name: "demo_ic_me_language", color: colors.tagColorLevel1),
+                                                 valueLabel: languageValueLabel, action: #selector(handleLanguageTapped)))
         groupOne.addArrangedSubview(makeRowDivider())
         groupOne.addArrangedSubview(makePrimaryColorRow())
-        groupOne.addArrangedSubview(makeRowDivider())
-        groupOne.addArrangedSubview(makeEntryRow(title: LocalizedChatString("SelectLanguage"), valueLabel: languageValueLabel, action: #selector(handleLanguageTapped)))
         contentStack.addArrangedSubview(groupOne)
         contentStack.addArrangedSubview(makeGroupSpacer())
         let groupTwo = UIStackView()
         groupTwo.axis = .vertical
         groupTwo.spacing = 0
-        groupTwo.addArrangedSubview(makeEntryRow(title: LocalizedChatString("MeFriendRequest"), valueLabel: approveValueLabel, action: #selector(handleApproveTapped)))
+        groupTwo.addArrangedSubview(makeEntryRow(title: LocalizedDemoString("MeFriendRequest"), icon: EntryIcon(name: "demo_ic_me_friend_request", color: colors.tagColorLevel1),
+                                                 valueLabel: approveValueLabel, action: #selector(handleApproveTapped)))
         groupTwo.addArrangedSubview(makeRowDivider())
         groupTwo.addArrangedSubview(makeReadReceiptRow())
         groupTwo.addArrangedSubview(makeRowDivider())
-        groupTwo.addArrangedSubview(makeEntryRow(title: LocalizedChatString("TranslateMessage"), valueLabel: translateValueLabel, action: #selector(handleTranslateTapped)))
-        groupTwo.addArrangedSubview(makeRowDivider())
-        groupTwo.addArrangedSubview(makeEntryRow(title: LocalizedChatString("VoiceMessageSettings"), valueLabel: nil, action: #selector(handleVoiceTapped)))
+        groupTwo.addArrangedSubview(makeEntryRow(title: LocalizedDemoString("TranslateMessage"), icon: EntryIcon(name: "demo_ic_me_translate", color: colors.tagColorLevel3),
+                                                 valueLabel: translateValueLabel, action: #selector(handleTranslateTapped)))
         #if !BUILDAPPSTORE
         if HomeTabBarController.isCallsTabAvailable {
             groupTwo.addArrangedSubview(makeRowDivider())
@@ -128,29 +146,35 @@ final class SettingsViewController: UIViewController {
         #endif
         contentStack.addArrangedSubview(groupTwo)
         contentStack.addArrangedSubview(makeGroupSpacer())
+        let voiceGroup = UIStackView()
+        voiceGroup.axis = .vertical
+        voiceGroup.spacing = 0
+        voiceGroup.addArrangedSubview(makeEntryRow(title: LocalizedDemoString("VoiceMessageSettings"), icon: EntryIcon(name: "demo_ic_me_voice", color: colors.buttonColorPrimaryDefault),
+                                                  valueLabel: nil, action: #selector(handleVoiceTapped)))
+        contentStack.addArrangedSubview(voiceGroup)
+        contentStack.addArrangedSubview(makeGroupSpacer())
         let groupThree = UIStackView()
         groupThree.axis = .vertical
         groupThree.spacing = 0
-        groupThree.addArrangedSubview(makeEntryRow(title: LocalizedChatString("AboutTencentIM"), valueLabel: nil, action: #selector(handleAboutTapped)))
+        groupThree.addArrangedSubview(makeEntryRow(title: LocalizedDemoString("AboutTencentIM"), icon: EntryIcon(name: "demo_ic_me_about", color: colors.tagColorLevel1),
+                                                   valueLabel: nil, action: #selector(handleAboutTapped)))
         contentStack.addArrangedSubview(groupThree)
-        let spacer = UIView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .vertical)
-        contentStack.addArrangedSubview(spacer)
+        contentStack.addArrangedSubview(makeGroupSpacer())
         contentStack.addArrangedSubview(makeLogoutSection())
+        let spacer = UIView()
+        // 内容不足一屏时多出的高度只给底部空白。spacer 没有固有尺寸，hugging 不生效，
+        // 真正起作用的是各入口行的低优先级期望高度（见 makeEntryRow），否则「主题」行会被撑高
+        spacer.setContentHuggingPriority(UILayoutPriority(1), for: .vertical)
+        contentStack.addArrangedSubview(spacer)
     }
 
     private func activateConstraints() {
-        headerLabel.snp.makeConstraints { make in
-            make.top.equalTo(view.safeAreaLayoutGuide)
-            make.leading.trailing.equalToSuperview()
-            make.height.equalTo(Self.headerHeight)
-        }
         headerBackgroundView.snp.makeConstraints { make in
             make.top.leading.trailing.equalToSuperview()
-            make.bottom.equalTo(headerLabel.snp.bottom)
+            make.bottom.equalTo(view.safeAreaLayoutGuide.snp.top)
         }
         scrollView.snp.makeConstraints { make in
-            make.top.equalTo(headerLabel.snp.bottom)
+            make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.bottom.equalToSuperview()
         }
         contentStack.snp.makeConstraints { make in
@@ -162,13 +186,8 @@ final class SettingsViewController: UIViewController {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorTopBar
-        headerBackgroundView.backgroundColor = colors.bgColorOperate
-        headerLabel.backgroundColor = colors.bgColorOperate
-        headerLabel.text = LocalizedChatString("TabSettings")
-        headerLabel.font = .systemFont(ofSize: 17, weight: .bold)
-        headerLabel.textColor = colors.textColorPrimary
-        headerLabel.textAlignment = .center
+        view.backgroundColor = colors.bgColorDefault
+        headerBackgroundView.backgroundColor = colors.listColorDefault
         scrollView.backgroundColor = .clear
         navigationItem.backButtonDisplayMode = .minimal
     }
@@ -184,88 +203,121 @@ final class SettingsViewController: UIViewController {
 
     private func bindLoginState() {
         let state = LoginStore.shared.state
-        state.subscribe(StatePublisherSelector(keyPath: \LoginState.loginUserInfo?.nickname))
+        state.subscribe(StatePublisherSelector(keyPath: \LoginState.loginUserInfo))
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshProfile() }
-            .store(in: &cancellables)
-        state.subscribe(StatePublisherSelector(keyPath: \LoginState.loginUserInfo?.avatarURL))
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshProfile() }
-            .store(in: &cancellables)
-        state.subscribe(StatePublisherSelector(keyPath: \LoginState.loginUserInfo?.selfSignature))
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshProfile() }
-            .store(in: &cancellables)
-        state.subscribe(StatePublisherSelector(keyPath: \LoginState.loginUserInfo?.allowType))
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] allowType in
-                self?.allowType = allowType
+            .sink { [weak self] userInfo in
+                self?.refreshProfile(userInfo)
+                self?.allowType = userInfo?.allowType
                 self?.refreshApproveValue()
             }
             .store(in: &cancellables)
-        refreshProfile()
-        allowType = LoginStore.shared.state.value.loginUserInfo?.allowType
+        let userInfo = state.value.loginUserInfo
+        refreshProfile(userInfo)
+        allowType = userInfo?.allowType
         refreshApproveValue()
     }
 
+    private struct EntryIcon {
+        let name: String
+        let color: UIColor
+    }
+
     private func makeProfileSection() -> UIView {
-        profileRow.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        let colors = TUIChatKitTheme.colors
+        let fonts = TUIChatKitTheme.fonts
+        profileRow.backgroundColor = colors.listColorDefault
         let textColumn = UIStackView()
         textColumn.axis = .vertical
-        textColumn.spacing = 2
-        nicknameLabel.font = .systemFont(ofSize: 18)
-        nicknameLabel.textColor = TUIChatKitTheme.colors.textColorPrimary
+        textColumn.spacing = Self.profileTextSpacing
+        nicknameLabel.font = fonts.headline2Semibold
+        nicknameLabel.textColor = colors.textColorPrimary
         nicknameLabel.lineBreakMode = .byTruncatingTail
-        userIDLabel.font = .systemFont(ofSize: 13)
-        userIDLabel.textColor = TUIChatKitTheme.colors.textColorTertiary
-        signatureLabel.font = .systemFont(ofSize: 13)
-        signatureLabel.textColor = TUIChatKitTheme.colors.textColorTertiary
+        userIDLabel.font = fonts.fontAction
+        userIDLabel.textColor = colors.textColorSecondary
+        signatureLabel.font = fonts.fontSummary
+        signatureLabel.textColor = colors.textColorSecondary
         signatureLabel.lineBreakMode = .byTruncatingTail
         textColumn.addArrangedSubview(nicknameLabel)
         textColumn.addArrangedSubview(userIDLabel)
         textColumn.addArrangedSubview(signatureLabel)
         avatarView.isUserInteractionEnabled = false
         textColumn.isUserInteractionEnabled = false
-        profileRow.addSubview(avatarView)
-        profileRow.addSubview(textColumn)
+        let arrowImageView = makeArrowImageView()
+        // 头像与三行文字顶部对齐；行高取两者较高者
+        let contentRow = UIStackView(arrangedSubviews: [avatarView, textColumn])
+        contentRow.axis = .horizontal
+        contentRow.alignment = .top
+        contentRow.spacing = Self.horizontalPadding
+        contentRow.isUserInteractionEnabled = false
+        profileRow.addSubview(contentRow)
+        profileRow.addSubview(arrowImageView)
         avatarView.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(Self.horizontalPadding)
-            make.centerY.equalToSuperview()
-            make.width.height.equalTo(ChatAvatarSize.l.size)
+            make.width.height.equalTo(Self.profileAvatarSize)
         }
-        textColumn.snp.makeConstraints { make in
-            make.leading.equalTo(avatarView.snp.trailing).offset(Self.horizontalPadding)
+        contentRow.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(Self.horizontalPadding)
+            make.trailing.equalTo(arrowImageView.snp.leading).offset(-Self.arrowSpacing)
+            make.top.equalToSuperview().offset(Self.profileTopPadding)
+            make.bottom.equalToSuperview().offset(-Self.profileBottomPadding)
+        }
+        arrowImageView.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
-            make.top.equalToSuperview().offset(Self.rowVerticalPadding)
-            make.bottom.equalToSuperview().offset(-Self.rowVerticalPadding)
+            make.centerY.equalTo(contentRow)
+            make.width.height.equalTo(Self.arrowSize)
         }
         return profileRow
     }
 
-    private func makeEntryRow(title: String, valueLabel: UILabel?, action: Selector) -> UIView {
-        let colors = TUIChatKitTheme.colors
-        let row = UIControl()
-        row.backgroundColor = colors.bgColorOperate
-        row.addTarget(self, action: action, for: .touchUpInside)
-        row.snp.makeConstraints { make in
-            make.height.greaterThanOrEqualTo(Self.entryRowMinHeight)
-        }
-        let titleLabel = UILabel()
-        titleLabel.text = title
-        titleLabel.font = .systemFont(ofSize: 16)
-        titleLabel.textColor = colors.textColorSecondary
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let arrowImageView = UIImageView(image: AtomicXChatResources.image(named: "contact_info_arrow_right")?.withRenderingMode(.alwaysTemplate))
-        arrowImageView.tintColor = colors.textColorTertiary
+    private func makeArrowImageView() -> UIImageView {
+        let arrowImageView = UIImageView(image: UIImage(named: "demo_ic_me_arrow")?.withRenderingMode(.alwaysTemplate))
+        arrowImageView.tintColor = TUIChatKitTheme.colors.textColorTertiary
         arrowImageView.contentMode = .scaleAspectFit
         arrowImageView.setContentHuggingPriority(.required, for: .horizontal)
         arrowImageView.setContentCompressionResistancePriority(.required, for: .horizontal)
+        return arrowImageView
+    }
+
+    private func makeEntryTitleLabel(_ title: String) -> UILabel {
+        let titleLabel = UILabel()
+        titleLabel.text = title
+        titleLabel.font = TUIChatKitTheme.fonts.fontBody
+        titleLabel.textColor = TUIChatKitTheme.colors.textColorPrimary
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return titleLabel
+    }
+
+    private func addEntryIcon(_ icon: EntryIcon, to row: UIView) -> UIImageView {
+        let iconView = UIImageView(image: UIImage(named: icon.name)?.withRenderingMode(.alwaysTemplate))
+        iconView.tintColor = icon.color
+        iconView.contentMode = .scaleAspectFit
+        row.addSubview(iconView)
+        iconView.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(Self.horizontalPadding)
+            make.centerY.equalToSuperview()
+            make.size.equalTo(Self.entryIconSize)
+        }
+        return iconView
+    }
+
+    private func makeEntryRow(title: String, icon: EntryIcon, valueLabel: UILabel?, action: Selector) -> UIView {
+        let colors = TUIChatKitTheme.colors
+        let row = UIControl()
+        row.backgroundColor = colors.listColorDefault
+        row.addTarget(self, action: action, for: .touchUpInside)
+        row.snp.makeConstraints { make in
+            make.height.greaterThanOrEqualTo(Self.entryRowMinHeight)
+            // 仅 >= 时高度无上界，内容不足一屏会被拉伸；给出低优先级的期望高度
+            make.height.equalTo(Self.entryRowMinHeight).priority(.high)
+        }
+        let iconView = addEntryIcon(icon, to: row)
+        let titleLabel = makeEntryTitleLabel(title)
+        let arrowImageView = makeArrowImageView()
         row.addSubview(titleLabel)
         row.addSubview(arrowImageView)
         if let valueLabel = valueLabel {
-            valueLabel.font = .systemFont(ofSize: 16)
-            valueLabel.textColor = colors.textColorPrimary
+            valueLabel.font = TUIChatKitTheme.fonts.fontSubBody
+            valueLabel.textColor = colors.textColorSecondary
             valueLabel.lineBreakMode = .byTruncatingTail
             valueLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
             row.addSubview(valueLabel)
@@ -276,16 +328,17 @@ final class SettingsViewController: UIViewController {
             }
         }
         titleLabel.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(Self.horizontalPadding)
+            make.leading.equalTo(iconView.snp.trailing).offset(Self.entryIconSpacing)
             make.trailing.lessThanOrEqualTo(arrowImageView.snp.leading).offset(-Self.arrowSpacing)
             make.width.greaterThanOrEqualTo(0)
             make.centerY.equalToSuperview()
-            make.top.equalToSuperview().offset(Self.rowVerticalPadding)
-            make.bottom.equalToSuperview().offset(-Self.rowVerticalPadding)
+            make.top.greaterThanOrEqualToSuperview().offset(Self.rowVerticalPadding)
+            make.bottom.lessThanOrEqualToSuperview().offset(-Self.rowVerticalPadding)
         }
         arrowImageView.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
             make.centerY.equalToSuperview()
+            make.width.height.equalTo(Self.arrowSize)
         }
         return row
     }
@@ -293,21 +346,18 @@ final class SettingsViewController: UIViewController {
     private func makePrimaryColorRow() -> UIView {
         let colors = TUIChatKitTheme.colors
         let row = UIControl()
-        row.backgroundColor = colors.bgColorOperate
+        row.backgroundColor = colors.listColorDefault
         row.addTarget(self, action: #selector(handlePrimaryColorTapped), for: .touchUpInside)
         row.snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Self.entryRowMinHeight)
+            // 仅 >= 时高度无上界，内容不足一屏会被拉伸；给出低优先级的期望高度
+            make.height.equalTo(Self.entryRowMinHeight).priority(.high)
         }
-        let titleLabel = UILabel()
-        titleLabel.text = LocalizedChatString("SelectThemeColor")
-        titleLabel.font = .systemFont(ofSize: 16)
-        titleLabel.textColor = colors.textColorSecondary
-        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let arrowImageView = UIImageView(image: AtomicXChatResources.image(named: "contact_info_arrow_right")?.withRenderingMode(.alwaysTemplate))
-        arrowImageView.tintColor = colors.textColorTertiary
-        arrowImageView.contentMode = .scaleAspectFit
-        arrowImageView.setContentHuggingPriority(.required, for: .horizontal)
+        let iconView = addEntryIcon(EntryIcon(name: "demo_ic_me_theme_color", color: colors.buttonColorPrimaryDefault), to: row)
+        let titleLabel = makeEntryTitleLabel(LocalizedDemoString("SelectThemeColor"))
+        let arrowImageView = makeArrowImageView()
         refreshPrimaryColorPreview()
+        primaryColorPreview.isUserInteractionEnabled = false
         row.addSubview(titleLabel)
         row.addSubview(arrowImageView)
         row.addSubview(primaryColorPreview)
@@ -317,14 +367,14 @@ final class SettingsViewController: UIViewController {
             make.width.height.equalTo(Self.primaryColorPreviewSize)
         }
         titleLabel.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(Self.horizontalPadding)
+            make.leading.equalTo(iconView.snp.trailing).offset(Self.entryIconSpacing)
+            make.trailing.lessThanOrEqualTo(primaryColorPreview.snp.leading).offset(-Self.arrowSpacing)
             make.centerY.equalToSuperview()
-            make.top.equalToSuperview().offset(Self.rowVerticalPadding)
-            make.bottom.equalToSuperview().offset(-Self.rowVerticalPadding)
         }
         arrowImageView.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
             make.centerY.equalToSuperview()
+            make.width.height.equalTo(Self.arrowSize)
         }
         return row
     }
@@ -332,23 +382,28 @@ final class SettingsViewController: UIViewController {
     private func makeReadReceiptRow() -> UIView {
         let colors = TUIChatKitTheme.colors
         let container = UIView()
-        container.backgroundColor = colors.bgColorOperate
-        let titleLabel = UILabel()
-        titleLabel.text = LocalizedChatString("MessageReadReceipt")
-        titleLabel.font = .systemFont(ofSize: 16)
-        titleLabel.textColor = colors.textColorSecondary
-        readReceiptSwitch.onTintColor = colors.switchColorOn
-        readReceiptSwitch.isOn = UserDefaults.standard.bool(forKey: "com.atomicx.enableReadReceipt")
-        readReceiptDescLabel.font = .systemFont(ofSize: 12)
+        container.backgroundColor = colors.listColorDefault
+        let iconView = UIImageView(image: UIImage(named: "demo_ic_me_read_receipt")?.withRenderingMode(.alwaysTemplate))
+        iconView.tintColor = colors.buttonColorPrimaryDefault
+        iconView.contentMode = .scaleAspectFit
+        let titleLabel = makeEntryTitleLabel(LocalizedDemoString("MessageReadReceipt"))
+        readReceiptSwitch.setOn(UserDefaults.standard.bool(forKey: "com.atomicx.enableReadReceipt"), animated: false)
+        readReceiptDescLabel.font = TUIChatKitTheme.fonts.fontTip
         readReceiptDescLabel.textColor = colors.textColorTertiary
         readReceiptDescLabel.numberOfLines = 0
         refreshReadReceiptDesc()
+        container.addSubview(iconView)
         container.addSubview(titleLabel)
         container.addSubview(readReceiptSwitch)
         container.addSubview(readReceiptDescLabel)
         titleLabel.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(Self.horizontalPadding)
+            make.leading.equalTo(iconView.snp.trailing).offset(Self.entryIconSpacing)
             make.top.equalToSuperview().offset(Self.rowVerticalPadding)
+        }
+        iconView.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(Self.horizontalPadding)
+            make.centerY.equalTo(titleLabel)
+            make.size.equalTo(Self.entryIconSize)
         }
         readReceiptSwitch.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
@@ -356,8 +411,9 @@ final class SettingsViewController: UIViewController {
             make.leading.greaterThanOrEqualTo(titleLabel.snp.trailing).offset(Self.horizontalPadding)
         }
         readReceiptDescLabel.snp.makeConstraints { make in
-            make.leading.trailing.equalToSuperview().inset(Self.horizontalPadding)
-            make.top.equalTo(titleLabel.snp.bottom).offset(8)
+            make.leading.equalTo(titleLabel)
+            make.trailing.equalToSuperview().inset(Self.horizontalPadding)
+            make.top.equalTo(titleLabel.snp.bottom).offset(Self.arrowSpacing)
             make.bottom.equalToSuperview().offset(-Self.rowVerticalPadding)
         }
         return container
@@ -367,23 +423,24 @@ final class SettingsViewController: UIViewController {
     private func makeCallsTabRow() -> UIView {
         let colors = TUIChatKitTheme.colors
         let container = UIView()
-        container.backgroundColor = colors.bgColorOperate
-        let titleLabel = UILabel()
-        titleLabel.text = LocalizedChatString("SettingsShowCalls")
-        titleLabel.font = .systemFont(ofSize: 16)
-        titleLabel.textColor = colors.textColorSecondary
-        callsTabSwitch.onTintColor = colors.switchColorOn
-        callsTabSwitch.isOn = HomeTabBarController.isCallsTabVisible
+        container.backgroundColor = colors.listColorDefault
+        container.snp.makeConstraints { make in
+            make.height.greaterThanOrEqualTo(Self.entryRowMinHeight)
+            // 仅 >= 时高度无上界，内容不足一屏会被拉伸；给出低优先级的期望高度
+            make.height.equalTo(Self.entryRowMinHeight).priority(.high)
+        }
+        let iconView = addEntryIcon(EntryIcon(name: "demo_ic_me_calls", color: colors.tagColorLevel2), to: container)
+        let titleLabel = makeEntryTitleLabel(LocalizedDemoString("SettingsShowCalls"))
+        callsTabSwitch.setOn(HomeTabBarController.isCallsTabVisible, animated: false)
         container.addSubview(titleLabel)
         container.addSubview(callsTabSwitch)
         titleLabel.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(Self.horizontalPadding)
-            make.top.equalToSuperview().offset(Self.rowVerticalPadding)
-            make.bottom.equalToSuperview().offset(-Self.rowVerticalPadding)
+            make.leading.equalTo(iconView.snp.trailing).offset(Self.entryIconSpacing)
+            make.centerY.equalToSuperview()
         }
         callsTabSwitch.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
-            make.centerY.equalTo(titleLabel)
+            make.centerY.equalToSuperview()
             make.leading.greaterThanOrEqualTo(titleLabel.snp.trailing).offset(Self.horizontalPadding)
         }
         return container
@@ -392,7 +449,7 @@ final class SettingsViewController: UIViewController {
 
     private func makeGroupSpacer() -> UIView {
         let spacer = UIView()
-        spacer.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
+        spacer.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
         spacer.snp.makeConstraints { make in
             make.height.equalTo(Self.groupSpacerHeight)
         }
@@ -400,52 +457,51 @@ final class SettingsViewController: UIViewController {
     }
 
     private func makeRowDivider() -> UIView {
+        let container = UIView()
+        container.backgroundColor = TUIChatKitTheme.colors.listColorDefault
         let divider = UIView()
         divider.backgroundColor = TUIChatKitTheme.colors.strokeColorPrimary
-        divider.snp.makeConstraints { make in
+        container.addSubview(divider)
+        container.snp.makeConstraints { make in
             make.height.equalTo(Self.dividerHeight)
         }
-        return divider
-    }
-
-    private func makeLogoutSection() -> UIView {
-        let container = UIView()
-        container.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
-        logoutButton.setTitle(LocalizedChatString("logout"), for: .normal)
-        logoutButton.setTitleColor(TUIChatKitTheme.colors.textColorError, for: .normal)
-        logoutButton.titleLabel?.font = .systemFont(ofSize: 16)
-        logoutButton.backgroundColor = TUIChatKitTheme.colors.bgColorInput
-        logoutButton.layer.cornerRadius = Self.logoutCornerRadius
-        container.addSubview(logoutButton)
-        logoutButton.snp.makeConstraints { make in
-            make.leading.trailing.equalToSuperview().inset(Self.horizontalPadding)
-            make.top.equalToSuperview().offset(20)
-            make.bottom.equalToSuperview().offset(-20)
-            make.height.greaterThanOrEqualTo(44)
+        divider.snp.makeConstraints { make in
+            make.top.bottom.trailing.equalToSuperview()
+            make.leading.equalToSuperview().offset(Self.horizontalPadding + Self.entryIconSize.width + Self.entryIconSpacing)
         }
         return container
     }
 
-    private func refreshProfile() {
-        let userInfo = LoginStore.shared.state.value.loginUserInfo
+    private func makeLogoutSection() -> UIView {
+        logoutButton.setTitle(LocalizedDemoString("logout"), for: .normal)
+        logoutButton.setTitleColor(TUIChatKitTheme.colors.textColorError, for: .normal)
+        logoutButton.titleLabel?.font = TUIChatKitTheme.fonts.fontNavTitle
+        logoutButton.backgroundColor = TUIChatKitTheme.colors.listColorDefault
+        logoutButton.snp.makeConstraints { make in
+            make.height.equalTo(Self.entryRowMinHeight)
+        }
+        return logoutButton
+    }
+
+    private func refreshProfile(_ userInfo: UserProfile?) {
         let nickname = userInfo?.nickname ?? ""
         let displayName = nickname.isEmpty ? DemoLoginManager.shared.currentUserID : nickname
         nicknameLabel.text = displayName
         let userID = userInfo?.userID ?? DemoLoginManager.shared.currentUserID
         userIDLabel.text = "ID：\(userID)"
         let signature = userInfo?.selfSignature ?? ""
-        signatureLabel.text = "\(LocalizedChatString("MeSignaturePrefix"))：\(signature.isEmpty ? LocalizedChatString("NoSelfSignature") : signature)"
+        signatureLabel.text = "\(LocalizedDemoString("MeSignaturePrefix"))：\(signature.isEmpty ? LocalizedDemoString("NoSelfSignature") : signature)"
         avatarView.configure(avatarURL: userInfo?.avatarURL, fallbackName: displayName)
     }
 
     private func refreshStaticValues() {
         switch ThemeState.shared.currentMode {
         case .system:
-            themeValueLabel.text = LocalizedChatString("ThemeNameSystem")
+            themeValueLabel.text = LocalizedDemoString("ThemeNameSystem")
         case .light:
-            themeValueLabel.text = LocalizedChatString("ThemeNameLight")
+            themeValueLabel.text = LocalizedDemoString("ThemeNameLight")
         case .dark:
-            themeValueLabel.text = LocalizedChatString("ThemeNameDark")
+            themeValueLabel.text = LocalizedDemoString("ThemeNameDark")
         }
         languageValueLabel.text = DemoLanguageManager.shared.currentLanguageName()
         refreshPrimaryColorPreview()
@@ -473,17 +529,14 @@ final class SettingsViewController: UIViewController {
     }
 
     private func refreshApproveValue() {
-        guard let allowType = allowType else {
-            approveValueLabel.text = ""
-            return
-        }
-        switch allowType {
+        let effective = allowType ?? .needConfirm
+        switch effective {
         case .allowAny:
-            approveValueLabel.text = LocalizedChatString("AllowTypeAcceptOne")
+            approveValueLabel.text = LocalizedDemoString("AllowTypeAcceptOne")
         case .needConfirm:
-            approveValueLabel.text = LocalizedChatString("AllowTypeNeedConfirm")
+            approveValueLabel.text = LocalizedDemoString("AllowTypeNeedConfirm")
         case .denyAny:
-            approveValueLabel.text = LocalizedChatString("AllowTypeDeclineAll")
+            approveValueLabel.text = LocalizedDemoString("AllowTypeDeclineAll")
         }
     }
 
@@ -499,8 +552,8 @@ final class SettingsViewController: UIViewController {
 
     private func refreshReadReceiptDesc() {
         readReceiptDescLabel.text = readReceiptSwitch.isOn
-            ? LocalizedChatString("MessageReadReceiptEnabledDesc")
-            : LocalizedChatString("MessageReadReceiptDisabledDesc")
+            ? LocalizedDemoString("MessageReadReceiptEnabledDesc")
+            : LocalizedDemoString("MessageReadReceiptDisabledDesc")
     }
 
     @objc private func handleProfileTapped() {
@@ -511,9 +564,9 @@ final class SettingsViewController: UIViewController {
 
     @objc private func handleThemeTapped() {
         presentActionSheet(options: [
-            (LocalizedChatString("ThemeNameSystem"), { ThemeState.shared.setThemeMode(.system) }),
-            (LocalizedChatString("ThemeNameLight"), { ThemeState.shared.setThemeMode(.light) }),
-            (LocalizedChatString("ThemeNameDark"), { ThemeState.shared.setThemeMode(.dark) })
+            (LocalizedDemoString("ThemeNameSystem"), { ThemeState.shared.setThemeMode(.system) }),
+            (LocalizedDemoString("ThemeNameLight"), { ThemeState.shared.setThemeMode(.light) }),
+            (LocalizedDemoString("ThemeNameDark"), { ThemeState.shared.setThemeMode(.dark) })
         ]) { [weak self] in
             self?.refreshStaticValues()
         }
@@ -529,9 +582,9 @@ final class SettingsViewController: UIViewController {
 
     @objc private func handleApproveTapped() {
         presentActionSheet(options: [
-            (LocalizedChatString("AllowTypeAcceptOne"), { self.setAllowType(.allowAny) }),
-            (LocalizedChatString("AllowTypeDeclineAll"), { self.setAllowType(.denyAny) }),
-            (LocalizedChatString("AllowTypeNeedConfirm"), { self.setAllowType(.needConfirm) })
+            (LocalizedDemoString("AllowTypeAcceptOne"), { self.setAllowType(.allowAny) }),
+            (LocalizedDemoString("AllowTypeNeedConfirm"), { self.setAllowType(.needConfirm) }),
+            (LocalizedDemoString("AllowTypeDeclineAll"), { self.setAllowType(.denyAny) })
         ])
     }
 
@@ -566,12 +619,25 @@ final class SettingsViewController: UIViewController {
 
     #if !BUILDAPPSTORE
     @objc private func handleCallsTabChanged() {
-        (tabBarController as? HomeTabBarController)?.setCallsTabVisible(callsTabSwitch.isOn)
+        // 自定义 tab 栏不再是 UITabBarController，沿父控制器链找到 HomeTabBarController
+        var ancestor: UIViewController? = parent
+        while let current = ancestor, !(current is HomeTabBarController) {
+            ancestor = current.parent
+        }
+        (ancestor as? HomeTabBarController)?.setCallsTabVisible(callsTabSwitch.isOn)
     }
     #endif
 
+    // 06-14: confirm with the same bottom sheet as 04-03 (exit group) before logging out.
     @objc private func handleLogoutTapped() {
-        DemoLoginManager.shared.logout { _ in }
+        let panel = BottomOptionSheetPanel(
+            options: [BottomOptionSheetPanel.Option(title: LocalizedDemoString("logout"), isDangerous: true)],
+            headerMessage: LocalizedDemoString("DemoLogoutConfirmMessage")
+        ) { _ in
+            DemoLoginManager.shared.logout { _ in }
+        }
+        panel.modalPresentationStyle = .overFullScreen
+        present(panel, animated: false)
     }
 
     private func setAllowType(_ allowType: AllowType) {
@@ -596,7 +662,7 @@ final class SettingsViewController: UIViewController {
 final class ProfileDetailViewController: UIViewController, SystemNavigationBarPage {
     private static let horizontalPadding: CGFloat = 16
 
-    private static let rowVerticalPadding: CGFloat = 12
+    private static let rowVerticalPadding: CGFloat = 16
 
     private static let dividerHeight: CGFloat = 0.5
 
@@ -604,7 +670,7 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
 
     private static let entryTopMargin: CGFloat = 44
 
-    private static let entryRowMinHeight: CGFloat = 48
+    private static let entryRowMinHeight: CGFloat = 56
 
     private static let defaultBirthdayText = "1970-01-01"
 
@@ -648,14 +714,14 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
         let entryContainer = UIStackView()
         entryContainer.axis = .vertical
         entryContainer.spacing = 0
-        entryContainer.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
-        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedChatString("ProfileAccount"), valueLabel: accountValueLabel, showArrow: false, action: nil))
-        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedChatString("ProfileNickname"), valueLabel: nicknameValueLabel, showArrow: true, action: #selector(handleNicknameTapped)))
-        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedChatString("ProfileStatus"), valueLabel: signatureValueLabel, showArrow: true, action: #selector(handleSignatureTapped)))
-        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedChatString("ProfileGender"), valueLabel: genderValueLabel, showArrow: true, action: #selector(handleGenderTapped)))
-        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedChatString("ProfileBirthday"), valueLabel: birthdayValueLabel, showArrow: true, action: #selector(handleBirthdayTapped), showDivider: false))
+        entryContainer.backgroundColor = TUIChatKitTheme.colors.listColorDefault
+        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("ProfileAccount"), valueLabel: accountValueLabel, showArrow: false, action: nil))
+        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("ProfileNickname"), valueLabel: nicknameValueLabel, showArrow: true, action: #selector(handleNicknameTapped)))
+        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("ProfileStatus"), valueLabel: signatureValueLabel, showArrow: true, action: #selector(handleSignatureTapped)))
+        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("ProfileGender"), valueLabel: genderValueLabel, showArrow: true, action: #selector(handleGenderTapped)))
+        entryContainer.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("ProfileBirthday"), valueLabel: birthdayValueLabel, showArrow: true, action: #selector(handleBirthdayTapped), showDivider: false))
         let entryWrapper = UIView()
-        entryWrapper.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
+        entryWrapper.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
         entryWrapper.addSubview(entryContainer)
         entryContainer.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview()
@@ -676,8 +742,8 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
     }
 
     private func setupViewStyle() {
-        view.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
-        title = LocalizedChatString("ProfileDetails")
+        view.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
+        title = LocalizedDemoString("ProfileDetails")
         navigationItem.leftBarButtonItem = BackBarButtonFactory.makeBackBarButtonItem(
             target: self,
             action: #selector(handleBackTapped),
@@ -709,7 +775,7 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
         avatarView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
-        displayNameLabel.font = .systemFont(ofSize: 16)
+        displayNameLabel.font = TUIChatKitTheme.fonts.headline3Semibold
         displayNameLabel.textColor = TUIChatKitTheme.colors.textColorPrimary
         displayNameLabel.textAlignment = .center
         displayNameLabel.numberOfLines = 3
@@ -737,11 +803,11 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
         }
         let titleLabel = UILabel()
         titleLabel.text = title
-        titleLabel.font = .systemFont(ofSize: 16)
-        titleLabel.textColor = colors.textColorSecondary
+        titleLabel.font = TUIChatKitTheme.fonts.fontBody
+        titleLabel.textColor = colors.textColorPrimary
         titleLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
-        valueLabel.font = .systemFont(ofSize: 16)
-        valueLabel.textColor = colors.textColorPrimary
+        valueLabel.font = TUIChatKitTheme.fonts.fontSubBody
+        valueLabel.textColor = colors.textColorSecondary
         valueLabel.lineBreakMode = .byTruncatingTail
         valueLabel.textAlignment = LanguageHelper.isRTL ? .left : .right
         row.addSubview(titleLabel)
@@ -756,6 +822,8 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
         }
         row.snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Self.entryRowMinHeight)
+            // 仅 >= 时高度无上界，内容不足一屏会被拉伸；给出低优先级的期望高度
+            make.height.equalTo(Self.entryRowMinHeight).priority(.high)
         }
         titleLabel.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(Self.horizontalPadding)
@@ -764,7 +832,7 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
             make.bottom.equalToSuperview().offset(-Self.rowVerticalPadding)
         }
         if showArrow {
-            let arrowImageView = UIImageView(image: UIImage(systemName: "chevron.right"))
+            let arrowImageView = UIImageView(image: UIImage(named: "demo_ic_me_arrow")?.withRenderingMode(.alwaysTemplate))
             arrowImageView.tintColor = colors.textColorTertiary
             arrowImageView.contentMode = .scaleAspectFit
             arrowImageView.setContentHuggingPriority(.required, for: .horizontal)
@@ -800,11 +868,11 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
         signatureValueLabel.text = userInfo?.selfSignature ?? ""
         switch userInfo?.gender {
         case .male:
-            genderValueLabel.text = LocalizedChatString("Male")
+            genderValueLabel.text = LocalizedDemoString("Male")
         case .female:
-            genderValueLabel.text = LocalizedChatString("Female")
+            genderValueLabel.text = LocalizedDemoString("Female")
         default:
-            genderValueLabel.text = LocalizedChatString("GenderSecret")
+            genderValueLabel.text = LocalizedDemoString("GenderSecret")
         }
         birthdayValueLabel.text = Self.birthdayDisplayText(userInfo?.birthday)
     }
@@ -858,12 +926,10 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
 
     @objc private func handleNicknameTapped() {
         presentTextEditDialog(
-            title: LocalizedChatString("ProfileEditName"),
+            title: LocalizedDemoString("ProfileEditName"),
             currentText: LoginStore.shared.state.value.loginUserInfo?.nickname ?? ""
         ) { newNickname in
-            let trimmed = newNickname.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty,
-                  let userID = LoginStore.shared.state.value.loginUserInfo?.userID else { return }
+            guard let userID = LoginStore.shared.state.value.loginUserInfo?.userID else { return }
             let user = UserProfile(userID: userID, nickname: newNickname)
             LoginStore.shared.setSelfInfo(userProfile: user, completion: nil)
         }
@@ -871,7 +937,7 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
 
     @objc private func handleSignatureTapped() {
         presentTextEditDialog(
-            title: LocalizedChatString("ProfileEditSignture"),
+            title: LocalizedDemoString("ProfileEditSignture"),
             currentText: LoginStore.shared.state.value.loginUserInfo?.selfSignature ?? ""
         ) { newSignature in
             guard let userID = LoginStore.shared.state.value.loginUserInfo?.userID else { return }
@@ -883,9 +949,9 @@ final class ProfileDetailViewController: UIViewController, SystemNavigationBarPa
 
     @objc private func handleGenderTapped() {
         let options: [(String, () -> Void)] = [
-            (LocalizedChatString("Male"), { self.updateGender(.male) }),
-            (LocalizedChatString("Female"), { self.updateGender(.female) }),
-            (LocalizedChatString("GenderSecret"), { self.updateGender(.unknown) })
+            (LocalizedDemoString("Male"), { self.updateGender(.male) }),
+            (LocalizedDemoString("Female"), { self.updateGender(.female) }),
+            (LocalizedDemoString("GenderSecret"), { self.updateGender(.unknown) })
         ]
         let panel = BottomOptionSheetPanel(options: options.map { BottomOptionSheetPanel.Option(title: $0.0) }) { selectedIndex in
             options[selectedIndex].1()
@@ -938,9 +1004,9 @@ private final class BirthdayPickerViewController: UIViewController {
 
     private let panelView = UIView()
 
-    private let cancelButton = UIButton(type: .custom)
+    private let cancelButton = ExpandedHitButton(type: .custom)
 
-    private let saveButton = UIButton(type: .custom)
+    private let saveButton = ExpandedHitButton(type: .custom)
 
     private let datePicker = UIDatePicker()
 
@@ -959,12 +1025,12 @@ private final class BirthdayPickerViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         let colors = TUIChatKitTheme.colors
-        backgroundDimView.backgroundColor = UIColor.black.withAlphaComponent(0.4)
-        panelView.backgroundColor = colors.bgColorOperate
+        backgroundDimView.backgroundColor = TUIChatKitTheme.colors.bgColorMask
+        panelView.backgroundColor = colors.listColorDefault
         panelView.layer.cornerRadius = Self.panelCornerRadius
-        cancelButton.setTitle(LocalizedChatString("Cancel"), for: .normal)
+        cancelButton.setTitle(LocalizedDemoString("Cancel"), for: .normal)
         cancelButton.setTitleColor(colors.textColorLink, for: .normal)
-        saveButton.setTitle(LocalizedChatString("Save"), for: .normal)
+        saveButton.setTitle(LocalizedDemoString("Save"), for: .normal)
         saveButton.setTitleColor(colors.textColorLink, for: .normal)
         datePicker.datePickerMode = .date
         datePicker.preferredDatePickerStyle = .wheels
@@ -1035,7 +1101,11 @@ private final class AvatarPickerPanel: UIViewController {
 
     private let titleLabel = UILabel()
 
-    private let closeButton = UIButton(type: .custom)
+    private let closeButton: ExpandedHitButton = {
+        let button = ExpandedHitButton(type: .custom)
+        button.hitAreaExpansion = 6
+        return button
+    }()
 
     private var collectionView: UICollectionView!
 
@@ -1052,13 +1122,13 @@ private final class AvatarPickerPanel: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = UIColor.black.withAlphaComponent(0.4)
-        panelView.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = TUIChatKitTheme.colors.bgColorMask
+        panelView.backgroundColor = colors.listColorDefault
         panelView.layer.cornerRadius = Self.panelCornerRadius
         panelView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         panelView.clipsToBounds = true
-        titleLabel.text = LocalizedChatString("ChooseAvatar")
-        titleLabel.font = .systemFont(ofSize: 16, weight: .bold)
+        titleLabel.text = LocalizedDemoString("ChooseAvatar")
+        titleLabel.font = TUIChatKitTheme.fonts.body5Semibold
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
         closeButton.setTitle("✕", for: .normal)
@@ -1180,19 +1250,19 @@ final class AboutViewController: UIViewController {
 
     private static let icpBeianURL = "https://beian.miit.gov.cn"
 
-    private static let headerHeight: CGFloat = 56
+    private static let headerHeight: CGFloat = TUIChatKitTheme.metrics.navBarH
 
     private static let horizontalPadding: CGFloat = 16
 
-    private static let rowVerticalPadding: CGFloat = 12
+    private static let rowVerticalPadding: CGFloat = 16
 
     private static let dividerHeight: CGFloat = 0.5
 
     private static let groupSpacerHeight: CGFloat = 10
 
-    private static let entryRowMinHeight: CGFloat = 48
+    private static let entryRowMinHeight: CGFloat = 56
 
-    private let backButton = UIButton(type: .custom)
+    private let backButton = ExpandedHitButton(type: .custom)
 
     private let titleLabel = UILabel()
 
@@ -1227,26 +1297,26 @@ final class AboutViewController: UIViewController {
         }
 
         let spacer = UIView()
-        spacer.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
+        spacer.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
         spacer.snp.makeConstraints { make in
             make.height.equalTo(Self.groupSpacerHeight)
         }
 
         contentStack.axis = .vertical
         contentStack.spacing = 0
-        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedChatString("AboutSDKVersion"), value: V2TIMManager.sharedInstance().getVersion(), showArrow: false, url: nil))
+        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("AboutSDKVersion"), value: V2TIMManager.sharedInstance().getVersion(), showArrow: false, url: nil))
         contentStack.addArrangedSubview(makeDivider())
-        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedChatString("AboutPrivacyRegulations"), value: "", showArrow: true, url: Self.privacyURL))
+        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("AboutPrivacyRegulations"), value: "", showArrow: true, url: Self.privacyURL))
         contentStack.addArrangedSubview(makeDivider())
-        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedChatString("AboutUserAgreement"), value: "", showArrow: true, url: Self.userAgreementURL))
+        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("AboutUserAgreement"), value: "", showArrow: true, url: Self.userAgreementURL))
         contentStack.addArrangedSubview(makeDivider())
-        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedChatString("AboutDisclaimer"), value: "", showArrow: true, url: nil, isDisclaimer: true))
+        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("AboutDisclaimer"), value: "", showArrow: true, url: nil, isDisclaimer: true))
         contentStack.addArrangedSubview(makeDivider())
-        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedChatString("AboutPersonalInformationCollectionList"), value: "", showArrow: true, url: Self.personalInformationURL))
+        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("AboutPersonalInformationCollectionList"), value: "", showArrow: true, url: Self.personalInformationURL))
         contentStack.addArrangedSubview(makeDivider())
-        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedChatString("About3PartySharingList"), value: "", showArrow: true, url: Self.thirdPartySharingURL))
+        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("About3PartySharingList"), value: "", showArrow: true, url: Self.thirdPartySharingURL))
         contentStack.addArrangedSubview(makeDivider())
-        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedChatString("AboutContactUs"), value: "", showArrow: true, url: Self.contactUsURL))
+        contentStack.addArrangedSubview(makeInfoRow(title: LocalizedDemoString("AboutContactUs"), value: "", showArrow: true, url: Self.contactUsURL))
 
         footerStack.axis = .vertical
         footerStack.spacing = 10
@@ -1254,15 +1324,15 @@ final class AboutViewController: UIViewController {
         let icpButton = UIButton(type: .custom)
         icpButton.setTitle("ICP备案号：粤B2-20090059-2674A >", for: .normal)
         icpButton.setTitleColor(TUIChatKitTheme.colors.textColorTertiary, for: .normal)
-        icpButton.titleLabel?.font = .systemFont(ofSize: 12)
+        icpButton.titleLabel?.font = TUIChatKitTheme.fonts.fontCaption
         icpButton.addTarget(self, action: #selector(handleICPTapped), for: .touchUpInside)
         let copyrightLineOne = UILabel()
         copyrightLineOne.text = "腾讯公司 版权所有"
-        copyrightLineOne.font = .systemFont(ofSize: 12)
+        copyrightLineOne.font = TUIChatKitTheme.fonts.fontCaption
         copyrightLineOne.textColor = TUIChatKitTheme.colors.textColorTertiary
         let copyrightLineTwo = UILabel()
         copyrightLineTwo.text = "Copyright © 2020-2024 Tencent. All Rights Reserved."
-        copyrightLineTwo.font = .systemFont(ofSize: 12)
+        copyrightLineTwo.font = TUIChatKitTheme.fonts.fontCaption
         copyrightLineTwo.textColor = TUIChatKitTheme.colors.textColorTertiary
         footerStack.addArrangedSubview(icpButton)
         footerStack.addArrangedSubview(copyrightLineOne)
@@ -1289,9 +1359,9 @@ final class AboutViewController: UIViewController {
     private func activateConstraints() {}
 
     private func setupViewStyle() {
-        view.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
-        titleLabel.text = LocalizedChatString("AboutTencentIM")
-        titleLabel.font = .systemFont(ofSize: 16, weight: .medium)
+        view.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
+        titleLabel.text = LocalizedDemoString("AboutTencentIM")
+        titleLabel.font = TUIChatKitTheme.fonts.fontNavTitle
         titleLabel.textColor = TUIChatKitTheme.colors.textColorPrimary
         let backImage = AtomicXChatResources.image(named: "contact_info_back")?.withRenderingMode(.alwaysTemplate)
             ?? UIImage(systemName: "chevron.left")?.withRenderingMode(.alwaysTemplate)
@@ -1303,14 +1373,16 @@ final class AboutViewController: UIViewController {
     private func makeInfoRow(title: String, value: String, showArrow: Bool, url: String?, isDisclaimer: Bool = false) -> UIView {
         let colors = TUIChatKitTheme.colors
         let row = UIControl()
-        row.backgroundColor = colors.bgColorOperate
+        row.backgroundColor = colors.listColorDefault
         let titleLabel = UILabel()
         titleLabel.text = title
-        titleLabel.font = .systemFont(ofSize: 16)
-        titleLabel.textColor = colors.textColorSecondary
+        titleLabel.font = TUIChatKitTheme.fonts.fontBody
+        titleLabel.textColor = colors.textColorPrimary
         titleLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         row.snp.makeConstraints { make in
             make.height.greaterThanOrEqualTo(Self.entryRowMinHeight)
+            // 仅 >= 时高度无上界，内容不足一屏会被拉伸；给出低优先级的期望高度
+            make.height.equalTo(Self.entryRowMinHeight).priority(.high)
         }
         row.addSubview(titleLabel)
         titleLabel.snp.makeConstraints { make in
@@ -1335,8 +1407,8 @@ final class AboutViewController: UIViewController {
         if !value.isEmpty {
             let valueLabel = UILabel()
             valueLabel.text = value
-            valueLabel.font = .systemFont(ofSize: 16)
-            valueLabel.textColor = colors.textColorPrimary
+            valueLabel.font = TUIChatKitTheme.fonts.fontSubBody
+            valueLabel.textColor = colors.textColorSecondary
             row.addSubview(valueLabel)
             valueLabel.snp.makeConstraints { make in
                 make.leading.greaterThanOrEqualTo(titleLabel.snp.trailing).offset(Self.horizontalPadding)
@@ -1379,13 +1451,11 @@ final class AboutViewController: UIViewController {
 
 
     @objc private func handleDisclaimerTapped() {
-        let alert = UIAlertController(
-            title: LocalizedChatString("AboutDisclaimer"),
-            message: LocalizedChatString("AboutDisclaimerText"),
-            preferredStyle: .alert
+        WindowAlertManager.shared.showAlert(
+            title: LocalizedDemoString("AboutDisclaimer"),
+            message: LocalizedDemoString("AboutDisclaimerText"),
+            confirmText: LocalizedDemoString("Accept")
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Accept"), style: .destructive))
-        present(alert, animated: true)
     }
 }
 
@@ -1434,19 +1504,14 @@ final class GradientSliderBarView: UIView {
 
     var onProgressChanged: ((CGFloat) -> Void)?
 
-    private let sliderGradientLayer = CAGradientLayer()
-
     private var gradientColors: [UIColor] = [.black, .white] {
-        didSet { applyGradientColors() }
+        didSet { setNeedsDisplay() }
     }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isOpaque = false
         semanticContentAttribute = .forceLeftToRight
-        sliderGradientLayer.startPoint = CGPoint(x: 0, y: 0.5)
-        sliderGradientLayer.endPoint = CGPoint(x: 1, y: 0.5)
-        layer.addSublayer(sliderGradientLayer)
     }
 
     required init?(coder: NSCoder) {
@@ -1464,15 +1529,14 @@ final class GradientSliderBarView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let trackRect = trackRectForLayout()
-        sliderGradientLayer.frame = trackRect
-        sliderGradientLayer.cornerRadius = trackRect.height / 2
         setNeedsDisplay()
     }
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
         let trackRect = trackRectForLayout()
+        guard trackRect.width > 0, trackRect.height > 0 else { return }
+        drawTrack(in: context, rect: trackRect)
         let thumbRadius = trackRect.height / 2
         let usableWidth = max(trackRect.width - thumbRadius * 2, 0)
         let thumbX = trackRect.minX + thumbRadius + progress * usableWidth
@@ -1517,14 +1581,28 @@ final class GradientSliderBarView: UIView {
         return CGRect(x: 0, y: Self.shadowPadding, width: bounds.width, height: bounds.height - Self.shadowPadding * 2)
     }
 
-    private func applyGradientColors() {
-        sliderGradientLayer.colors = gradientColors.map { $0.cgColor }
-        setNeedsDisplay()
+    private func drawTrack(in context: CGContext, rect: CGRect) {
+        let colors = gradientColors.map { $0.resolvedColor(with: traitCollection).cgColor }
+        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: nil) else { return }
+        context.saveGState()
+        context.addPath(UIBezierPath(roundedRect: rect, cornerRadius: rect.height / 2).cgPath)
+        context.clip()
+        context.drawLinearGradient(
+            gradient,
+            start: CGPoint(x: rect.minX, y: rect.midY),
+            end: CGPoint(x: rect.maxX, y: rect.midY),
+            options: []
+        )
+        context.restoreGState()
     }
 }
 
 final class PrimaryColorPickerViewController: UIViewController {
-    static let defaultPrimaryHex = "#1C66E5"
+    static let defaultPrimaryHex = ThemeColorPresets.defaultPrimaryHex
+
+    private static let presetSwatchSize: CGFloat = 32
+
+    private static let presetRowBottomSpacing: CGFloat = 16
 
     private static let contentPadding: CGFloat = 16
 
@@ -1568,8 +1646,15 @@ final class PrimaryColorPickerViewController: UIViewController {
 
     private let brightnessBar = GradientSliderBarView()
 
+    /// Exact preset hex while the color comes from a preset; cleared as soon as a slider moves,
+    /// so confirming a preset persists its hex unchanged (HSB round-trips may shift it by one).
+    private var selectedPresetHex: String?
+
+    private var presetCheckViews: [String: UIImageView] = [:]
+
     init(selectedHex: String, onColorSelected: @escaping (String) -> Void) {
         self.onColorSelected = onColorSelected
+        self.selectedPresetHex = ThemeColorPresets.preset(forPrimaryHex: selectedHex)?.primaryHex
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .overFullScreen
         modalTransitionStyle = .crossDissolve
@@ -1592,7 +1677,7 @@ final class PrimaryColorPickerViewController: UIViewController {
 
     private func constructViewHierarchy() {
         let dimView = UIControl()
-        dimView.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+        dimView.backgroundColor = TUIChatKitTheme.colors.bgColorMask
         dimView.addTarget(self, action: #selector(handleCancelTapped), for: .touchUpInside)
         view.addSubview(dimView)
         dimView.snp.makeConstraints { make in
@@ -1619,12 +1704,16 @@ final class PrimaryColorPickerViewController: UIViewController {
         }
 
         let titleLabel = UILabel()
-        titleLabel.text = LocalizedChatString("SelectThemeColorTitle")
-        titleLabel.font = .systemFont(ofSize: 16, weight: .bold)
+        titleLabel.text = LocalizedDemoString("SelectThemeColorTitle")
+        titleLabel.font = TUIChatKitTheme.fonts.body5Semibold
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
         stack.addArrangedSubview(titleLabel)
         stack.setCustomSpacing(Self.titleBottomSpacing, after: titleLabel)
+
+        let presetRow = makePresetRow()
+        stack.addArrangedSubview(presetRow)
+        stack.setCustomSpacing(Self.presetRowBottomSpacing, after: presetRow)
 
         previewView.layer.cornerRadius = Self.previewSize / 2
         previewView.layer.borderWidth = 1.5
@@ -1639,22 +1728,22 @@ final class PrimaryColorPickerViewController: UIViewController {
         stack.addArrangedSubview(previewContainer)
         stack.setCustomSpacing(Self.previewBottomSpacing, after: previewContainer)
 
-        hexLabel.font = .systemFont(ofSize: 13)
+        hexLabel.font = TUIChatKitTheme.fonts.fontTip
         hexLabel.textColor = colors.textColorSecondary
         hexLabel.textAlignment = .center
         stack.addArrangedSubview(hexLabel)
         stack.setCustomSpacing(Self.hexBottomSpacing, after: hexLabel)
 
-        addLabeledSlider(stack: stack, title: LocalizedChatString("ThemeColorHue"), bar: hueBar)
-        addLabeledSlider(stack: stack, title: LocalizedChatString("ThemeColorSaturation"), bar: saturationBar)
-        addLabeledSlider(stack: stack, title: LocalizedChatString("ThemeColorBrightness"), bar: brightnessBar, last: true)
+        addLabeledSlider(stack: stack, title: LocalizedDemoString("ThemeColorHue"), bar: hueBar)
+        addLabeledSlider(stack: stack, title: LocalizedDemoString("ThemeColorSaturation"), bar: saturationBar)
+        addLabeledSlider(stack: stack, title: LocalizedDemoString("ThemeColorBrightness"), bar: brightnessBar, last: true)
 
         let buttonRow = UIStackView()
         buttonRow.axis = .horizontal
         buttonRow.alignment = .center
-        let resetButton = makeButton(title: LocalizedChatString("ThemeColorReset"), color: colors.textColorSecondary, bold: false, action: #selector(handleResetTapped))
-        let cancelButton = makeButton(title: LocalizedChatString("Cancel"), color: colors.textColorSecondary, bold: false, action: #selector(handleCancelTapped))
-        let confirmButton = makeButton(title: LocalizedChatString("Confirm"), color: colors.textColorLink, bold: true, action: #selector(handleConfirmTapped))
+        let resetButton = makeButton(title: LocalizedDemoString("ThemeColorReset"), color: colors.textColorSecondary, bold: false, action: #selector(handleResetTapped))
+        let cancelButton = makeButton(title: LocalizedDemoString("Cancel"), color: colors.textColorSecondary, bold: false, action: #selector(handleCancelTapped))
+        let confirmButton = makeButton(title: LocalizedDemoString("Confirm"), color: colors.textColorLink, bold: true, action: #selector(handleConfirmTapped))
         let spacer = UIView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         buttonRow.addArrangedSubview(resetButton)
@@ -1668,10 +1757,78 @@ final class PrimaryColorPickerViewController: UIViewController {
         brightnessBar.progress = brightness
     }
 
+    private func makePresetRow() -> UIView {
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.distribution = .fillEqually
+        for preset in ThemeColorPresets.all {
+            let item = UIControl()
+            let swatch = UIView()
+            swatch.backgroundColor = UIColor(demoHex: preset.primaryHex)
+            swatch.layer.cornerRadius = Self.presetSwatchSize / 2
+            swatch.isUserInteractionEnabled = false
+            let check = UIImageView(image: UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)))
+            check.tintColor = .white
+            check.isUserInteractionEnabled = false
+            let nameLabel = UILabel()
+            nameLabel.text = preset.localizedName
+            nameLabel.font = TUIChatKitTheme.fonts.fontTag
+            nameLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
+            nameLabel.textAlignment = .center
+            nameLabel.adjustsFontSizeToFitWidth = true
+            nameLabel.minimumScaleFactor = 0.7
+            item.addSubview(swatch)
+            swatch.addSubview(check)
+            item.addSubview(nameLabel)
+            swatch.snp.makeConstraints { make in
+                make.top.centerX.equalToSuperview()
+                make.width.height.equalTo(Self.presetSwatchSize)
+            }
+            check.snp.makeConstraints { make in
+                make.center.equalToSuperview()
+            }
+            nameLabel.snp.makeConstraints { make in
+                make.top.equalTo(swatch.snp.bottom).offset(4)
+                make.leading.trailing.bottom.equalToSuperview()
+            }
+            let hex = preset.primaryHex
+            item.addAction(UIAction { [weak self] _ in self?.selectPreset(hex) }, for: .touchUpInside)
+            presetCheckViews[hex] = check
+            row.addArrangedSubview(item)
+        }
+        refreshPresetChecks()
+        return row
+    }
+
+    private func selectPreset(_ hex: String) {
+        UIColor(demoHex: hex).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: nil)
+        hue *= 360
+        hueBar.progress = hue / 360
+        saturationBar.progress = saturation
+        brightnessBar.progress = brightness
+        selectedPresetHex = hex
+        refreshDependentBars()
+        notifyPreviewChanged()
+        refreshPresetChecks()
+    }
+
+    private func clearPresetSelection() {
+        guard selectedPresetHex != nil else { return }
+        selectedPresetHex = nil
+        hexLabel.text = currentColor().demoHexString
+        refreshPresetChecks()
+    }
+
+    private func refreshPresetChecks() {
+        for (hex, check) in presetCheckViews {
+            check.isHidden = hex != selectedPresetHex
+        }
+    }
+
     private func addLabeledSlider(stack: UIStackView, title: String, bar: GradientSliderBarView, last: Bool = false) {
         let label = UILabel()
         label.text = title
-        label.font = .systemFont(ofSize: 11)
+        label.font = TUIChatKitTheme.fonts.fontTag
         label.textColor = TUIChatKitTheme.colors.textColorSecondary
         stack.addArrangedSubview(label)
         stack.setCustomSpacing(4, after: label)
@@ -1683,7 +1840,7 @@ final class PrimaryColorPickerViewController: UIViewController {
         let button = UIButton(type: .custom)
         button.setTitle(title, for: .normal)
         button.setTitleColor(color, for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: 16, weight: bold ? .bold : .regular)
+        button.titleLabel?.font = bold ? TUIChatKitTheme.fonts.body5Semibold : TUIChatKitTheme.fonts.fontBody
         button.addTarget(self, action: action, for: .touchUpInside)
         button.snp.makeConstraints { make in
             make.width.greaterThanOrEqualTo(Self.buttonMinWidth)
@@ -1697,18 +1854,21 @@ final class PrimaryColorPickerViewController: UIViewController {
         hueBar.onProgressChanged = { [weak self] progress in
             guard let self = self else { return }
             self.hue = progress * 360
+            self.clearPresetSelection()
             self.refreshDependentBars()
             self.notifyPreviewChanged()
         }
         saturationBar.onProgressChanged = { [weak self] progress in
             guard let self = self else { return }
             self.saturation = progress
+            self.clearPresetSelection()
             self.brightnessBar.setGradientColors(self.brightnessGradientColors())
             self.notifyPreviewChanged()
         }
         brightnessBar.onProgressChanged = { [weak self] progress in
             guard let self = self else { return }
             self.brightness = progress
+            self.clearPresetSelection()
             self.saturationBar.setGradientColors(self.saturationGradientColors())
             self.notifyPreviewChanged()
         }
@@ -1744,20 +1904,14 @@ final class PrimaryColorPickerViewController: UIViewController {
     private func notifyPreviewChanged() {
         let color = currentColor()
         previewView.backgroundColor = color
-        hexLabel.text = color.demoHexString
+        hexLabel.text = selectedPresetHex ?? color.demoHexString
         hueBar.thumbColor = color
         saturationBar.thumbColor = color
         brightnessBar.thumbColor = color
     }
 
     @objc private func handleResetTapped() {
-        UIColor(demoHex: Self.defaultPrimaryHex).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: nil)
-        hue *= 360
-        hueBar.progress = hue / 360
-        saturationBar.progress = saturation
-        brightnessBar.progress = brightness
-        refreshDependentBars()
-        notifyPreviewChanged()
+        selectPreset(Self.defaultPrimaryHex)
     }
 
     @objc private func handleCancelTapped() {
@@ -1765,7 +1919,7 @@ final class PrimaryColorPickerViewController: UIViewController {
     }
 
     @objc private func handleConfirmTapped() {
-        onColorSelected(currentColor().demoHexString)
+        onColorSelected(selectedPresetHex ?? currentColor().demoHexString)
         dismiss(animated: true)
     }
 }

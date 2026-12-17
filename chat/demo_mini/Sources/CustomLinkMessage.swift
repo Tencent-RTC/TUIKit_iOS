@@ -46,7 +46,7 @@ enum CustomLinkMessageRegistrar {
 // MARK: - 发送自定义消息
 
 func sendCustomLinkMessage(conversationID: String) {
-    let text = LocalizedChatString("DemoChatCustomMessageContent")
+    let text = LocalizedDemoString("DemoChatCustomMessageContent")
     let payload: [String: Any] = [
         "businessID": CustomLinkMessage.businessID,
         "text": text,
@@ -92,8 +92,13 @@ final class CustomLinkMessageContentView: UIView, MessageContentView {
         let link = linkMessage?.link?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         linkURL = URL(string: link)
         linkLabel.isHidden = link.isEmpty
-        linkLabel.text = LocalizedChatString("DemoChatCustomMessageViewDetails")
-        linkLabel.textColor = colors.textColorLink
+        linkLabel.attributedText = NSAttributedString(
+            string: LocalizedDemoString("DemoChatCustomMessageViewDetails"),
+            attributes: [
+                .foregroundColor: message.isSentBySelf ? colors.textColorAntiPrimary : colors.textColorLink,
+                .underlineStyle: message.isSentBySelf ? NSUnderlineStyle.single.rawValue : 0
+            ]
+        )
 
         isUserInteractionEnabled = !link.isEmpty && !context.isMultiSelectMode
     }

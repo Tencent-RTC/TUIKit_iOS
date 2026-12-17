@@ -2,6 +2,7 @@ import AtomicXCore
 import TUIChatKit
 import Combine
 import UIKit
+import TUIRoomKit
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -9,14 +10,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     private static let welcomeMessageDelay: TimeInterval = 1
 
-
     private var cancellables = Set<AnyCancellable>()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         setupAppConfiguration()
         CustomLinkMessageManager.register()
+        ChatRoomEventSubscriber.shared.ensureSubscribed()
         CustomerServiceManager.registerSummary()
         setupLoginObserver()
+        if application.applicationState == .background && AutoLoginViewController.hasSavedCredentials {
+            DemoLoginManager.shared.autoLoginIfNeeded()
+        }
 
         return true
     }
@@ -28,8 +32,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 
 
-
-
+    static var pushAccountID: String? {
+        if let userID = LoginStore.shared.state.value.loginUserInfo?.userID, !userID.isEmpty { return userID }
+        return UserDefaults.standard.string(forKey: "LoginUser").flatMap { $0.isEmpty ? nil : $0 }
+    }
 
 
 
@@ -51,10 +57,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     private func scheduleWelcomeMessage() {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.welcomeMessageDelay) {
             let inputStore = MessageInputStore.create(conversationID: Self.administratorConversationID)
-            let payload = TextSendMessagePayload(text: LocalizedChatString("DemoWelcomeMessage"))
+            let payload = TextSendMessagePayload(text: LocalizedDemoString("DemoWelcomeMessage"))
             inputStore.sendMessage(payload: .text(payload), option: nil, completion: nil)
         }
     }
+
+
 
 
 

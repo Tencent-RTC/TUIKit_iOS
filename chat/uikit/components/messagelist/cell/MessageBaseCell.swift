@@ -20,7 +20,7 @@ final class MessageBaseCell: UITableViewCell {
 
     var onBubbleLongPress: ((MessageInfo, CGRect) -> Void)?
 
-    var onReactionBarTap: ((MessageInfo) -> Void)?
+    var onReactionEmojiTap: ((MessageInfo, MessageReaction) -> Void)?
 
     var onAuxiliaryTextLongPress: ((MessageInfo, String, CGRect) -> Void)?
 
@@ -34,39 +34,27 @@ final class MessageBaseCell: UITableViewCell {
 
     private static let checkboxMarginEnd = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let statusIconSize: CGFloat = 14
+    private static let statusIconSize: CGFloat = 20
 
     private static let sendingIndicatorScale: CGFloat = 0.6
 
     private static let statusSlotGap = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let timeVerticalMargin = CGFloat(SpacingScheme.contentSpacing)
+    private static let timeVerticalMargin = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let nicknameBottomMargin = CGFloat(SpacingScheme.iconTextSpacing)
 
     private static let bubbleMinHeight: CGFloat = 40
 
-    private static let reactionBarTopInset: CGFloat = 2
+    private static let reactionBarTopInset = CGFloat(SpacingScheme.iconTextSpacing)
 
-    private static let reactionBarBottomInset: CGFloat = 6
+    private static let readReceiptCompressionPriority = UILayoutPriority(900)
 
-    private static let reactionBarHorizontalInset = CGFloat(SpacingScheme.smallSpacing)
+    private static let bubbleStatusReservePriority = ConstraintPriority(950)
 
-    private static let reactionBarCardTopInset = CGFloat(SpacingScheme.iconTextSpacing)
+    private static let auxiliaryTextTopInset = CGFloat(SpacingScheme.iconTextSpacing)
 
-    private static let reactionBarCardBottomInset: CGFloat = 10
-
-    private static let reactionBarCardHorizontalInset = CGFloat(SpacingScheme.iconIconSpacing)
-
-    private static let reactionBarMediaTopInset: CGFloat = 6
-
-    private static let mediaBubblePadding = CGFloat(SpacingScheme.iconTextSpacing)
-
-    private static let mergedCardBorderWidth: CGFloat = 1
-
-    private static let auxiliaryTextTopInset: CGFloat = 6
-
-    private static let auxiliaryAudioTopInset: CGFloat = 10
+    private static let auxiliaryAudioTopInset = CGFloat(SpacingScheme.iconTextSpacing)
 
     private static let violationTopInset: CGFloat = 2
 
@@ -88,6 +76,10 @@ final class MessageBaseCell: UITableViewCell {
 
     private var lastContext: MessageContentContext?
 
+    private var isMultiSelectModeActive = false
+
+    private var reactionUsersProvider: ((MessageInfo, MessageReaction) -> [UserProfile])?
+
     private var normalBubbleColor: UIColor?
 
     private var activeBubbleAppearance: MessageBubbleAppearance?
@@ -95,8 +87,6 @@ final class MessageBaseCell: UITableViewCell {
     private var bubbleMinWidthConstraint: NSLayoutConstraint?
 
     private var bubbleMinHeightConstraint: NSLayoutConstraint?
-
-    private var reactionBarMinWidthConstraint: Constraint?
 
     private var highlightGeneration = 0
 
@@ -122,6 +112,10 @@ final class MessageBaseCell: UITableViewCell {
 
     private let contentContainer = MessageBubbleContainerView()
 
+    private let bubbleTailView = MessageBubbleTailView()
+
+    private let statusMarkLabel = UILabel()
+
     private let highlightOverlayView = UIView()
 
     private let readReceiptLabel = UILabel()
@@ -131,6 +125,11 @@ final class MessageBaseCell: UITableViewCell {
     private let auxiliaryTextBubbleView = MessageAuxiliaryTextBubbleView()
 
     private let violationLabel = UILabel()
+
+    private var isFilePayload: Bool {
+        guard let payload = message?.messagePayload, case .file = payload else { return false }
+        return true
+    }
 
     private var isMediaPayload: Bool {
         guard let payload = message?.messagePayload else { return false }
@@ -146,10 +145,6 @@ final class MessageBaseCell: UITableViewCell {
         guard let payload = message?.messagePayload else { return false }
         if case .merged = payload { return true }
         return false
-    }
-
-    private var shouldWrapMediaInBubble: Bool {
-        return isMediaPayload && !reactionBar.isHidden
     }
 
     // MARK: - Init
@@ -174,9 +169,14 @@ final class MessageBaseCell: UITableViewCell {
                    context: MessageContentContext,
                    isMultiSelectMode: Bool,
                    isSelected: Bool,
-                   auxiliaryTextState: AuxiliaryTextDisplayState = .hidden) {
+                   auxiliaryTextState: AuxiliaryTextDisplayState = .hidden,
+                   reactionUsersProvider: ((MessageInfo, MessageReaction) -> [UserProfile])? = nil,
+                   onReactionEmojiTap: ((MessageInfo, MessageReaction) -> Void)? = nil) {
         self.message = message
         self.lastContext = context
+        self.isMultiSelectModeActive = isMultiSelectMode
+        self.reactionUsersProvider = reactionUsersProvider
+        self.onReactionEmojiTap = onReactionEmojiTap
         auxiliaryTextBubbleView.bubbleMaxWidthRatio = context.config._bubbleMaxWidthRatio
         installContentViewIfNeeded(kind: contentKind)
         contentView0?.bind(message: message, context: context)
@@ -200,9 +200,17 @@ final class MessageBaseCell: UITableViewCell {
                       multiSelect: isMultiSelectMode)
     }
 
+    var isMultiSelectCheckboxVisible: Bool {
+        return !checkboxView.isHidden
+    }
+
     func updateMultiSelectState(isMultiSelectMode: Bool, isSelected: Bool) {
         guard let context = lastContext else { return }
+        isMultiSelectModeActive = isMultiSelectMode
         applyCheckbox(isMultiSelectMode: isMultiSelectMode, isSelected: isSelected)
+        if let message = message {
+            applyReaction(message: message, context: context)
+        }
         rebuildLayout(context: context,
                       showAvatar: shouldShowAvatar(context: context),
                       showNickname: !nicknameLabel.isHidden,
@@ -217,7 +225,7 @@ final class MessageBaseCell: UITableViewCell {
                       showAvatar: shouldShowAvatar(context: context),
                       showNickname: !nicknameLabel.isHidden,
                       showStatus: !statusImageView.isHidden || sendingIndicator.isAnimating || !readReceiptLabel.isHidden,
-                      multiSelect: false)
+                      multiSelect: !checkboxView.isHidden)
     }
 
     func updateReaction(message: MessageInfo) {
@@ -264,6 +272,7 @@ final class MessageBaseCell: UITableViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        contentView0?.unbind()
         timeLabel.text = nil
         nicknameLabel.text = nil
         detailTimeLabel.text = nil
@@ -276,12 +285,14 @@ final class MessageBaseCell: UITableViewCell {
         auxiliaryTextBubbleView.isHidden = true
         auxiliaryTextBubbleView.reset()
         reactionBar.isHidden = true
+        isMultiSelectModeActive = false
+        reactionUsersProvider = nil
         onAvatarTap = nil
         onAvatarLongPress = nil
         onResendRequested = nil
         onQuotePreviewTap = nil
         onBubbleLongPress = nil
-        onReactionBarTap = nil
+        onReactionEmojiTap = nil
         onAuxiliaryTextLongPress = nil
         onReadReceiptTap = nil
         highlightGeneration += 1
@@ -304,9 +315,14 @@ final class MessageBaseCell: UITableViewCell {
         bodyContainer.addSubview(auxiliaryTextBubbleView)
         bubbleColumn.addSubview(quoteView)
         bubbleColumn.addSubview(contentContainer)
+        bubbleColumn.addSubview(bubbleTailView)
+        statusImageView.addSubview(statusMarkLabel)
+        statusMarkLabel.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+        }
         bodyContainer.addSubview(violationLabel)
 
-        contentContainer.addSubview(reactionBar)
+        bodyContainer.addSubview(reactionBar)
         highlightOverlayView.isUserInteractionEnabled = false
         contentContainer.addSubview(highlightOverlayView)
         highlightOverlayView.snp.makeConstraints { make in
@@ -318,20 +334,31 @@ final class MessageBaseCell: UITableViewCell {
         backgroundColor = .clear
         contentView.backgroundColor = .clear
         timeLabel.textAlignment = .center
-        timeLabel.font = FontScheme.caption2Regular
-        timeLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
-        nicknameLabel.font = FontScheme.caption3Regular
+        timeLabel.font = FontScheme.fontTip
+        timeLabel.textColor = TUIChatKitTheme.colors.textColorSummary
+        nicknameLabel.font = FontScheme.fontCaption
         nicknameLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         detailTimeLabel.font = FontScheme.caption3Regular
         detailTimeLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         detailTimeLabel.isHidden = true
+        detailTimeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        detailTimeLabel.setContentHuggingPriority(.required, for: .horizontal)
         statusImageView.contentMode = .scaleAspectFit
-        statusImageView.tintColor = TUIChatKitTheme.colors.textColorError
+        statusImageView.backgroundColor = TUIChatKitTheme.colors.buttonColorHangupDefault
+        statusImageView.layer.cornerRadius = Self.statusIconSize / 2
+        statusImageView.clipsToBounds = true
+        statusMarkLabel.text = "!"
+        statusMarkLabel.font = FontScheme.caption2Bold
+        statusMarkLabel.textColor = TUIChatKitTheme.colors.textColorButton
         sendingIndicator.hidesWhenStopped = true
         sendingIndicator.transform = CGAffineTransform(scaleX: Self.sendingIndicatorScale, y: Self.sendingIndicatorScale)
         checkboxView.contentMode = .scaleAspectFit
-        readReceiptLabel.font = FontScheme.caption3Regular
-        readReceiptLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
+        readReceiptLabel.font = FontScheme.fontCaption
+        readReceiptLabel.textColor = TUIChatKitTheme.colors.textColorTertiary
+        readReceiptLabel.numberOfLines = 1
+        readReceiptLabel.lineBreakMode = .byTruncatingTail
+        readReceiptLabel.setContentHuggingPriority(.required, for: .horizontal)
+        readReceiptLabel.setContentCompressionResistancePriority(Self.readReceiptCompressionPriority, for: .horizontal)
         readReceiptLabel.isHidden = true
         violationLabel.font = FontScheme.caption3Regular
         violationLabel.textColor = TUIChatKitTheme.colors.textColorError
@@ -354,10 +381,6 @@ final class MessageBaseCell: UITableViewCell {
         )
         readReceiptLabel.isUserInteractionEnabled = true
         readReceiptLabel.addGestureRecognizer(readReceiptTapGesture)
-        reactionBar.onTap = { [weak self] in
-            guard let self = self, let message = self.message else { return }
-            self.onReactionBarTap?(message)
-        }
     }
 
     @objc private func handleBubbleLongPress(_ gesture: UILongPressGestureRecognizer) {
@@ -371,29 +394,31 @@ final class MessageBaseCell: UITableViewCell {
 
     private func applyReaction(message: MessageInfo, context: MessageContentContext) {
         let supportReaction = context.config._isSupportReaction
-        if supportReaction, !message.reactionList.isEmpty {
+        let displayableReactions = MessageReactionBarView.displayableReactions(from: message.reactionList)
+        let isSendSuccess = message.status == .sendSuccess
+        if supportReaction, isSendSuccess, !displayableReactions.isEmpty {
             reactionBar.isHidden = false
-            let maxRowWidth = bubbleMaxWidth - 2 * reactionBarLayoutInsets().horizontal
-            reactionBar.bind(message: message, maxWidth: maxRowWidth, isLeft: context.isLeft)
+            let hp = context.config._horizontalPadding
+            let avatarReserve = shouldShowAvatar(context: context) ? (Self.avatarSize + context.config._avatarSpacing) : 0
+            let checkboxReserve = isMultiSelectModeActive ? (Self.checkboxSize + Self.checkboxMarginEnd) : 0
+            let availableRowWidth = max(0, UIScreen.main.bounds.width - 2 * hp - avatarReserve - checkboxReserve)
+            let maxRowWidth = min(bubbleMaxWidth, availableRowWidth)
+            let onEmojiClick: ((MessageReaction) -> Void)? = (!isMultiSelectModeActive && onReactionEmojiTap != nil)
+                ? { [weak self] reaction in
+                    guard let self = self, let currentMessage = self.message else { return }
+                    self.onReactionEmojiTap?(currentMessage, reaction)
+                }
+                : nil
+            reactionBar.bind(
+                message: message,
+                maxWidth: maxRowWidth,
+                isLeft: context.isLeft,
+                onEmojiClick: onEmojiClick,
+                reactionUsersProvider: reactionUsersProvider
+            )
         } else {
             reactionBar.isHidden = true
         }
-    }
-
-    private func reactionBarLayoutInsets() -> (contentPadding: CGFloat, top: CGFloat, bottom: CGFloat, horizontal: CGFloat) {
-        if isMergedPayload {
-            return (0, Self.reactionBarCardTopInset, Self.reactionBarCardBottomInset, Self.reactionBarCardHorizontalInset)
-        }
-        if isMediaPayload {
-            if shouldWrapMediaInBubble {
-                return (Self.mediaBubblePadding,
-                        Self.reactionBarTopInset,
-                        Self.mediaBubblePadding + Self.reactionBarBottomInset,
-                        Self.mediaBubblePadding + Self.reactionBarHorizontalInset)
-            }
-            return (0, Self.reactionBarMediaTopInset, 0, 0)
-        }
-        return (0, Self.reactionBarTopInset, Self.reactionBarBottomInset, Self.reactionBarHorizontalInset)
     }
 
     private func applyViolation(message: MessageInfo) {
@@ -418,8 +443,8 @@ final class MessageBaseCell: UITableViewCell {
             auxiliaryTextBubbleView.isHidden = false
             auxiliaryTextBubbleView.bind(isSelf: isSelf, isLoading: false, contentText: content, footerText: footer)
             auxiliaryTextBubbleView.onLongPress = { [weak self] in
-                guard let self = self, let msg = self.message else { return }
-                let anchorFrame = self.auxiliaryTextBubbleView.convert(self.auxiliaryTextBubbleView.bounds, to: nil)
+                guard let self = self, let msg = self.message, let window = self.window else { return }
+                let anchorFrame = self.auxiliaryTextBubbleView.convert(self.auxiliaryTextBubbleView.bounds, to: window)
                 self.onAuxiliaryTextLongPress?(msg, content, anchorFrame)
             }
         }
@@ -432,6 +457,8 @@ final class MessageBaseCell: UITableViewCell {
             return
         }
         readReceiptLabel.text = MessageReadReceiptHelper.receiptText(message)
+        let isUnread = MessageReadReceiptHelper.displayState(message) == .unread
+        readReceiptLabel.textColor = isUnread ? TUIChatKitTheme.colors.textColorLink : TUIChatKitTheme.colors.textColorTertiary
         readReceiptLabel.isHidden = false
         readReceiptTapGesture.isEnabled = !context.isMultiSelectMode
     }
@@ -443,6 +470,7 @@ final class MessageBaseCell: UITableViewCell {
 
     private func installContentViewIfNeeded(kind: MessageContentKind) {
         guard contentKind != kind || contentView0 == nil else { return }
+        contentView0?.unbind()
         contentView0?.removeFromSuperview()
         let view = MessageContentViewFactory.makeContentView(for: kind)
         contentContainer.insertSubview(view, belowSubview: highlightOverlayView)
@@ -523,7 +551,6 @@ final class MessageBaseCell: UITableViewCell {
         statusImageView.isHidden = true
         switch message.status {
         case .sendFail, .violation:
-            statusImageView.image = UIImage(systemName: "exclamationmark.circle.fill")
             statusImageView.isHidden = false
         case .sending:
             sendingIndicator.startAnimating()
@@ -539,10 +566,9 @@ final class MessageBaseCell: UITableViewCell {
         } else {
             quoteView.isHidden = true
         }
-        layoutBubbleColumnContent(showQuote: !quoteView.isHidden, isLeft: isLeft)
     }
 
-    private func layoutBubbleColumnContent(showQuote: Bool, isLeft: Bool) {
+    private func layoutBubbleColumnContent(showQuote: Bool, isLeft: Bool, maxWidth: CGFloat) {
         if showQuote {
             contentContainer.snp.remakeConstraints { make in
                 make.top.equalToSuperview()
@@ -558,7 +584,7 @@ final class MessageBaseCell: UITableViewCell {
             quoteView.snp.remakeConstraints { make in
                 make.top.equalTo(contentContainer.snp.bottom).offset(Self.quoteTopSpacing)
                 make.bottom.equalToSuperview()
-                make.width.lessThanOrEqualTo(bubbleMaxWidth)
+                make.width.lessThanOrEqualTo(maxWidth)
                 make.width.equalTo(0).priority(.low)
                 if isLeft {
                     make.leading.equalToSuperview()
@@ -582,44 +608,24 @@ final class MessageBaseCell: UITableViewCell {
         guard isMultiSelectMode else { return }
         let colors = TUIChatKitTheme.colors
         if isSelected {
-            checkboxView.image = UIImage(systemName: "checkmark.circle.fill")
-            checkboxView.tintColor = colors.textColorLink
+            checkboxView.image = AtomicXChatResources.image(named: "message_select_on")?.tintedKeepingWhite(colors.checkboxColorSelected)
         } else {
-            checkboxView.image = UIImage(systemName: "circle")
-            checkboxView.tintColor = colors.textColorTertiary
+            checkboxView.image = AtomicXChatResources.image(named: "message_select_off")?.withRenderingMode(.alwaysTemplate)
+            checkboxView.tintColor = colors.textColorDisable
         }
     }
 
     private func applyBubbleBackground(context: MessageContentContext) {
         let colors = TUIChatKitTheme.colors
 
-        if isMergedPayload {
-            activeBubbleAppearance = nil
-            contentContainer.applyAppearance(background: nil, stroke: nil)
-            contentContainer.customCornerRadii = nil
-            let showReactions = !reactionBar.isHidden
-            contentContainer.layer.mask = nil
-            contentContainer.clipsToBounds = true
-            contentContainer.isCustomMaskEnabled = false
-            if showReactions {
-                contentContainer.backgroundColor = colors.bgColorDialog
-                contentContainer.layer.cornerRadius = CGFloat(RadiusScheme.alertRadius)
-                contentContainer.layer.borderWidth = Self.mergedCardBorderWidth
-                contentContainer.layer.borderColor = colors.strokeColorPrimary.cgColor
-            } else {
-                contentContainer.backgroundColor = .clear
-                contentContainer.layer.cornerRadius = 0
-                contentContainer.layer.borderWidth = 0
-                contentContainer.layer.borderColor = nil
-            }
-            highlightOverlayView.layer.cornerRadius = CGFloat(RadiusScheme.alertRadius)
-            (contentView0 as? MessageMergedContentView)?.setCardChromeHidden(showReactions)
-            return
-        }
-        normalBubbleColor = context.isSelf ? colors.bgColorBubbleOwn : colors.bgColorBubbleReciprocal
+        (contentView0 as? MessageMergedContentView)?.setCardChromeHidden(true)
+        // File and merged-record messages render as a white card on both sides (as in WeChat), not the own green bubble.
+        let usesOwnBubbleColor = context.isSelf && !isFilePayload && !isMergedPayload
+        normalBubbleColor = usesOwnBubbleColor ? colors.bgColorBubbleOwn : colors.bgColorBubbleReciprocal
 
-        if isMediaPayload, !shouldWrapMediaInBubble {
+        if isMediaPayload || contentView0?.drawsOwnBackground == true {
             activeBubbleAppearance = nil
+            normalBubbleColor = .clear
             contentContainer.applyAppearance(background: nil, stroke: nil)
             contentContainer.customCornerRadii = nil
             contentContainer.backgroundColor = .clear
@@ -629,12 +635,14 @@ final class MessageBaseCell: UITableViewCell {
             contentContainer.layer.borderColor = nil
             contentContainer.clipsToBounds = true
             contentContainer.isCustomMaskEnabled = false
-            highlightOverlayView.layer.cornerRadius = CGFloat(RadiusScheme.alertRadius)
+            highlightOverlayView.layer.cornerRadius = MessageBubbleStyler.cornerRadius
+            applyBubbleTail(visible: false, context: context)
             return
         }
 
         if let appearance = context.config.resolvedBubbleAppearance(isSelf: context.isSelf, isLeft: context.isLeft) {
             applyCustomBubbleAppearance(appearance, context: context)
+            applyBubbleTail(visible: false, context: context)
             return
         }
 
@@ -649,8 +657,31 @@ final class MessageBaseCell: UITableViewCell {
         contentContainer.isCustomMaskEnabled = true
         highlightOverlayView.layer.cornerRadius = 0
         MessageBubbleStyler.apply(to: contentContainer,
-                                  isSelf: context.isSelf,
+                                  isSelf: usesOwnBubbleColor,
                                   isLeft: context.isLeft)
+        applyBubbleTail(visible: true, context: context)
+    }
+
+    private func applyBubbleTail(visible: Bool, context: MessageContentContext) {
+        bubbleTailView.isHidden = !visible
+        guard visible else {
+            bubbleTailView.snp.removeConstraints()
+            return
+        }
+        let isRTL = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        bubbleTailView.pointsLeft = context.isLeft != isRTL
+        bubbleTailView.fillColor = normalBubbleColor ?? .clear
+        let size = MessageBubbleStyler.tailSize
+        bubbleTailView.snp.remakeConstraints { make in
+            make.top.equalTo(contentContainer).offset(MessageBubbleStyler.tailTopOffset)
+            make.width.equalTo(size.width)
+            make.height.equalTo(size.height)
+            if context.isLeft {
+                make.trailing.equalTo(contentContainer.snp.leading).offset(MessageBubbleStyler.tailOverlap)
+            } else {
+                make.leading.equalTo(contentContainer.snp.trailing).offset(-MessageBubbleStyler.tailOverlap)
+            }
+        }
     }
 
     private func applyCustomBubbleAppearance(_ appearance: MessageBubbleAppearance, context: MessageContentContext) {
@@ -703,7 +734,18 @@ final class MessageBaseCell: UITableViewCell {
         let avatarSpacing = context.config._avatarSpacing
         let cellSpacing = context.config._cellSpacing
         let timeShown = !timeLabel.isHidden
-        let statusReserve: CGFloat = showStatus ? (Self.statusIconSize + Self.statusSlotGap) : 0
+        let statusReserve = resolveStatusReserve(showStatus: showStatus)
+        let effectiveBubbleMaxWidth = resolveEffectiveBubbleMaxWidth(
+            isLeft: context.isLeft,
+            showAvatar: showAvatar,
+            showNickname: showNickname,
+            multiSelect: multiSelect,
+            hp: hp,
+            avatarSpacing: avatarSpacing,
+            statusReserve: statusReserve
+        )
+        (contentView0 as? MessageBubbleMaxWidthUpdatable)?.updateMaxBubbleWidth(effectiveBubbleMaxWidth)
+        layoutBubbleColumnContent(showQuote: !quoteView.isHidden, isLeft: context.isLeft, maxWidth: effectiveBubbleMaxWidth)
 
         layoutHeader(timeShown: timeShown, cellSpacing: cellSpacing)
         layoutCheckbox(show: multiSelect, leadingInset: hp)
@@ -719,8 +761,42 @@ final class MessageBaseCell: UITableViewCell {
         }
     }
 
+    private func resolveStatusReserve(showStatus: Bool) -> CGFloat {
+        guard showStatus else { return 0 }
+        var contentWidth: CGFloat = 0
+        if !statusImageView.isHidden || sendingIndicator.isAnimating {
+            contentWidth = max(contentWidth, Self.statusIconSize)
+        }
+        if !readReceiptLabel.isHidden {
+            contentWidth = max(contentWidth, ceil(readReceiptLabel.intrinsicContentSize.width))
+        }
+        guard contentWidth > 0 else { return 0 }
+        return contentWidth + Self.statusSlotGap
+    }
+
+    private func resolveEffectiveBubbleMaxWidth(isLeft: Bool,
+                                                showAvatar: Bool,
+                                                showNickname: Bool,
+                                                multiSelect: Bool,
+                                                hp: CGFloat,
+                                                avatarSpacing: CGFloat,
+                                                statusReserve: CGFloat) -> CGFloat {
+        let screenWidth = window?.bounds.width ?? UIScreen.main.bounds.width
+        let containerWidth = screenWidth > 0 ? screenWidth : UIScreen.main.bounds.width
+        let checkboxReserve: CGFloat = multiSelect ? (Self.checkboxSize + Self.checkboxMarginEnd) : 0
+        let avatarReserve: CGFloat = showAvatar ? (Self.avatarSize + avatarSpacing) : 0
+        let detailTimeReserve: CGFloat
+        if !detailTimeLabel.isHidden && (!isLeft || !showNickname) {
+            detailTimeReserve = ceil(detailTimeLabel.intrinsicContentSize.width) + Self.nicknameDetailTimeSpacing
+        } else {
+            detailTimeReserve = 0
+        }
+        let availableWidth = max(0, containerWidth - hp * 2 - checkboxReserve - avatarReserve - detailTimeReserve - statusReserve)
+        return min(bubbleMaxWidth, availableWidth)
+    }
+
     private func layoutHeader(timeShown: Bool, cellSpacing: CGFloat) {
-        let timeToBody = max(Self.timeVerticalMargin - cellSpacing, 0)
+        let timeToBody = Self.timeVerticalMargin
         timeLabel.snp.remakeConstraints { make in
             make.top.equalToSuperview().offset(timeShown ? Self.timeVerticalMargin : 0)
             make.centerX.equalToSuperview()
@@ -778,10 +854,18 @@ final class MessageBaseCell: UITableViewCell {
                 make.top.equalToSuperview()
             }
             make.bottom.lessThanOrEqualToSuperview()
-            if detailTimeLabel.isHidden {
-                make.trailing.lessThanOrEqualToSuperview().offset(-(hp + statusReserve))
+            if detailTimeLabel.isHidden || showNickname {
+                make.trailing.lessThanOrEqualToSuperview().offset(-hp)
+                if statusReserve > 0 {
+                    make.trailing.lessThanOrEqualToSuperview().offset(-(hp + statusReserve)).priority(Self.bubbleStatusReservePriority)
+                }
             } else {
                 make.trailing.lessThanOrEqualTo(detailTimeLabel.snp.leading).offset(-Self.nicknameDetailTimeSpacing)
+                if statusReserve > 0 {
+                    make.trailing.lessThanOrEqualTo(detailTimeLabel.snp.leading)
+                        .offset(-(Self.nicknameDetailTimeSpacing + statusReserve))
+                        .priority(Self.bubbleStatusReservePriority)
+                }
             }
             make.width.equalTo(0).priority(.low)
         }
@@ -808,9 +892,10 @@ final class MessageBaseCell: UITableViewCell {
             }
         }
 
-        layoutStatusSlot(show: showStatus, isLeft: true, hp: hp)
-        layoutReactionBar(isLeft: true)
-        layoutAuxiliaryTextBubble(isLeft: true, hp: hp)
+        let belowBubbleLeadingBound = hp + (multiSelect ? (Self.checkboxSize + Self.checkboxMarginEnd) : 0)
+        layoutStatusSlot(show: showStatus, isLeft: true, showNickname: showNickname, multiSelect: multiSelect, hp: hp)
+        layoutReactionBar(isLeft: true, hp: hp, leadingBound: belowBubbleLeadingBound)
+        layoutAuxiliaryTextBubble(isLeft: true, hp: hp, multiSelect: multiSelect)
         layoutViolationLabel(isLeft: true, hp: hp)
     }
 
@@ -833,7 +918,8 @@ final class MessageBaseCell: UITableViewCell {
             }
         }
 
-        let leadingBound = hp + statusReserve + (multiSelect ? (Self.checkboxSize + Self.checkboxMarginEnd) : 0)
+        let belowBubbleLeadingBound = hp + (multiSelect ? (Self.checkboxSize + Self.checkboxMarginEnd) : 0)
+        let leadingBound = belowBubbleLeadingBound + statusReserve
         bubbleColumn.snp.remakeConstraints { make in
             if showAvatar {
                 make.trailing.equalTo(avatarView.snp.leading).offset(-avatarSpacing)
@@ -848,7 +934,10 @@ final class MessageBaseCell: UITableViewCell {
                 make.top.equalToSuperview()
             }
             make.bottom.lessThanOrEqualToSuperview()
-            make.leading.greaterThanOrEqualToSuperview().offset(leadingBound)
+            make.leading.greaterThanOrEqualToSuperview().offset(belowBubbleLeadingBound)
+            if statusReserve > 0 {
+                make.leading.greaterThanOrEqualToSuperview().offset(leadingBound).priority(Self.bubbleStatusReservePriority)
+            }
             make.width.equalTo(0).priority(.low)
         }
 
@@ -870,61 +959,44 @@ final class MessageBaseCell: UITableViewCell {
             }
         }
 
-        layoutStatusSlot(show: showStatus, isLeft: false, hp: hp)
-        layoutReactionBar(isLeft: false)
-        layoutAuxiliaryTextBubble(isLeft: false, hp: hp)
+        layoutStatusSlot(show: showStatus, isLeft: false, showNickname: showNickname, multiSelect: multiSelect, hp: hp)
+        layoutReactionBar(isLeft: false, hp: hp, leadingBound: belowBubbleLeadingBound)
+        layoutAuxiliaryTextBubble(isLeft: false, hp: hp, multiSelect: multiSelect)
         layoutViolationLabel(isLeft: false, hp: hp)
     }
 
-    private func layoutReactionBar(isLeft: Bool) {
+    private func layoutReactionBar(isLeft: Bool, hp: CGFloat, leadingBound: CGFloat) {
         guard let contentView = contentView0 else { return }
-        let showReaction = !reactionBar.isHidden
-        let insets = reactionBarLayoutInsets()
         let contentInsets = activeBubbleAppearance?.contentInsets ?? .zero
-        if showReaction {
-            contentView.snp.remakeConstraints { make in
-                make.top.equalToSuperview().offset(insets.contentPadding + contentInsets.top)
-                if isLeft {
-                    make.leading.equalToSuperview().offset(insets.contentPadding + contentInsets.left)
-                    make.trailing.lessThanOrEqualToSuperview().offset(-insets.contentPadding - contentInsets.right)
-                } else {
-                    make.trailing.equalToSuperview().offset(-insets.contentPadding - contentInsets.right)
-                    make.leading.greaterThanOrEqualToSuperview().offset(insets.contentPadding + contentInsets.left)
-                }
-                make.height.greaterThanOrEqualTo(Self.bubbleMinHeight)
-                make.bottom.equalTo(reactionBar.snp.top).offset(-insets.top - contentInsets.bottom)
-            }
-            reactionBar.snp.remakeConstraints { make in
-                make.top.equalTo(contentView.snp.bottom).offset(insets.top + contentInsets.bottom)
-                make.bottom.equalToSuperview().offset(-insets.bottom)
-                if isLeft {
-                    make.leading.equalToSuperview().offset(insets.horizontal)
-                    make.trailing.lessThanOrEqualToSuperview().offset(-insets.horizontal)
-                } else {
-                    make.trailing.equalToSuperview().offset(-insets.horizontal)
-                    make.leading.greaterThanOrEqualToSuperview().offset(insets.horizontal)
-                }
-            }
-            let minBubbleWidth = reactionBar.contentWidth + 2 * insets.horizontal
-            if let constraint = reactionBarMinWidthConstraint {
-                constraint.update(offset: minBubbleWidth)
-                constraint.activate()
-            } else {
-                contentContainer.snp.makeConstraints { make in
-                    reactionBarMinWidthConstraint = make.width.greaterThanOrEqualTo(minBubbleWidth).constraint
-                }
-            }
-        } else {
-            reactionBarMinWidthConstraint?.deactivate()
-            contentView.snp.remakeConstraints { make in
-                make.top.equalToSuperview().offset(contentInsets.top)
-                make.leading.equalToSuperview().offset(contentInsets.left)
-                make.trailing.equalToSuperview().offset(-contentInsets.right)
-                make.height.greaterThanOrEqualTo(Self.bubbleMinHeight)
-                make.bottom.equalToSuperview().offset(-contentInsets.bottom)
-            }
-            reactionBar.snp.removeConstraints()
+        contentView.snp.remakeConstraints { make in
+            make.top.equalToSuperview().offset(contentInsets.top)
+            make.leading.equalToSuperview().offset(contentInsets.left)
+            make.trailing.equalToSuperview().offset(-contentInsets.right)
+            make.height.greaterThanOrEqualTo(Self.bubbleMinHeight)
+            make.bottom.equalToSuperview().offset(-contentInsets.bottom)
         }
+        guard !reactionBar.isHidden else {
+            reactionBar.snp.removeConstraints()
+            return
+        }
+        let isLastView = auxiliaryTextBubbleView.isHidden && violationLabel.isHidden
+        reactionBar.snp.remakeConstraints { make in
+            make.top.equalTo(bubbleColumn.snp.bottom).offset(Self.reactionBarTopInset)
+            if isLastView {
+                make.bottom.equalToSuperview()
+            }
+            if isLeft {
+                make.leading.equalTo(bubbleColumn.snp.leading)
+                make.trailing.lessThanOrEqualToSuperview().offset(-hp)
+            } else {
+                make.trailing.equalTo(bubbleColumn.snp.trailing)
+                make.leading.greaterThanOrEqualToSuperview().offset(leadingBound)
+            }
+        }
+    }
+
+    private var chainAnchorBottom: ConstraintItem {
+        return reactionBar.isHidden ? bubbleColumn.snp.bottom : reactionBar.snp.bottom
     }
 
     private func layoutViolationLabel(isLeft: Bool, hp: CGFloat) {
@@ -933,7 +1005,7 @@ final class MessageBaseCell: UITableViewCell {
             return
         }
         violationLabel.snp.remakeConstraints { make in
-            make.top.equalTo(bubbleColumn.snp.bottom).offset(Self.violationTopInset)
+            make.top.equalTo(chainAnchorBottom).offset(Self.violationTopInset)
             make.bottom.equalToSuperview()
             if isLeft {
                 make.leading.equalTo(bubbleColumn)
@@ -945,26 +1017,27 @@ final class MessageBaseCell: UITableViewCell {
         }
     }
 
-    private func layoutAuxiliaryTextBubble(isLeft: Bool, hp: CGFloat) {
+    private func layoutAuxiliaryTextBubble(isLeft: Bool, hp: CGFloat, multiSelect: Bool) {
         guard !auxiliaryTextBubbleView.isHidden else {
             auxiliaryTextBubbleView.snp.removeConstraints()
             return
         }
         let topInset = contentKind == .audio ? Self.auxiliaryAudioTopInset : Self.auxiliaryTextTopInset
+        let leadingBound = hp + (multiSelect ? (Self.checkboxSize + Self.checkboxMarginEnd) : 0)
         auxiliaryTextBubbleView.snp.remakeConstraints { make in
-            make.top.equalTo(bubbleColumn.snp.bottom).offset(topInset)
+            make.top.equalTo(chainAnchorBottom).offset(topInset)
             make.bottom.equalToSuperview()
             if isLeft {
                 make.leading.equalTo(bubbleColumn)
                 make.trailing.lessThanOrEqualToSuperview().offset(-hp)
             } else {
                 make.trailing.equalTo(bubbleColumn)
-                make.leading.greaterThanOrEqualToSuperview().offset(hp)
+                make.leading.greaterThanOrEqualToSuperview().offset(leadingBound)
             }
         }
     }
 
-    private func layoutStatusSlot(show: Bool, isLeft: Bool, hp: CGFloat) {
+    private func layoutStatusSlot(show: Bool, isLeft: Bool, showNickname: Bool, multiSelect: Bool, hp: CGFloat) {
         guard show else {
             statusImageView.snp.removeConstraints()
             sendingIndicator.snp.removeConstraints()
@@ -973,11 +1046,11 @@ final class MessageBaseCell: UITableViewCell {
         }
         statusImageView.snp.remakeConstraints { make in
             if isLeft {
-                make.leading.equalTo(bubbleColumn.snp.trailing).offset(Self.statusSlotGap)
+                make.leading.equalTo(contentContainer.snp.trailing).offset(Self.statusSlotGap)
             } else {
-                make.trailing.equalTo(bubbleColumn.snp.leading).offset(-Self.statusSlotGap)
+                make.trailing.equalTo(contentContainer.snp.leading).offset(-Self.statusSlotGap)
             }
-            make.bottom.equalTo(bubbleColumn)
+            make.bottom.equalTo(contentContainer)
             make.width.height.equalTo(Self.statusIconSize)
         }
         sendingIndicator.snp.remakeConstraints { make in
@@ -986,11 +1059,21 @@ final class MessageBaseCell: UITableViewCell {
         if !readReceiptLabel.isHidden {
             readReceiptLabel.snp.remakeConstraints { make in
                 if isLeft {
-                    make.leading.equalTo(bubbleColumn.snp.trailing).offset(Self.statusSlotGap)
+                    make.leading.equalTo(contentContainer.snp.trailing).offset(Self.statusSlotGap)
+                    if !detailTimeLabel.isHidden && !showNickname {
+                        make.trailing.lessThanOrEqualTo(detailTimeLabel.snp.leading).offset(-Self.nicknameDetailTimeSpacing)
+                    } else {
+                        make.trailing.lessThanOrEqualToSuperview().offset(-hp)
+                    }
                 } else {
-                    make.trailing.equalTo(bubbleColumn.snp.leading).offset(-Self.statusSlotGap)
+                    make.trailing.equalTo(contentContainer.snp.leading).offset(-Self.statusSlotGap)
+                    if multiSelect {
+                        make.leading.greaterThanOrEqualTo(checkboxView.snp.trailing).offset(Self.checkboxMarginEnd)
+                    } else {
+                        make.leading.greaterThanOrEqualToSuperview().offset(hp)
+                    }
                 }
-                make.bottom.equalTo(bubbleColumn)
+                make.bottom.equalTo(contentContainer)
             }
         } else {
             readReceiptLabel.snp.removeConstraints()

@@ -60,7 +60,7 @@ final class GroupMemberListViewController: CustomNavigationBarViewController {
             make.top.equalTo(contentTopItem)
             make.leading.trailing.bottom.equalToSuperview()
         }
-        tableView.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        tableView.backgroundColor = TUIChatKitTheme.colors.listColorDefault
         tableView.separatorStyle = .none
         tableView.rowHeight = Self.rowHeight
         tableView.register(GroupMemberListCell.self, forCellReuseIdentifier: GroupMemberListCell.reuseIdentifier)
@@ -151,44 +151,42 @@ final class GroupMemberListViewController: CustomNavigationBarViewController {
     }
 
     private func confirmRemoveMember(_ member: GroupMember) {
-        let alert = UIAlertController(
-            title: LocalizedChatString("RemoveMemberConfirmTips"),
-            message: nil,
-            preferredStyle: .alert
+        WindowAlertManager.shared.showAlert(
+            message: LocalizedChatString("RemoveMemberConfirmTips"),
+            cancelText: LocalizedChatString("Cancel"),
+            confirmText: LocalizedChatString("RemoveMember"),
+            isDestructive: true,
+            onConfirm: { [weak self] in
+                self?.memberStore.deleteMember(userIDList: [member.userID], completion: nil)
+            }
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: LocalizedChatString("RemoveMember"), style: .destructive) { [weak self] _ in
-            self?.memberStore.deleteMember(userIDList: [member.userID], completion: nil)
-        })
-        present(alert, animated: true)
     }
 
     private func presentMemberActionSheet(_ member: GroupMember) {
-        let alert = UIAlertController(
-            title: nil,
-            message: nil,
-            preferredStyle: .actionSheet
-        )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("GroupMemberDetail"), style: .default) { [weak self] _ in
-            self?.openMemberDetail(member)
-        })
+        var choices: [(String, () -> Void)] = [
+            (LocalizedChatString("GroupMemberDetail"), { [weak self] in self?.openMemberDetail(member) })
+        ]
         if canRemoveMember(member) {
-            alert.addAction(UIAlertAction(title: LocalizedChatString("RemoveMember"), style: .default) { [weak self] _ in
-                self?.confirmRemoveMember(member)
-            })
+            choices.append((LocalizedChatString("RemoveMember"), { [weak self] in self?.confirmRemoveMember(member) }))
         }
         if canSetAdmin(for: member) {
-            alert.addAction(UIAlertAction(title: LocalizedChatString("SetAsAdmin"), style: .default) { [weak self] _ in
+            choices.append((LocalizedChatString("SetAsAdmin"), { [weak self] in
                 self?.memberStore.setMemberRole(userID: member.userID, role: .admin, completion: nil)
-            })
+            }))
         }
         if canRemoveAdmin(for: member) {
-            alert.addAction(UIAlertAction(title: LocalizedChatString("CancelAdmin"), style: .default) { [weak self] _ in
+            choices.append((LocalizedChatString("CancelAdmin"), { [weak self] in
                 self?.memberStore.setMemberRole(userID: member.userID, role: .member, completion: nil)
-            })
+            }))
         }
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        present(alert, animated: true)
+        let panel = BottomOptionSheetPanel(
+            options: choices.map { BottomOptionSheetPanel.Option(title: $0.0) }
+        ) { index in
+            guard choices.indices.contains(index) else { return }
+            choices[index].1()
+        }
+        panel.modalPresentationStyle = .overFullScreen
+        present(panel, animated: false)
     }
 }
 
@@ -220,19 +218,10 @@ extension GroupMemberListViewController: UITableViewDataSource, UITableViewDeleg
 private final class GroupMemberListCell: UITableViewCell {
     static let reuseIdentifier = "GroupMemberListCell"
 
-    private let avatarView: ChatAvatarView = {
-        let size = GroupMemberListViewController.avatarSize
-        let radius: CGFloat
-        switch AppBuilderConfig.shared.avatarShape {
-        case .circular:
-            radius = size.size / 2
-        case .rounded:
-            radius = size.roundedRectCornerRadius
-        case .square:
-            radius = 0
-        }
-        return ChatAvatarView(cornerRadius: radius, fontSize: size.placeholderFontSize)
-    }()
+    private let avatarView = ChatAvatarView(
+        cornerRadius: MetricsScheme.avatarRadius,
+        fontSize: GroupMemberListViewController.avatarSize.placeholderFontSize
+    )
 
     private let nameLabel = UILabel()
 
@@ -259,13 +248,20 @@ private final class GroupMemberListCell: UITableViewCell {
         switch member.role {
         case .owner:
             roleTagLabel.text = LocalizedChatString("GroupOwnerLabel")
+            applyRoleTagColor(TUIChatKitTheme.colors.tagColorLevel2)
             roleTagContainer.isHidden = false
         case .admin:
             roleTagLabel.text = LocalizedChatString("AdminLabel")
+            applyRoleTagColor(TUIChatKitTheme.colors.tagColorLevel1)
             roleTagContainer.isHidden = false
         default:
             roleTagContainer.isHidden = true
         }
+    }
+
+    private func applyRoleTagColor(_ color: UIColor) {
+        roleTagLabel.textColor = color
+        roleTagContainer.backgroundColor = color.withAlphaComponent(0.12)
     }
 
     private func constructViewHierarchy() {
@@ -303,14 +299,14 @@ private final class GroupMemberListCell: UITableViewCell {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        contentView.backgroundColor = colors.bgColorOperate
-        nameLabel.font = FontScheme.body4Regular
+        backgroundColor = colors.listColorDefault
+        contentView.backgroundColor = colors.listColorDefault
+        nameLabel.font = FontScheme.fontBody
         nameLabel.textColor = colors.textColorPrimary
         nameLabel.lineBreakMode = .byTruncatingTail
-        roleTagLabel.font = FontScheme.caption4Regular
-        roleTagLabel.textColor = colors.textColorLink
-        roleTagContainer.backgroundColor = colors.buttonColorPrimaryDisabled
+        roleTagLabel.font = FontScheme.fontTag
+        roleTagLabel.textColor = colors.tagColorLevel2
+        roleTagContainer.backgroundColor = colors.bgColorTagMask
         roleTagContainer.layer.cornerRadius = GroupMemberListViewController.roleTagCornerRadius
         roleTagContainer.layer.masksToBounds = true
     }

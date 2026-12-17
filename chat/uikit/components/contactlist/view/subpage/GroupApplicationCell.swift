@@ -18,9 +18,9 @@ final class GroupApplicationCell: UITableViewCell {
 
     private static let buttonWidth: CGFloat = 60
 
-    private static let buttonHeight: CGFloat = 32
+    private static let buttonHeight: CGFloat = MetricsScheme.smallButtonH
 
-    private static let buttonCornerRadius: CGFloat = CGFloat(RadiusScheme.smallRadius)
+    private static let buttonCornerRadius: CGFloat = MetricsScheme.smallButtonRadius
 
     private static let buttonSpacing: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
@@ -151,15 +151,15 @@ final class GroupApplicationCell: UITableViewCell {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        contentView.backgroundColor = colors.bgColorOperate
-        typeLabel.font = FontScheme.caption2Regular
+        backgroundColor = colors.listColorDefault
+        contentView.backgroundColor = colors.listColorDefault
+        typeLabel.font = FontScheme.fontBody
         typeLabel.textColor = colors.textColorPrimary
         personLabel.font = .systemFont(ofSize: Self.personFontSize)
         personLabel.textColor = colors.textColorSecondary
         groupNameLabel.font = .systemFont(ofSize: Self.personFontSize)
         groupNameLabel.textColor = colors.textColorSecondary
-        requestMsgLabel.font = FontScheme.caption3Regular
+        requestMsgLabel.font = FontScheme.fontSummary
         requestMsgLabel.textColor = colors.textColorSecondary
         requestMsgLabel.numberOfLines = Self.requestMsgMaxLines
         statusLabel.font = FontScheme.caption3Regular
@@ -187,7 +187,7 @@ final class GroupApplicationCell: UITableViewCell {
                                    borderColor: UIColor?) {
         button.setTitle(title, for: .normal)
         button.setTitleColor(titleColor, for: .normal)
-        button.titleLabel?.font = FontScheme.caption3Regular
+        button.titleLabel?.font = FontScheme.fontSummary
         button.backgroundColor = backgroundColor
         button.layer.cornerRadius = Self.buttonCornerRadius
         button.layer.masksToBounds = true

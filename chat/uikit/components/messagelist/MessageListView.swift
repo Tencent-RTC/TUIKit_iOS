@@ -31,6 +31,10 @@ public final class MessageListView: UIView {
     }
     
 
+    internal func setContentBottomInset(_ inset: CGFloat) {
+        impl.setContentBottomInset(inset)
+    }
+
     func hostVisibilityDidChange(_ isVisible: Bool) {
         impl.hostVisibilityDidChange(isVisible)
     }
@@ -82,9 +86,21 @@ public struct MessageContentContext {
     public weak var messageListStore: MessageListStore?
     public var onMediaTap: ((MessageInfo) -> Void)? = nil
     public var onMergedMessageTap: ((MessageInfo) -> Void)? = nil
+    internal var conversationID: String? = nil
     internal weak var audioPlaybackScope: ChatAudioPlaybackScope? = nil
 }
 
 public protocol MessageContentView: UIView {
+    /// Whether the content draws its own card background instead of the chat bubble.
+    var drawsOwnBackground: Bool { get }
     func bind(message: MessageInfo, context: MessageContentContext)
+    /// Releases message-specific subscriptions when the content is reused.
+    func unbind()
+    func shouldIgnoreBlankAreaTap(on hitView: UIView) -> Bool
+}
+
+public extension MessageContentView {
+    var drawsOwnBackground: Bool { false }
+    func unbind() {}
+    func shouldIgnoreBlankAreaTap(on hitView: UIView) -> Bool { false }
 }

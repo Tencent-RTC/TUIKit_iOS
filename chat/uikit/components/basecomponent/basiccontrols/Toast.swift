@@ -33,10 +33,8 @@ enum ToastType {
     var iconColor: UIColor {
         let colors = TUIChatKitTheme.colors
         switch self {
-        case .loading, .info, .help:
-            return colors.textColorLink
-        case .success:
-            return colors.textColorSuccess
+        case .loading, .info, .help, .success:
+            return colors.textColorFloating
         case .warning:
             return colors.textColorWarning
         case .error:
@@ -52,15 +50,9 @@ private final class ToastContentView: UIView {
 
     private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let verticalPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
+    private static let verticalPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let cornerRadius: CGFloat = 6
-
-    private static let borderWidth: CGFloat = 1
-
-    private static let shadowRadiusLarge: CGFloat = 8
-
-    private static let shadowOffsetLarge = CGSize(width: 0, height: 6)
+    private static let cornerRadius: CGFloat = MetricsScheme.buttonRadius
 
     private static let trailingIconCornerRadius: CGFloat = 3
 
@@ -76,8 +68,14 @@ private final class ToastContentView: UIView {
 
     private let onDismiss: () -> Void
 
+    private var currentType: ToastType?
+
+    private var currentCustomIcon: String?
+
     init(type: ToastType?, message: String, customIcon: String?, trailingIcon: UIImage? = nil, onDismiss: @escaping () -> Void) {
         self.onDismiss = onDismiss
+        self.currentType = type
+        self.currentCustomIcon = customIcon
         super.init(frame: .zero)
         constructViewHierarchy()
         activateConstraints(showTrailingIcon: trailingIcon != nil)
@@ -89,6 +87,14 @@ private final class ToastContentView: UIView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) else { return }
+        if currentCustomIcon == nil, currentType == .error {
+            iconImageView.image = makeErrorIconImage().withRenderingMode(.alwaysOriginal)
+        }
     }
 
     private func constructViewHierarchy() {
@@ -128,14 +134,8 @@ private final class ToastContentView: UIView {
         let colors = TUIChatKitTheme.colors
         backgroundColor = colors.floatingColorDefault
         layer.cornerRadius = Self.cornerRadius
-        layer.borderWidth = Self.borderWidth
-        layer.borderColor = colors.strokeColorSecondary.cgColor
-        layer.shadowColor = colors.shadowColor.cgColor
-        layer.shadowOpacity = 1
-        layer.shadowRadius = Self.shadowRadiusLarge
-        layer.shadowOffset = Self.shadowOffsetLarge
-        messageLabel.font = ThemeState.shared.fonts.caption2Medium
-        messageLabel.textColor = colors.textColorPrimary
+        messageLabel.font = ThemeState.shared.fonts.fontAction
+        messageLabel.textColor = colors.textColorFloating
         messageLabel.numberOfLines = 0
     }
 
@@ -154,10 +154,47 @@ private final class ToastContentView: UIView {
             messageLabel.textAlignment = .center
             return
         }
-        iconImageView.image = AtomicXChatResources.image(named: customIcon ?? type.iconName)?.withRenderingMode(.alwaysTemplate)
-        iconImageView.tintColor = type.iconColor
+        if customIcon == nil && type == .error {
+            iconImageView.image = makeErrorIconImage().withRenderingMode(.alwaysOriginal)
+            iconImageView.tintColor = nil
+        } else {
+            iconImageView.image = AtomicXChatResources.image(named: customIcon ?? type.iconName)?.withRenderingMode(.alwaysTemplate)
+            iconImageView.tintColor = type.iconColor
+        }
         if type == .loading {
             startLoadingAnimation()
+        }
+    }
+
+    private func makeErrorIconImage() -> UIImage {
+        let size = Self.iconSize
+        let colors = TUIChatKitTheme.colors
+        let circleColor = colors.textColorError.resolvedColor(with: traitCollection)
+        let markColor = colors.textColorButton.resolvedColor(with: traitCollection)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        return renderer.image { _ in
+            circleColor.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: size, height: size)).fill()
+
+            markColor.setFill()
+            let barWidth = size * 0.125
+            let barHeight = size * 0.36
+            let barRect = CGRect(
+                x: (size - barWidth) / 2,
+                y: size * 0.21,
+                width: barWidth,
+                height: barHeight
+            )
+            UIBezierPath(roundedRect: barRect, cornerRadius: barWidth / 2).fill()
+
+            let dotDiameter = size * 0.14
+            let dotRect = CGRect(
+                x: (size - dotDiameter) / 2,
+                y: size * 0.72 - dotDiameter / 2,
+                width: dotDiameter,
+                height: dotDiameter
+            )
+            UIBezierPath(ovalIn: dotRect).fill()
         }
     }
 
@@ -246,6 +283,10 @@ public class WindowToastManager {
 
     public func error(_ message: String) {
         show(message, type: .error)
+    }
+
+    public func error(_ message: String, duration: TimeInterval) {
+        show(message, type: .error, duration: duration)
     }
 
     func show(

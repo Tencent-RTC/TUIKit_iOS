@@ -5,52 +5,14 @@
 	};
 	objectVersion = 77;
 	objects = {
-		1EF8F4C4A229462CAD677304 = {
-			isa = "PBXVariantGroup";
-			children = (
-				"EA1CA438A73C4402AD5EE85E",
-				"11005691E8C366B840C360D3",
-			);
-			name = "Localizable.strings";
-			sourceTree = "<group>";
-		};
-
-		8C5277F4011646FC2D4D0A84 = {
-			isa = "PBXBuildFile";
-			fileRef = "1EF8F4C4A229462CAD677304";
-		};
-
-		EA1CA438A73C4402AD5EE85E = {
-			isa = "PBXFileReference";
-			lastKnownFileType = "text.plist.strings";
-			name = "en";
-			path = "en.lproj/Localizable.strings";
-			sourceTree = "<group>";
-		};
-
-		11005691E8C366B840C360D3 = {
-			isa = "PBXFileReference";
-			lastKnownFileType = "text.plist.strings";
-			name = "zh-Hans";
-			path = "zh-Hans.lproj/Localizable.strings";
-			sourceTree = "<group>";
-		};
-
-		B0B47BEF74D661C9A7908CF6 = {
-			isa = "PBXResourcesBuildPhase";
-			buildActionMask = "2147483647";
-			files = (
-				"8C5277F4011646FC2D4D0A84",
-			);
-			runOnlyForDeploymentPostprocessing = "0";
-		};
-
 
 /* Begin PBXBuildFile section */
 		6298ABB418F6BD781160144B /* CustomLinkMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74FF265C1BDC6A40DB05DDFD /* CustomLinkMessage.swift */; };
 		7CEA31F81737309754EDFF18 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49EB06282CBEB1E3767A042B /* AppDelegate.swift */; };
 		D3F31CD37EB868B7B46F231D /* Pods_ChatDemoMini.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D4BEDE2E7130CDDE73154F01 /* Pods_ChatDemoMini.framework */; };
 		E51E3228C7A247ACB88C60A3 /* GenerateTestUserSig.swift in Sources */ = {isa = PBXBuildFile; fileRef = D48B8C0C6E8A68F93FAD048F /* GenerateTestUserSig.swift */; };
+		16CF01AA000000000000EF01 /* DemoLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000EF02 /* DemoLocalization.swift */; };
+		16CF01AA000000000000EF03 /* DemoLocalizable.bundle in Resources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000EF04 /* DemoLocalizable.bundle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -61,6 +23,8 @@
 		BCB010A6E4595F3D731EEA61 /* Pods-ChatDemoMini.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ChatDemoMini.release.xcconfig"; path = "Target Support Files/Pods-ChatDemoMini/Pods-ChatDemoMini.release.xcconfig"; sourceTree = "<group>"; };
 		D48B8C0C6E8A68F93FAD048F /* GenerateTestUserSig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateTestUserSig.swift; sourceTree = "<group>"; };
 		D4BEDE2E7130CDDE73154F01 /* Pods_ChatDemoMini.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_ChatDemoMini.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		16CF01AA000000000000EF02 /* DemoLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoLocalization.swift; sourceTree = "<group>"; };
+		16CF01AA000000000000EF04 /* DemoLocalizable.bundle */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = DemoLocalizable.bundle; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -98,7 +62,7 @@
 				49EB06282CBEB1E3767A042B /* AppDelegate.swift */,
 				74FF265C1BDC6A40DB05DDFD /* CustomLinkMessage.swift */,
 				D48B8C0C6E8A68F93FAD048F /* GenerateTestUserSig.swift */,
-				"1EF8F4C4A229462CAD677304",
+				16CF01AA000000000000EF02 /* DemoLocalization.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -107,6 +71,7 @@
 			isa = PBXGroup;
 			children = (
 				9C634BD6287AED9AA73B6760 /* Sources */,
+				16CF01AA000000000000EF05 /* Resources */,
 				8D75BE6BDC3A3F86AFBA892C /* Products */,
 				940DC67E8C301F94C7F112E2 /* Pods */,
 				F87E8436F02EFD7F8634A386 /* Frameworks */,
@@ -121,6 +86,15 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		16CF01AA000000000000EF05 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				16CF01AA000000000000EF04 /* DemoLocalizable.bundle */,
+			);
+			name = Resources;
+			path = Resources;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -131,9 +105,9 @@
 				C51E260DA25F4D3A423E614B /* [CP] Check Pods Manifest.lock */,
 				7CFA18B8652602CA4641FD43 /* Sources */,
 				1377FFC00F3F4CDF7CA5EC13 /* Frameworks */,
+				16CF01AA000000000000EF06 /* Resources */,
 				A7FE44E6B40C3C25C4D5B752 /* [CP] Embed Pods Frameworks */,
 				10FF5EFF2408C4D43E61B81F /* [CP] Copy Pods Resources */,
-				"B0B47BEF74D661C9A7908CF6",
 			);
 			buildRules = (
 			);
@@ -160,6 +134,8 @@
 				Base,
 				en,
 				"zh-Hans",
+				"zh-Hant",
+				ar,
 			);
 			mainGroup = B1AC43551FC638A24134F16D;
 			minimizedProjectReferenceProxies = 1;
@@ -172,6 +148,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		16CF01AA000000000000EF06 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				16CF01AA000000000000EF03 /* DemoLocalizable.bundle in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		10FF5EFF2408C4D43E61B81F /* [CP] Copy Pods Resources */ = {
@@ -238,6 +225,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7CEA31F81737309754EDFF18 /* AppDelegate.swift in Sources */,
+				16CF01AA000000000000EF01 /* DemoLocalization.swift in Sources */,
 				6298ABB418F6BD781160144B /* CustomLinkMessage.swift in Sources */,
 				E51E3228C7A247ACB88C60A3 /* GenerateTestUserSig.swift in Sources */,
 			);
@@ -256,6 +244,7 @@
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = "";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "需要访问相机以拍照";
@@ -343,6 +332,7 @@
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = "";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "需要访问相机以拍照";

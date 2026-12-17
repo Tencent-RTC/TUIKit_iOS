@@ -119,7 +119,7 @@ final class SearchResultViewController: UIViewController {
     private func setupStyle() {
         let colors = TUIChatKitTheme.colors
         view.backgroundColor = colors.bgColorDefault
-        topBackdropView.backgroundColor = colors.bgColorOperate
+        topBackdropView.backgroundColor = colors.listColorDefault
         tableView.backgroundColor = colors.bgColorDefault
     }
 
@@ -347,9 +347,9 @@ extension SearchResultViewController: UITableViewDelegate {
 final class SearchSectionHeaderView: UIView {
     static let headerHeight: CGFloat = 33
 
-    private static let sectionTopGap: CGFloat = 1
+    private static let sectionTopGap: CGFloat = MetricsScheme.groupGap
 
-    private static let titleLeadingPadding: CGFloat = CGFloat(SpacingScheme.contentSpacing)
+    private static let titleLeadingPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let titleTopPadding: CGFloat = 10
 
@@ -362,13 +362,13 @@ final class SearchSectionHeaderView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = TUIChatKitTheme.colors.bgColorDefault
-        contentBackground.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        contentBackground.backgroundColor = TUIChatKitTheme.colors.listColorDefault
         addSubview(contentBackground)
         contentBackground.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(Self.sectionTopGap)
             make.leading.trailing.bottom.equalToSuperview()
         }
-        titleLabel.font = FontScheme.caption2Regular
+        titleLabel.font = FontScheme.fontTip
         titleLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         contentBackground.addSubview(titleLabel)
         titleLabel.snp.makeConstraints { make in
@@ -390,24 +390,55 @@ final class SearchSectionHeaderView: UIView {
 final class SearchSectionMoreCell: UITableViewCell {
     static let reuseID = "SearchSectionMoreCell"
 
-    private static let moreLeadingPadding: CGFloat = CGFloat(SpacingScheme.contentSpacing)
+    private static let moreLeadingPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let moreVerticalPadding: CGFloat = 10
+    // 03-01: 50pt "see more" row with an 18pt magnifier, 12pt gap and a 16pt trailing arrow.
+    private static let moreVerticalPadding: CGFloat = 15
+
+    private static let iconSize: CGFloat = 18
+
+    private static let arrowSize: CGFloat = 16
+
+    private let iconView = UIImageView()
+
+    private let arrowView = UIImageView()
 
     private let moreLabel = UILabel()
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .none
-        backgroundColor = TUIChatKitTheme.colors.bgColorOperate
-        contentView.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
-        moreLabel.font = FontScheme.caption2Regular
+        backgroundColor = TUIChatKitTheme.colors.listColorDefault
+        contentView.backgroundColor = TUIChatKitTheme.colors.listColorDefault
+        moreLabel.font = FontScheme.fontAction
         moreLabel.textColor = TUIChatKitTheme.colors.textColorLink
+        iconView.image = AtomicXChatResources.image(named: "contact_search")
+        iconView.tintColor = TUIChatKitTheme.colors.textColorLink
+        iconView.contentMode = .scaleAspectFit
+        arrowView.image = AtomicXChatResources.image(named: "search_more_arrow")
+        arrowView.tintColor = TUIChatKitTheme.colors.textColorTertiary
+        arrowView.contentMode = .scaleAspectFit
+        if LanguageHelper.isRTL {
+            arrowView.transform = CGAffineTransform(scaleX: -1, y: 1)
+        }
+        contentView.addSubview(iconView)
         contentView.addSubview(moreLabel)
-        moreLabel.snp.makeConstraints { make in
+        contentView.addSubview(arrowView)
+        iconView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(Self.moreLeadingPadding)
+            make.centerY.equalTo(moreLabel)
+            make.width.height.equalTo(Self.iconSize)
+        }
+        moreLabel.snp.makeConstraints { make in
+            make.leading.equalTo(iconView.snp.trailing).offset(CGFloat(SpacingScheme.iconIconSpacing))
+            make.trailing.lessThanOrEqualTo(arrowView.snp.leading).offset(-CGFloat(SpacingScheme.smallSpacing))
             make.top.equalToSuperview().offset(Self.moreVerticalPadding)
             make.bottom.equalToSuperview().offset(-Self.moreVerticalPadding)
+        }
+        arrowView.snp.makeConstraints { make in
+            make.trailing.equalToSuperview().offset(-Self.moreLeadingPadding)
+            make.centerY.equalTo(moreLabel)
+            make.width.height.equalTo(Self.arrowSize)
         }
     }
 

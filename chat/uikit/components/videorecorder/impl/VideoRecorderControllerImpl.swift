@@ -131,12 +131,13 @@ final class VideoRecorderControllerImpl: PageImplementation {
     }
 
     private func presentSimpleAlert(title: String, message: String, onOk: (() -> Void)?) {
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        let defaultAction = UIAlertAction(title: "OK", style: .default) { _ in
-            onOk?()
-        }
-        alert.addAction(defaultAction)
-        present(alert, animated: true)
+        WindowAlertManager.shared.showAlert(
+            title: title,
+            message: message.isEmpty ? nil : message,
+            confirmText: "OK",
+            isMaskDismissible: false,
+            onConfirm: { onOk?() }
+        )
     }
 
     private func takePhoto() {

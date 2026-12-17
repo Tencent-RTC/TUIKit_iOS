@@ -7,7 +7,7 @@ import AtomicXCore
 final class MessageQuoteBubbleView: UIView {
     var onTap: (() -> Void)?
 
-    private static let cornerRadius = CGFloat(RadiusScheme.smallRadius)
+    private static let cornerRadius = MetricsScheme.chatBubbleRadius
 
     private static let contentPadding = CGFloat(SpacingScheme.smallSpacing)
 
@@ -106,16 +106,16 @@ final class MessageQuoteBubbleView: UIView {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorBubbleReciprocal
+        backgroundColor = colors.bgColorTagMask
         layer.cornerRadius = Self.cornerRadius
         clipsToBounds = true
 
-        senderLabel.font = FontScheme.caption3Bold
+        senderLabel.font = FontScheme.fontTip
         senderLabel.textColor = colors.textColorSecondary
         senderLabel.numberOfLines = Self.senderMaxLines
         senderLabel.lineBreakMode = .byTruncatingTail
 
-        contentLabel.font = FontScheme.caption3Regular
+        contentLabel.font = FontScheme.fontTip
         contentLabel.textColor = colors.textColorSecondary
         contentLabel.numberOfLines = Self.contentMaxLines
         contentLabel.lineBreakMode = .byTruncatingTail
@@ -184,7 +184,7 @@ final class MessageQuoteBubbleView: UIView {
         let source = EmojiManager.shared.createAttributedStringFromEmojiCodes(from: text)
         let mutable = NSMutableAttributedString(attributedString: source)
         let fullRange = NSRange(location: 0, length: mutable.length)
-        let emojiSize = FontScheme.caption3Regular.pointSize * Self.emojiToFontSizeRatio
+        let emojiSize = FontScheme.fontTip.pointSize * Self.emojiToFontSizeRatio
         let colors = TUIChatKitTheme.colors
         mutable.enumerateAttribute(.attachment, in: fullRange, options: []) { value, range, _ in
             if let attachment = value as? NSTextAttachment {
@@ -195,7 +195,7 @@ final class MessageQuoteBubbleView: UIView {
                     height: emojiSize
                 )
             } else {
-                mutable.addAttribute(.font, value: FontScheme.caption3Regular, range: range)
+                mutable.addAttribute(.font, value: FontScheme.fontTip, range: range)
                 mutable.addAttribute(.foregroundColor, value: colors.textColorSecondary, range: range)
             }
         }
@@ -252,6 +252,14 @@ enum MessageQuoteDisplayResolver {
             return MessageQuoteDisplayData(
                 senderName: senderName,
                 contentText: LocalizedChatString("ReferenceOriginMessageRevoke"),
+                isStatusText: true
+            )
+        }
+
+        if quoteInfo.status == .deleted, payload == nil {
+            return MessageQuoteDisplayData(
+                senderName: senderName,
+                contentText: LocalizedChatString("ReferenceOriginMessageNotFound"),
                 isStatusText: true
             )
         }

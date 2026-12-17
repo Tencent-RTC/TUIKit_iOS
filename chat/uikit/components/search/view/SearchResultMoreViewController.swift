@@ -27,6 +27,8 @@ final class SearchResultMoreViewController: UIViewController {
 
     private let statusView = SearchStatusView()
 
+    private let statusBarBackdropView = UIView()
+
     private lazy var tableView: UITableView = {
         let table = UITableView(frame: .zero, style: .plain)
         table.separatorStyle = .none
@@ -44,6 +46,14 @@ final class SearchResultMoreViewController: UIViewController {
             return groupSnapshot.count
         } else {
             return messageSnapshot.count
+        }
+    }
+
+    private var headerTitle: String {
+        switch searchType {
+        case .friend: return LocalizedChatString("SearchItemHeaderTitleContact")
+        case .group: return LocalizedChatString("SearchItemHeaderTitleGroup")
+        default: return LocalizedChatString("SearchItemHeaderTitleChatHistory")
         }
     }
 
@@ -87,6 +97,7 @@ final class SearchResultMoreViewController: UIViewController {
             self?.dismissOrPop()
         }
 
+        view.addSubview(statusBarBackdropView)
         view.addSubview(searchBar)
         view.addSubview(tableView)
         view.addSubview(statusView)
@@ -94,6 +105,10 @@ final class SearchResultMoreViewController: UIViewController {
         searchBar.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
+        }
+        statusBarBackdropView.snp.makeConstraints { make in
+            make.top.leading.trailing.equalToSuperview()
+            make.bottom.equalTo(searchBar.snp.top)
         }
         tableView.snp.makeConstraints { make in
             make.top.equalTo(searchBar.snp.bottom)
@@ -108,8 +123,10 @@ final class SearchResultMoreViewController: UIViewController {
 
     private func setupStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorOperate
-        tableView.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = colors.bgColorDefault
+        // 状态栏区域与搜索栏（SearchFieldBar: listColorDefault）同色
+        statusBarBackdropView.backgroundColor = colors.listColorDefault
+        tableView.backgroundColor = colors.listColorDefault
     }
 
     private func bindViewModel() {
@@ -207,6 +224,16 @@ extension SearchResultMoreViewController: UITableViewDataSource {
 
 extension SearchResultMoreViewController: UITableViewDelegate {
 
+    func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        let header = SearchSectionHeaderView()
+        header.configure(title: headerTitle)
+        return header
+    }
+
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        return SearchSectionHeaderView.headerHeight
+    }
+
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         if searchType == .friend {
@@ -223,7 +250,7 @@ extension SearchResultMoreViewController: UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
         guard searchType == .message else { return }
-        if indexPath.row == messageSnapshot.count - 3 {
+        if indexPath.row >= messageSnapshot.count - 3 {
             viewModel.loadMoreMessages()
         }
     }

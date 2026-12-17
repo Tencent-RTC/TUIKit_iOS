@@ -1,23 +1,16 @@
 {
-  "images" : [
+  "images": [
     {
-      "filename" : "message_multi_forward_separate@1x.png",
-      "idiom" : "universal",
-      "scale" : "1x"
-    },
-    {
-      "filename" : "message_multi_forward_separate@2x.png",
-      "idiom" : "universal",
-      "scale" : "2x"
-    },
-    {
-      "filename" : "message_multi_forward_separate@3x.png",
-      "idiom" : "universal",
-      "scale" : "3x"
+      "filename": "message_multi_forward_separate.svg",
+      "idiom": "universal"
     }
   ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true,
+    "template-rendering-intent": "template"
   }
 }

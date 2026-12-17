@@ -9,21 +9,21 @@ final class SearchFieldBar: UIView {
 
     let textField = UITextField()
 
-    private static let barHorizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let barHorizontalPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let barTopPadding: CGFloat = 10
+    private static let barTopPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let barBottomPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let barBottomPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let inputHeight: CGFloat = 40
+    private static let inputHeight: CGFloat = MetricsScheme.searchBarH
 
-    private static let inputCornerRadius: CGFloat = CGFloat(RadiusScheme.tipsRadius)
+    private static let inputCornerRadius: CGFloat = MetricsScheme.searchBarRadius
 
-    private static let iconSize: CGFloat = 15
+    private static let iconSize: CGFloat = 18
 
     private static let iconLeading: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let textLeadingGap: CGFloat = 3
+    private static let textLeadingGap: CGFloat = 6
 
     private static let clearButtonSize: CGFloat = 16
 
@@ -112,19 +112,19 @@ final class SearchFieldBar: UIView {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        inputContainer.backgroundColor = colors.bgColorInput
+        backgroundColor = colors.listColorDefault
+        inputContainer.backgroundColor = colors.buttonColorSecondaryDefault
         inputContainer.layer.cornerRadius = Self.inputCornerRadius
         inputContainer.layer.masksToBounds = true
 
-        iconView.image = UIImage(systemName: "magnifyingglass")
+        iconView.image = AtomicXChatResources.image(named: "contact_search")
         iconView.tintColor = colors.textColorTertiary
         iconView.contentMode = .scaleAspectFit
 
-        textField.font = FontScheme.caption2Regular
+        textField.font = FontScheme.fontSubBody
         textField.textColor = colors.textColorPrimary
         textField.textAlignment = LanguageHelper.isRTL ? .right : .left
-        textField.tintColor = colors.textColorLink
+        textField.tintColor = colors.buttonColorPrimaryDefault
         textField.returnKeyType = .search
         textField.attributedPlaceholder = NSAttributedString(
             string: LocalizedChatString("Search"),
@@ -132,12 +132,12 @@ final class SearchFieldBar: UIView {
         )
 
         clearButton.setImage(AtomicXChatResources.image(named: "contact_search_clear"), for: .normal)
-        clearButton.tintColor = colors.textColorPrimary
+        clearButton.tintColor = colors.textColorDisable
         clearButton.isHidden = true
 
         cancelButton.setTitle(LocalizedChatString("Cancel"), for: .normal)
-        cancelButton.setTitleColor(colors.textColorPrimary, for: .normal)
-        cancelButton.titleLabel?.font = FontScheme.caption1Regular
+        cancelButton.setTitleColor(colors.textColorLink, for: .normal)
+        cancelButton.titleLabel?.font = FontScheme.fontSubBody
     }
 
     private func updateClearButtonVisibility() {

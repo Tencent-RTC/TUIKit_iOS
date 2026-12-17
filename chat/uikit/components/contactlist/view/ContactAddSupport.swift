@@ -86,10 +86,10 @@ final class ContactSearchResultCell: UIControl {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        nameLabel.font = FontScheme.caption1Regular
+        backgroundColor = colors.listColorDefault
+        nameLabel.font = FontScheme.fontBody
         nameLabel.textColor = colors.textColorPrimary
-        identityLabel.font = FontScheme.caption3Regular
+        identityLabel.font = FontScheme.fontSummary
         identityLabel.textColor = colors.textColorSecondary
         tipLabel.font = FontScheme.caption3Regular
         tipLabel.textColor = colors.textColorSecondary

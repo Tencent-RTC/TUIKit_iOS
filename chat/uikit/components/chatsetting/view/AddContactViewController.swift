@@ -132,6 +132,11 @@ final class AddContactViewController: CustomNavigationBarViewController {
             fetchUserInfo()
         }
         subscribeKeyboard()
+        formScrollView.keyboardDismissMode = .onDrag
+        let backgroundTap = UITapGestureRecognizer(target: self, action: #selector(handleBackgroundTapped))
+        backgroundTap.cancelsTouchesInView = false
+        backgroundTap.delegate = self
+        formScrollView.addGestureRecognizer(backgroundTap)
     }
 
     // MARK: - Keyboard（对齐 Android SOFT_INPUT_ADJUST_RESIZE）
@@ -178,10 +183,6 @@ final class AddContactViewController: CustomNavigationBarViewController {
         currentStep = .form
         contentContainer.subviews.forEach { $0.removeFromSuperview() }
 
-        formScrollView.keyboardDismissMode = .onDrag
-        let backgroundTap = UITapGestureRecognizer(target: self, action: #selector(handleBackgroundTapped))
-        backgroundTap.cancelsTouchesInView = false
-        formScrollView.addGestureRecognizer(backgroundTap)
         remarkTextField.returnKeyType = .done
         remarkTextField.delegate = self
 
@@ -215,7 +216,6 @@ final class AddContactViewController: CustomNavigationBarViewController {
         let selfInfo = LoginStore.shared.state.value.loginUserInfo
         let selfDisplayName = (selfInfo?.nickname?.isEmpty == false ? selfInfo?.nickname : selfInfo?.userID) ?? ""
         wordingTextView.text = String(format: LocalizedChatString("ContactListAddWordingIAm"), selfDisplayName)
-        remarkTextField.text = displayName
     }
 
     @objc private func handleBackgroundTapped() {
@@ -224,13 +224,10 @@ final class AddContactViewController: CustomNavigationBarViewController {
 
     @objc private func handleSendTapped() {
         let wording = wordingTextView.text ?? ""
-        var remark = (remarkTextField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if remark.isEmpty {
-            remark = contactInfo?.nickname ?? userID
-        }
+        let remark = (remarkTextField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         contactStore.addFriend(
             userID: userID,
-            remark: remark,
+            remark: remark.isEmpty ? nil : remark,
             addWording: wording.isEmpty ? nil : wording
         ) { [weak self] result in
             DispatchQueue.main.async {
@@ -288,7 +285,7 @@ final class AddContactViewController: CustomNavigationBarViewController {
 
     private func makeInfoCard() -> UIView {
         let card = UIView()
-        card.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        card.backgroundColor = TUIChatKitTheme.colors.listColorDefault
         card.addSubview(avatarView)
         let textStack = UIStackView(arrangedSubviews: [nameLabel, userIDLabel, signatureLabel])
         textStack.axis = .vertical
@@ -311,13 +308,13 @@ final class AddContactViewController: CustomNavigationBarViewController {
             make.bottom.lessThanOrEqualToSuperview().offset(-Self.infoCardVerticalPadding)
         }
         let colors = TUIChatKitTheme.colors
-        nameLabel.font = FontScheme.caption1Bold
+        nameLabel.font = FontScheme.headline3Semibold
         nameLabel.textColor = colors.textColorPrimary
         nameLabel.lineBreakMode = .byTruncatingTail
-        userIDLabel.font = FontScheme.caption3Regular
+        userIDLabel.font = FontScheme.fontSummary
         userIDLabel.textColor = colors.textColorSecondary
         userIDLabel.lineBreakMode = .byTruncatingTail
-        signatureLabel.font = FontScheme.caption3Regular
+        signatureLabel.font = FontScheme.fontSummary
         signatureLabel.textColor = colors.textColorSecondary
         signatureLabel.numberOfLines = Self.signatureMaxLineCount
         signatureLabel.lineBreakMode = .byTruncatingTail
@@ -352,7 +349,7 @@ final class AddContactViewController: CustomNavigationBarViewController {
         container.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
         let label = UILabel()
         label.text = text
-        label.font = FontScheme.caption2Regular
+        label.font = FontScheme.fontSummary
         label.textColor = TUIChatKitTheme.colors.textColorSecondary
         container.addSubview(label)
         label.snp.makeConstraints { make in
@@ -368,10 +365,10 @@ final class AddContactViewController: CustomNavigationBarViewController {
 
     private func makeActionCard(title: String, action: Selector) -> UIView {
         let row = UIControl()
-        row.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        row.backgroundColor = TUIChatKitTheme.colors.listColorDefault
         let label = UILabel()
         label.text = title
-        label.font = FontScheme.caption1Regular
+        label.font = FontScheme.fontBody
         label.textColor = TUIChatKitTheme.colors.textColorLink
         label.textAlignment = .center
         row.addSubview(label)
@@ -387,13 +384,13 @@ final class AddContactViewController: CustomNavigationBarViewController {
 
     private func makeWordingInputCard() -> UIView {
         let card = UIView()
-        card.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        card.backgroundColor = TUIChatKitTheme.colors.listColorDefault
         card.addSubview(wordingTextView)
         wordingTextView.snp.makeConstraints { make in
             make.edges.equalToSuperview().inset(Self.inputCardPadding)
             make.height.greaterThanOrEqualTo(Self.inputCardMinHeight - Self.inputCardPadding * 2)
         }
-        wordingTextView.font = FontScheme.caption1Regular
+        wordingTextView.font = FontScheme.fontSubBody
         wordingTextView.textAlignment = LanguageHelper.isRTL ? .right : .left
         wordingTextView.textColor = TUIChatKitTheme.colors.textColorPrimary
         wordingTextView.backgroundColor = .clear
@@ -402,12 +399,17 @@ final class AddContactViewController: CustomNavigationBarViewController {
         return card
     }
 
+    @objc private func handleRemarkRowTapped() {
+        remarkTextField.becomeFirstResponder()
+    }
+
     private func makeRemarkRow() -> UIView {
-        let row = UIView()
-        row.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        let row = UIControl()
+        row.addTarget(self, action: #selector(handleRemarkRowTapped), for: .touchUpInside)
+        row.backgroundColor = TUIChatKitTheme.colors.listColorDefault
         let label = UILabel()
         label.text = LocalizedChatString("ContactListRemark")
-        label.font = FontScheme.caption1Regular
+        label.font = FontScheme.fontBody
         label.textColor = TUIChatKitTheme.colors.textColorPrimary
         row.addSubview(label)
         row.addSubview(remarkTextField)
@@ -424,7 +426,7 @@ final class AddContactViewController: CustomNavigationBarViewController {
             make.height.equalTo(Self.remarkRowHeight)
         }
         label.setContentCompressionResistancePriority(.required, for: .horizontal)
-        remarkTextField.font = FontScheme.caption1Regular
+        remarkTextField.font = FontScheme.fontSubBody
         remarkTextField.textColor = TUIChatKitTheme.colors.textColorPrimary
         remarkTextField.textAlignment = LanguageHelper.isRTL ? .left : .right
         return row
@@ -465,6 +467,19 @@ final class AddContactViewController: CustomNavigationBarViewController {
         let bottomOverlap = max(0, view.bounds.height - keyboardTop)
         formScrollView.contentInset.bottom = bottomOverlap
         formScrollView.verticalScrollIndicatorInsets.bottom = bottomOverlap
+    }
+}
+
+extension AddContactViewController: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var touchedView = touch.view
+        while let current = touchedView {
+            if current is UIControl || current is UITextView {
+                return false
+            }
+            touchedView = current.superview
+        }
+        return true
     }
 }
 

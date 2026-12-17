@@ -12,7 +12,7 @@ enum ContactListItemIDs {
 }
 
 final class ContactListViewImpl: RTCBaseView {
-    private static let itemTitleFontSize: CGFloat = 18
+    private static let itemTitleFontSize: CGFloat = 17
 
     private let onContactClick: (ContactInfo) -> Void
 
@@ -34,6 +34,7 @@ final class ContactListViewImpl: RTCBaseView {
             self?.onContactClick(contact)
         }
         listView.itemTitleFontSize = Self.itemTitleFontSize
+        listView.sectionHeaderBackgroundColor = TUIChatKitTheme.colors.listColorDefault
         return listView
     }()
 
@@ -89,7 +90,7 @@ final class ContactListViewImpl: RTCBaseView {
     }
 
     public override func setupViewStyle() {
-        backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        backgroundColor = TUIChatKitTheme.colors.bgColorDefault
     }
 
     private func buildHeaderItems() -> [ContactCustomItem] {

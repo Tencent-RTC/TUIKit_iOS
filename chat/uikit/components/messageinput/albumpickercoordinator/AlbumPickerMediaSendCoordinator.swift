@@ -1,4 +1,5 @@
 import Foundation
+import Photos
 import UIKit
 import AlbumPicker
 import AlbumPickerCore
@@ -153,6 +154,11 @@ private final class AlbumPickerSendSession: NSObject, AlbumPickerDelegate {
 
     func onMediaProcessing(albumMedia: AlbumMedia, progress: Float, error: Bool) {
         if error {
+            let path = albumMedia.mediaPath ?? ""
+            if albumMedia.mediaType == .image, imageExceedsSendLimit(path: path, asset: albumMedia.asset) {
+                rejectOversizedImage(albumMedia)
+                return
+            }
             markSendFailed(albumMedia)
             return
         }
@@ -160,7 +166,12 @@ private final class AlbumPickerSendSession: NSObject, AlbumPickerDelegate {
             updatePlaceholderProgress(for: albumMedia, progress: progress)
             return
         }
-        if let path = albumMedia.mediaPath, !path.isEmpty {
+        let path = albumMedia.mediaPath ?? ""
+        if albumMedia.mediaType == .image, imageExceedsSendLimit(path: path, asset: albumMedia.asset) {
+            rejectOversizedImage(albumMedia)
+            return
+        }
+        if !path.isEmpty {
             sendOnce(albumMedia) { [weak self] in
                 self?.sendMedia(albumMedia, path: path)
             }
@@ -261,6 +272,10 @@ private func sendOnce(_ media: AlbumMedia, _ send: @escaping () -> Void) {
         case .video:
             sendVideoMessage(path, snapshotPath: reusableSnapshotPath ?? "", media: media)
         case .image:
+            if imageExceedsSendLimit(path: path, asset: media.asset) {
+                rejectOversizedImage(media)
+                return
+            }
             inputStore.sendMessage(payload: .image(makeImagePayload(imagePath: path)), option: makeSendOption(), completion: MessageInputViewModel.toastSendFailure)
         }
     }
@@ -296,6 +311,29 @@ private func sendOnce(_ media: AlbumMedia, _ send: @escaping () -> Void) {
             snapshotHeight: snapshotHeight
         )
         inputStore.sendMessage(payload: .video(payload), option: makeSendOption(), completion: MessageInputViewModel.toastSendFailure)
+    }
+
+    /// Size comes from the path AlbumPicker returns. An empty path falls back to the PHAsset resource.
+    private func imageExceedsSendLimit(path: String, asset: PHAsset?) -> Bool {
+        let size: Int64
+        let isGif: Bool
+        if !path.isEmpty {
+            size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int64) ?? 0
+            isGif = path.lowercased().hasSuffix(".gif")
+        } else if let asset, let resource = PHAssetResource.assetResources(for: asset).first {
+            size = (resource.value(forKey: "fileSize") as? Int64) ?? 0
+            isGif = resource.originalFilename.lowercased().hasSuffix(".gif")
+        } else {
+            return false
+        }
+        let limit: Int64 = isGif ? 10 * 1024 * 1024 : 28 * 1024 * 1024
+        return size > limit
+    }
+
+    private func rejectOversizedImage(_ media: AlbumMedia) {
+        sentMediaIDs.insert(media.id)
+        removePlaceholder(for: media)
+        WindowToastManager.shared.error(LocalizedChatString("FileSizeCheckLimited"))
     }
 
     private func markSendFailed(_ media: AlbumMedia) {

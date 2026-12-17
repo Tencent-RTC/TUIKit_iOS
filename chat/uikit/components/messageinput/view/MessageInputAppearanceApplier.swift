@@ -49,13 +49,13 @@ internal enum MessageInputAppearanceApplier {
         return max(0, value)
     }
 
-    internal static func buttonSize(_ appearance: MessageInputButtonAppearance?, fallback: CGFloat, supportsTitle: Bool = false) -> CGSize {
+    internal static func buttonSize(_ appearance: MessageInputButtonAppearance?, fallback: CGFloat, supportsTitle: Bool = false, titleFont: UIFont? = nil) -> CGSize {
         var width = dimension(appearance?.width, fallback: fallback)
         let height = dimension(appearance?.height, fallback: fallback)
         if supportsTitle, appearance?.width == nil, let title = appearance?.title {
-            let font = UIFont.systemFont(ofSize: dimension(appearance?.titleSize, fallback: FontScheme.caption2Regular.pointSize))
+            let font = titleFont ?? UIFont.systemFont(ofSize: dimension(appearance?.titleSize, fallback: FontScheme.caption2Regular.pointSize))
             let padding = padding(appearance?.horizontalPadding)
-            width = max(1, ceil((title as NSString).size(withAttributes: [.font: font]).width) + padding * 2)
+            width = max(1, ceil((title as NSString).size(withAttributes: [.font: font]).width) + 2 + padding * 2)
         }
         return CGSize(width: width, height: height)
     }
@@ -78,8 +78,16 @@ internal enum MessageInputAppearanceApplier {
     }
 }
 
-internal final class MessageInputAppearanceButton: UIButton {
+internal final class MessageInputAppearanceButton: ExpandedHitButton {
     internal var iconSize: CGFloat?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        hitAreaExpansion = 0
+        minimumHitSize = TouchTargetContainerView.minimumTargetSize
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     internal override func imageRect(forContentRect contentRect: CGRect) -> CGRect {
         guard let iconSize else { return super.imageRect(forContentRect: contentRect) }

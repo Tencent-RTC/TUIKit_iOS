@@ -5,11 +5,11 @@ import SnapKit
 final class MentionMemberCell: UITableViewCell {
     static let reuseIdentifier = "MentionMemberCell"
 
-    private static let checkboxSize: CGFloat = 16
+    private static let checkboxSize: CGFloat = 22
 
     private static let checkboxAvatarSpacing: CGFloat = 10
 
-    private static let avatarTextSpacing: CGFloat = 13
+    private static let avatarTextSpacing = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
@@ -71,9 +71,9 @@ final class MentionMemberCell: UITableViewCell {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        contentView.backgroundColor = colors.bgColorOperate
-        nameLabel.font = FontScheme.caption2Regular
+        backgroundColor = colors.listColorDefault
+        contentView.backgroundColor = colors.listColorDefault
+        nameLabel.font = FontScheme.fontBody
         nameLabel.textColor = colors.textColorPrimary
         nameLabel.numberOfLines = 1
         nameLabel.lineBreakMode = .byTruncatingTail

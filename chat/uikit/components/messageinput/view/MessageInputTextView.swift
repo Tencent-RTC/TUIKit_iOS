@@ -54,22 +54,35 @@ final class MessageInputTextView: UIView {
         return textView.isFirstResponder
     }
 
-    private static let normalFont = FontScheme.caption1Regular
+    private static let normalFont = FontScheme.fontBody
 
     private static let initialHeight: CGFloat = 36
 
-    private static let fallbackLineHeight: CGFloat = 24
+    // 固定 24pt 行高，纯文字与含表情时高度一致，插入表情不跳动
+    private static let lineHeight: CGFloat = 24
+
+    // 参照微信：输入框表情与正文等大、相邻几乎紧挨
+    private static let inlineEmojiSize: CGFloat = MetricsScheme.inlineEmojiSize
+
+    // 上下内边距：单行 24 + 8 * 2 = 40，与输入框最小高度一致
+    private static let textVerticalInset: CGFloat = 8
 
     private static let heightChangeThreshold: CGFloat = 0.5
 
     private let textContainerInsets = UIEdgeInsets(
-        top: CGFloat(SpacingScheme.smallSpacing),
+        top: MessageInputTextView.textVerticalInset,
         left: CGFloat(SpacingScheme.iconTextSpacing),
-        bottom: CGFloat(SpacingScheme.smallSpacing),
+        bottom: MessageInputTextView.textVerticalInset,
         right: CGFloat(SpacingScheme.iconTextSpacing)
     )
 
-    private let textView = UITextView()
+    // 固定使用 TextKit 1：TextKit 2 下 baselineOffset 会压缩纯文字行高，导致插入表情前后输入框高度跳动
+    private let textView: UITextView = {
+        if #available(iOS 16.0, *) {
+            return UITextView(usingTextLayoutManager: false)
+        }
+        return UITextView()
+    }()
 
     private let placeholderLabel = UILabel()
 
@@ -253,7 +266,7 @@ final class MessageInputTextView: UIView {
         textView.tintColor = colors.textColorLink
         textView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        placeholderLabel.font = FontScheme.caption1Regular
+        placeholderLabel.font = FontScheme.fontBody
         placeholderLabel.textColor = colors.textColorTertiary
         placeholderLabel.textAlignment = .center
         placeholderLabel.text = LocalizedChatString("SendMessage")
@@ -268,7 +281,7 @@ final class MessageInputTextView: UIView {
     private func recalculateHeight() {
         let width = textView.frame.width > 0 ? textView.frame.width : bounds.width
         let fitting = textView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        let singleLineHeight = textView.font?.lineHeight ?? Self.fallbackLineHeight
+        let singleLineHeight = Self.lineHeight
         let padding = textContainerInsets.top + textContainerInsets.bottom
         let maxHeight = singleLineHeight * CGFloat(maxLines) + padding
         let newHeight = min(max(singleLineHeight + padding, fitting.height), maxHeight)
@@ -279,14 +292,29 @@ final class MessageInputTextView: UIView {
     }
 
     private func resetTextStyle() {
-        let wholeRange = NSRange(location: 0, length: textView.textStorage.length)
-        textView.textStorage.removeAttribute(.font, range: wholeRange)
-        textView.textStorage.removeAttribute(.foregroundColor, range: wholeRange)
-        textView.textStorage.addAttribute(.foregroundColor, value: resolvedTextColor, range: wholeRange)
-        textView.textStorage.addAttribute(.font, value: Self.normalFont, range: wholeRange)
-        textView.textAlignment = LanguageHelper.isRTL ? .right : .left
-        textView.textColor = resolvedTextColor
-        textView.typingAttributes[.foregroundColor] = resolvedTextColor
+        let alignment: NSTextAlignment = LanguageHelper.isRTL ? .right : .left
+        let storage = textView.textStorage
+        storage.beginEditing()
+        EmojiManager.shared.applyInlineEmojiLayout(
+            to: storage,
+            font: Self.normalFont,
+            textColor: resolvedTextColor,
+            emojiSize: Self.inlineEmojiSize,
+            lineHeight: Self.lineHeight,
+            alignment: alignment
+        )
+        storage.endEditing()
+        // 新输入的文字沿用同一行高与基线，避免 textViewDidChange 重排前闪动
+        let typing = NSMutableAttributedString(string: " ")
+        EmojiManager.shared.applyInlineEmojiLayout(
+            to: typing,
+            font: Self.normalFont,
+            textColor: resolvedTextColor,
+            emojiSize: Self.inlineEmojiSize,
+            lineHeight: Self.lineHeight,
+            alignment: alignment
+        )
+        textView.typingAttributes = typing.attributes(at: 0, effectiveRange: nil)
     }
 }
 

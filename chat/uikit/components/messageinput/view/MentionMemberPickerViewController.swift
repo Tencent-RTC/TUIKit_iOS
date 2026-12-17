@@ -4,21 +4,28 @@ import SnapKit
 import AtomicXCore
 
 final class MentionMemberPickerViewController: UIViewController {
-    private static let headerBarHeight: CGFloat = 56
+    private static let headerBarHeight = MetricsScheme.contactItemH
 
-    private static let navButtonHorizontalInset: CGFloat = 10
+    private static let navButtonHorizontalInset = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let separatorHeight: CGFloat = 0.5
 
+    // 「确定」实心按钮，与 Flutter UserPicker / 鸿蒙一致：高 32、左右各 12 内边距
+    private static let confirmButtonHeight: CGFloat = 32
+
+    private static let confirmButtonHorizontalPadding: CGFloat = 12
+
+    private static let confirmButtonCornerRadius = MetricsScheme.smallButtonRadius
+
     private static let atAllRowHeight: CGFloat = 56
 
-    private static let atAllCheckboxSize: CGFloat = 16
+    private static let atAllCheckboxSize: CGFloat = 22
 
     private static let atAllCheckboxLeadingInset: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let atAllAvatarLeadingGap: CGFloat = 10
 
-    private static let atAllLabelLeadingGap: CGFloat = 13
+    private static let atAllLabelLeadingGap = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let atAllLabelTrailingInset: CGFloat = 26
 
@@ -48,7 +55,7 @@ final class MentionMemberPickerViewController: UIViewController {
 
     private let titleLabel = UILabel()
 
-    private let confirmButton = UIButton(type: .system)
+    private let confirmButton = UIButton(type: .custom)
 
     private let atAllRow = UIControl()
 
@@ -126,6 +133,7 @@ final class MentionMemberPickerViewController: UIViewController {
         confirmButton.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.navButtonHorizontalInset)
             make.centerY.equalToSuperview()
+            make.height.equalTo(Self.confirmButtonHeight)
         }
         titleLabel.snp.makeConstraints { make in
             make.center.equalToSuperview()
@@ -178,26 +186,31 @@ final class MentionMemberPickerViewController: UIViewController {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorInput
-        headerBar.backgroundColor = colors.bgColorOperate
-        atAllRow.backgroundColor = colors.bgColorOperate
-        separatorView.backgroundColor = colors.strokeColorPrimary
+        view.backgroundColor = colors.bgColorDialog
+        headerBar.backgroundColor = colors.bgColorDialog
+        atAllRow.backgroundColor = colors.listColorDefault
+        separatorView.backgroundColor = colors.strokeColorSecondary
 
         titleLabel.text = LocalizedChatString("MentionSelectMember")
-        titleLabel.font = FontScheme.caption1Bold
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
 
         cancelButton.setTitle(LocalizedChatString("Cancel"), for: .normal)
-        cancelButton.setTitleColor(colors.textColorLink, for: .normal)
-        cancelButton.titleLabel?.font = FontScheme.caption1Regular
+        cancelButton.setTitleColor(colors.textColorPrimary, for: .normal)
+        cancelButton.titleLabel?.font = FontScheme.fontBody
 
         confirmButton.setTitle(LocalizedChatString("Confirm"), for: .normal)
-        confirmButton.setTitleColor(colors.textColorLink, for: .normal)
-        confirmButton.titleLabel?.font = FontScheme.caption1Regular
+        // 实心主色按钮：纯文字的「确定」点击区域和视觉重量都偏小
+        confirmButton.setTitleColor(colors.textColorButton, for: .normal)
+        confirmButton.titleLabel?.font = FontScheme.fontAction
+        confirmButton.backgroundColor = colors.buttonColorPrimaryDefault
+        confirmButton.layer.cornerRadius = Self.confirmButtonCornerRadius
+        confirmButton.clipsToBounds = true
+        confirmButton.contentEdgeInsets = UIEdgeInsets(top: 0, left: Self.confirmButtonHorizontalPadding, bottom: 0, right: Self.confirmButtonHorizontalPadding)
 
         atAllAvatar.configure(avatarURL: nil, fallbackName: LocalizedChatString("MentionAll"))
         atAllLabel.text = "@\(LocalizedChatString("MentionAll"))"
-        atAllLabel.font = FontScheme.caption2Regular
+        atAllLabel.font = FontScheme.fontBody
         atAllLabel.textColor = colors.textColorPrimary
     }
 

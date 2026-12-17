@@ -30,7 +30,8 @@ extension ChatMessageInputConfig {
         albumMediaFilter: MessageInputAlbumMediaFilter? = nil,
         albumCompressQuality: MessageInputAlbumCompressQuality? = nil,
         albumMaxVideoDurationInSeconds: Int? = nil,
-        albumMaxVideoOutputSizeInMB: Int? = nil
+        albumMaxVideoOutputSizeInMB: Int? = nil,
+        isShowMeeting: Bool? = nil
     ) {
         self.isShowAudioRecorder = isShowAudioRecorder
         self.isShowPhotoTaker = isShowPhotoTaker
@@ -42,6 +43,7 @@ extension ChatMessageInputConfig {
         self.enableLongPressToTalk = enableLongPressToTalk
         self.isShowVideoCall = isShowVideoCall
         self.isShowAudioCall = isShowAudioCall
+        self.isShowMeeting = isShowMeeting
         self.enableTyping = enableTyping
         self.audioMaxRecordDurationMs = audioMaxRecordDurationMs
         self.enableRealtimeVoiceToText = enableRealtimeVoiceToText
@@ -96,6 +98,10 @@ extension ChatMessageInputConfig {
 
     var _isShowAudioCall: Bool {
         isShowAudioCall ?? true
+    }
+
+    var _isShowMeeting: Bool {
+        isShowMeeting ?? true
     }
 
     var _enableTyping: Bool {

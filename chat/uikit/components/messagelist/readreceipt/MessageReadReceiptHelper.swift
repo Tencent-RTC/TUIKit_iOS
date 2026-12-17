@@ -41,7 +41,7 @@ enum MessageReadReceiptHelper {
                 return LocalizedChatString("MessageReadC2CRead")
             }
             let readCount = message.readReceiptInfo?.readCount ?? 0
-            return "\(readCount) \(LocalizedChatString("MessageReadPartRead"))"
+            return String(format: LocalizedChatString("MessageReadCountFormat"), readCount)
         case .allRead:
             return LocalizedChatString("MessageReadAllRead")
         }

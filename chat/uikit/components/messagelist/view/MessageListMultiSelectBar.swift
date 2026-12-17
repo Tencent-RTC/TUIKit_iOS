@@ -11,13 +11,13 @@ final class MessageListMultiSelectBar: UIView {
 
     var onDelete: (() -> Void)?
 
-    private static let verticalPadding = CGFloat(SpacingScheme.iconIconSpacing)
+    private static let verticalPadding: CGFloat = 6
 
     private static let horizontalPadding = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let iconSize: CGFloat = 40
+    private static let iconSize: CGFloat = 28
 
-    private static let iconLabelSpacing: CGFloat = 6
+    private static let iconLabelSpacing = CGFloat(SpacingScheme.iconTextSpacing)
 
     private static let labelHeight: CGFloat = 15
 
@@ -110,9 +110,9 @@ final class MessageListMultiSelectBar: UIView {
 private final class MultiSelectBarActionItem: UIControl {
     var onTap: (() -> Void)?
 
-    private static let iconLabelSpacing: CGFloat = 6
+    private static let iconLabelSpacing = CGFloat(SpacingScheme.iconTextSpacing)
 
-    private static let iconSize: CGFloat = 40
+    private static let iconSize: CGFloat = 28
 
     private static let enabledAlpha: CGFloat = 1.0
 
@@ -137,8 +137,8 @@ private final class MultiSelectBarActionItem: UIControl {
             make.width.height.equalTo(Self.iconSize)
         }
         iconView.contentMode = .scaleAspectFit
-        iconView.tintColor = TUIChatKitTheme.colors.textColorSecondary
-        titleLabel.font = FontScheme.caption3Regular
+        iconView.tintColor = TUIChatKitTheme.colors.textColorPrimary
+        titleLabel.font = FontScheme.fontTag
         titleLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 1

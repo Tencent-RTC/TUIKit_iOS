@@ -1,3 +1,4 @@
+---
 name: ChatDemoMini
 options:
   bundleIdPrefix: com.tencent.tuikit
@@ -6,25 +7,27 @@ targets:
   ChatDemoMini:
     type: application
     platform: iOS
-    deploymentTarget: "15.0"
+    deploymentTarget: '15.0'
     sources:
-      - path: Sources
-        includes:
-          - "*.swift"
-          - "*.lproj"
-          - "*.lproj/**"
+    - path: Sources
+      includes:
+      - "*.swift"
+    - path: Resources/DemoLocalizable.bundle
+      type: folder
+      buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tencent.tuikit.chatdemomini
-        SWIFT_VERSION: "5.0"
+        SWIFT_VERSION: '5.0'
         CODE_SIGN_STYLE: Automatic
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UIFileSharingEnabled: YES
-        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        INFOPLIST_KEY_UIFileSharingEnabled: true
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: true
         INFOPLIST_KEY_CFBundleDevelopmentRegion: en
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "需要访问麦克风以录制语音"
-        INFOPLIST_KEY_NSCameraUsageDescription: "需要访问相机以拍照"
-        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "需要访问相册以保存照片"
-        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "需要访问相册以保存照片和视频"
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: 需要访问麦克风以录制语音
+        INFOPLIST_KEY_NSCameraUsageDescription: 需要访问相机以拍照
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: 需要访问相册以保存照片
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: 需要访问相册以保存照片和视频

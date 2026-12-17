@@ -11,23 +11,24 @@ final class BubbleMenuViewController: UIViewController {
 
     private static let bubbleCornerRadius: CGFloat = CGFloat(RadiusScheme.smallRadius)
 
-    private static let arrowWidth: CGFloat = 12
+    private static let arrowWidth: CGFloat = 16
 
-    private static let arrowHeight: CGFloat = 6
+    private static let arrowHeight: CGFloat = 8
 
     private static let shadowOpacity: Float = 0.2
 
-    private static let rowHorizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    // 01-02: 18pt row padding, 22pt icon, 14pt icon-title gap, 56pt rows.
+    private static let rowHorizontalPadding: CGFloat = 18
 
-    private static let rowVerticalPadding: CGFloat = 10
+    private static let rowVerticalPadding: CGFloat = 16
 
-    private static let iconSize: CGFloat = 20
+    private static let iconSize: CGFloat = 22
 
-    private static let iconTextSpacing: CGFloat = CGFloat(SpacingScheme.smallSpacing)
+    private static let iconTextSpacing: CGFloat = 14
 
-    private static let dividerHorizontalMargin: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
+    private static let dividerHorizontalMargin: CGFloat = 0
 
-    private static let dividerHeight: CGFloat = 1
+    private static let dividerHeight: CGFloat = MetricsScheme.hairline
 
     private static let minContentWidth: CGFloat = 72
 
@@ -37,7 +38,7 @@ final class BubbleMenuViewController: UIViewController {
 
     private static let anchorGap: CGFloat = CGFloat(SpacingScheme.iconTextSpacing)
 
-    private static let titleFontSize: CGFloat = 16
+    private static let titleFontSize: CGFloat = 17
 
     private static let appearDuration: TimeInterval = 0.15
 
@@ -153,12 +154,12 @@ final class BubbleMenuViewController: UIViewController {
             })
         }
         let iconView = UIImageView(image: item.icon)
-        iconView.tintColor = colors.textColorPrimary
+        iconView.tintColor = colors.textColorFloating
         iconView.contentMode = .scaleAspectFit
         let titleLabel = UILabel()
         titleLabel.text = item.title
-        titleLabel.font = .systemFont(ofSize: Self.titleFontSize)
-        titleLabel.textColor = colors.textColorPrimary
+        titleLabel.font = FontScheme.fontBody
+        titleLabel.textColor = colors.textColorFloating
         control.addSubview(iconView)
         control.addSubview(titleLabel)
         iconView.snp.makeConstraints { make in
@@ -181,7 +182,7 @@ final class BubbleMenuViewController: UIViewController {
     private func makeDivider() -> UIView {
         let wrapper = UIView()
         let divider = UIView()
-        divider.backgroundColor = TUIChatKitTheme.colors.strokeColorSecondary
+        divider.backgroundColor = TUIChatKitTheme.colors.strokeColorModule
         wrapper.addSubview(divider)
         divider.snp.makeConstraints { make in
             make.top.bottom.equalToSuperview()
@@ -198,12 +199,10 @@ final class BubbleMenuViewController: UIViewController {
 }
 
 private final class MenuItemControl: UIControl {
-    private static let highlightAlpha: CGFloat = 0.1
-
     override var isHighlighted: Bool {
         didSet {
             backgroundColor = isHighlighted
-                ? TUIChatKitTheme.colors.textColorPrimary.withAlphaComponent(Self.highlightAlpha)
+                ? TUIChatKitTheme.colors.floatingColorOperate
                 : .clear
         }
     }
@@ -234,9 +233,9 @@ final class BubbleMenuBubbleView: UIView {
 
     private static let cornerRadius: CGFloat = CGFloat(RadiusScheme.smallRadius)
 
-    private static let arrowWidth: CGFloat = 12
+    private static let arrowWidth: CGFloat = 16
 
-    private static let arrowHeight: CGFloat = 6
+    private static let arrowHeight: CGFloat = 8
 
     private static let shadowOpacity: Float = 0.2
 
@@ -247,11 +246,11 @@ final class BubbleMenuBubbleView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
-        contentView.backgroundColor = TUIChatKitTheme.colors.bgColorDialog
+        contentView.backgroundColor = TUIChatKitTheme.colors.floatingColorDefault
         contentView.layer.cornerRadius = Self.cornerRadius
         contentView.layer.masksToBounds = true
         addSubview(contentView)
-        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowColor = TUIChatKitTheme.colors.shadowColor.cgColor
         layer.shadowOpacity = Self.shadowOpacity
         layer.shadowRadius = Self.shadowRadius
         layer.shadowOffset = Self.shadowOffset
@@ -274,7 +273,7 @@ final class BubbleMenuBubbleView: UIView {
     }
 
     override func draw(_ rect: CGRect) {
-        TUIChatKitTheme.colors.bgColorDialog.setFill()
+        TUIChatKitTheme.colors.floatingColorDefault.setFill()
         bubblePath().fill()
     }
 

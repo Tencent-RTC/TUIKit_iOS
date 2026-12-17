@@ -102,12 +102,14 @@ final class TtsPlaybackerImpl {
     }
 
     func playStreamMessage(message: V2TIMMessage, voiceId: String, speed: Float,
+                           waitForStartAcknowledgement: Bool,
                            onStart: (() -> Void)?, onProgress: ((TtsPlaybackProgress) -> Void)?,
                            onComplete: (() -> Void)?, onError: ((Int32, String) -> Void)?) {
         session += 1
         pendingOnComplete = nil
         teardownPlayer()
         streaming.playStreamMessage(message: message, voiceId: voiceId, speed: speed,
+                                    waitForStartAcknowledgement: waitForStartAcknowledgement,
                                     onStart: onStart, onProgress: onProgress, onComplete: onComplete, onError: onError)
     }
 

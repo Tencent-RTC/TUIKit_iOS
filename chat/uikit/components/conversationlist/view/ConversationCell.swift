@@ -7,9 +7,9 @@ import AtomicXCore
 final class ConversationCell: UITableViewCell {
     static let reuseIdentifier = "ConversationCell"
 
-    private static let avatarSize: CGFloat = 48
+    private static let avatarSize: CGFloat = MetricsScheme.convAvatar
 
-    private static let avatarCornerRadius: CGFloat = CGFloat(RadiusScheme.tipsRadius)
+    private static let avatarCornerRadius: CGFloat = MetricsScheme.avatarRadius
 
     private static let avatarLeadingPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
@@ -33,15 +33,7 @@ final class ConversationCell: UITableViewCell {
 
     private static let muteIconTopSpacing: CGFloat = CGFloat(SpacingScheme.iconTextSpacing)
 
-    private static let separatorHeight: CGFloat = 0.5
-
-    private static let titleFontSize: CGFloat = 18
-
-    private static let menuHighlightAlpha: CGFloat = 0.08
-
-    private static let menuHighlightDarkSurfaceAlpha: CGFloat = 0.13
-
-    private static let darkSurfaceLuminanceThreshold: CGFloat = 0.5
+    private static let separatorHeight: CGFloat = MetricsScheme.hairline
 
     private static let statusSubtitleSpacing: CGFloat = CGFloat(SpacingScheme.iconTextSpacing)
 
@@ -91,24 +83,7 @@ final class ConversationCell: UITableViewCell {
     // MARK: - Configure
 
     func setMenuHighlighted(_ highlighted: Bool) {
-        if highlighted {
-            menuHighlightOverlay.backgroundColor = menuHighlightColor()
-        }
         menuHighlightOverlay.isHidden = !highlighted
-    }
-
-    private func menuHighlightColor() -> UIColor {
-        let surface = backgroundColor ?? TUIChatKitTheme.colors.bgColorOperate
-        var red: CGFloat = 0
-        var green: CGFloat = 0
-        var blue: CGFloat = 0
-        var alpha: CGFloat = 0
-        surface.resolvedColor(with: traitCollection).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        let luminance = 0.299 * red + 0.587 * green + 0.114 * blue
-        if luminance < Self.darkSurfaceLuminanceThreshold {
-            return UIColor.white.withAlphaComponent(Self.menuHighlightDarkSurfaceAlpha)
-        }
-        return UIColor.black.withAlphaComponent(Self.menuHighlightAlpha)
     }
 
     func setSeparatorHidden(_ hidden: Bool) {
@@ -237,24 +212,24 @@ final class ConversationCell: UITableViewCell {
         avatarTextLabel.textColor = colors.textColorPrimary
         avatarTextLabel.textAlignment = .center
 
-        titleLabel.font = .systemFont(ofSize: Self.titleFontSize, weight: .regular)
+        titleLabel.font = FontScheme.fontBody
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.numberOfLines = 1
         titleLabel.lineBreakMode = .byTruncatingTail
 
-        subtitleLabel.font = FontScheme.caption2Regular
-        subtitleLabel.textColor = colors.textColorSecondary
+        subtitleLabel.font = FontScheme.fontSummary
+        subtitleLabel.textColor = colors.textColorSummary
         subtitleLabel.numberOfLines = 1
         subtitleLabel.lineBreakMode = .byTruncatingTail
 
-        timeLabel.font = FontScheme.caption3Regular
-        timeLabel.textColor = colors.textColorSecondary
+        timeLabel.font = FontScheme.fontCaption
+        timeLabel.textColor = colors.textColorDisable
         timeLabel.textAlignment = LanguageHelper.isRTL ? .left : .right
         timeLabel.setContentHuggingPriority(.required, for: .horizontal)
         timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        muteImageView.image = UIImage(systemName: "bell.slash.fill")
-        muteImageView.tintColor = colors.textColorSecondary
+        muteImageView.image = AtomicXChatResources.image(named: "conversation_mute")
+        muteImageView.tintColor = colors.textColorDisable
         muteImageView.contentMode = .scaleAspectFit
 
         statusImageView.image = UIImage(systemName: "exclamationmark.circle.fill")
@@ -267,7 +242,7 @@ final class ConversationCell: UITableViewCell {
 
         separatorView.backgroundColor = colors.strokeColorSecondary
 
-        menuHighlightOverlay.backgroundColor = UIColor.black.withAlphaComponent(Self.menuHighlightAlpha)
+        menuHighlightOverlay.backgroundColor = colors.bgColorTagMask
         menuHighlightOverlay.isHidden = true
     }
 
@@ -356,6 +331,9 @@ private final class ConversationAvatarBadgeView: UIView {
         case .dot:
             return CGSize(width: Self.dotSize, height: Self.dotSize)
         case .text(let text):
+            if text.count == 1 {
+                return CGSize(width: Self.textHeight, height: Self.textHeight)
+            }
             let textWidth = (text as NSString).size(withAttributes: [.font: Self.textFont]).width
             return CGSize(
                 width: ceil(textWidth) + Self.textHorizontalPadding * 2,
@@ -364,13 +342,13 @@ private final class ConversationAvatarBadgeView: UIView {
         }
     }
 
-    private static let textHeight: CGFloat = 16
+    private static let textHeight: CGFloat = MetricsScheme.badgeH
 
     private static let textHorizontalPadding: CGFloat = 5
 
     private static let dotSize: CGFloat = 8
 
-    private static let textFont = FontScheme.caption3Bold
+    private static let textFont = FontScheme.fontCaption
 
     private let textLabel = UILabel()
 
@@ -378,7 +356,7 @@ private final class ConversationAvatarBadgeView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = TUIChatKitTheme.colors.textColorError
+        backgroundColor = TUIChatKitTheme.colors.buttonColorHangupDefault
         textLabel.font = Self.textFont
         textLabel.textColor = TUIChatKitTheme.colors.textColorButton
         textLabel.textAlignment = .center

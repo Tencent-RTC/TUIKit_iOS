@@ -5,11 +5,11 @@ import SnapKit
 final class ListenPlaybackBar: UIView {
     var onClose: (() -> Void)?
 
-    private static let rowHeight: CGFloat = 36
+    private static let rowHeight: CGFloat = 48
 
     private static let maxExpandedWidth: CGFloat = 320
 
-    private static let horizontalPadding: CGFloat = 10
+    private static let horizontalPadding = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let iconSize: CGFloat = 20
 
@@ -17,13 +17,13 @@ final class ListenPlaybackBar: UIView {
 
     private static let closeWidth: CGFloat = 36
 
-    private static let textFontSize: CGFloat = 13
+    private static let textFontSize: CGFloat = 14
 
-    private static let borderWidth: CGFloat = 0.5
+    private static let borderWidth: CGFloat = 0
 
-    private static let shadowOpacity: Float = 0.15
+    private static let shadowOpacity: Float = 0.08
 
-    private static let shadowRadius: CGFloat = 4
+    private static let shadowRadius: CGFloat = 12
 
     private static let shadowOffset = CGSize(width: 0, height: 2)
 
@@ -46,6 +46,7 @@ final class ListenPlaybackBar: UIView {
     private var textWidthConstraint: Constraint?
 
     private var closeWidthConstraint: Constraint?
+    private var textLeadingConstraint: Constraint?
 
     // MARK: - Init
 
@@ -102,7 +103,7 @@ final class ListenPlaybackBar: UIView {
             closeWidthConstraint = make.width.equalTo(0).constraint
         }
         textLabel.snp.makeConstraints { make in
-            make.leading.equalTo(iconImageView.snp.trailing).offset(Self.textIconSpacing)
+            textLeadingConstraint = make.leading.equalTo(iconImageView.snp.trailing).offset(Self.textIconSpacing).constraint
             make.trailing.equalTo(closeButton.snp.leading)
             make.centerY.equalToSuperview()
             textWidthConstraint = make.width.equalTo(0).constraint
@@ -110,8 +111,8 @@ final class ListenPlaybackBar: UIView {
     }
 
     private func setupViewStyle() {
-        backgroundColor = TUIChatKitTheme.colors.bgColorOperate
-        layer.cornerRadius = Self.rowHeight / 2
+        backgroundColor = TUIChatKitTheme.colors.listColorDefault
+        layer.cornerRadius = CGFloat(RadiusScheme.smallRadius)
         layer.masksToBounds = false
         layer.borderWidth = Self.borderWidth
         layer.borderColor = TUIChatKitTheme.colors.strokeColorPrimary.cgColor
@@ -121,16 +122,16 @@ final class ListenPlaybackBar: UIView {
         layer.shadowOffset = Self.shadowOffset
 
         iconImageView.image = AtomicXChatResources.image(named: "message_listen")
-        iconImageView.tintColor = TUIChatKitTheme.colors.textColorLink
+        iconImageView.tintColor = TUIChatKitTheme.colors.buttonColorPrimaryDefault
         iconImageView.contentMode = .scaleAspectFit
-        loadingIndicator.color = TUIChatKitTheme.colors.textColorLink
+        loadingIndicator.color = TUIChatKitTheme.colors.buttonColorPrimaryDefault
 
         textLabel.font = .systemFont(ofSize: Self.textFontSize)
-        textLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
+        textLabel.textColor = TUIChatKitTheme.colors.textColorPrimary
         textLabel.lineBreakMode = .byTruncatingTail
 
         closeButton.setImage(AtomicXChatResources.image(named: "message_listen_close"), for: .normal)
-        closeButton.tintColor = TUIChatKitTheme.colors.textColorPrimary
+        closeButton.tintColor = TUIChatKitTheme.colors.textColorTertiary
     }
 
     private func bindInteraction() {
@@ -151,7 +152,9 @@ final class ListenPlaybackBar: UIView {
         closeButton.isHidden = !expanded
         textLabel.text = expanded ? currentText : nil
         textWidthConstraint?.update(offset: expanded ? Self.measuredTextWidth(currentText) : 0)
-        closeWidthConstraint?.update(offset: expanded ? Self.closeWidth : 0)
+        // 收起时去掉图标与文本的间距，右侧留出与左侧相同的 padding，使图标/转圈水平居中
+        textLeadingConstraint?.update(offset: expanded ? Self.textIconSpacing : 0)
+        closeWidthConstraint?.update(offset: expanded ? Self.closeWidth : Self.horizontalPadding)
         setNeedsLayout()
     }
 

@@ -1,0 +1,13 @@
+"DemoChatCustomMessageContent" = "Welcome to the Cloud Communication IM family!";
+"DemoChatCustomMessageMenuTitle" = "Custom Message";
+"DemoChatCustomMessageViewDetails" = "View Details";
+"ShowConversationList" = "Conversation List";
+"ShowC2CChat" = "Start One-to-One Chat";
+"ShowGroupChat" = "Start Group Chat";
+"ShowContacts" = "Contacts";
+"StartVideoCall" = "Start Video Call";
+"ConfigurationRequired" = "Configuration Required";
+"ConfigurationGuide" = "Set a valid SDKAppID and SecretKey in Sources/GenerateTestUserSig.swift, then rebuild and run the demo.";
+"OK" = "OK";
+"C2CChatTitle" = "Chat with %@";
+"GroupChatTitle" = "Test group: %@";

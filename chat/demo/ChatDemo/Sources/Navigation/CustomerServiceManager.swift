@@ -31,6 +31,8 @@ enum CustomerServiceManager {
         }
     }
 
+    /// 「智能客服产品示例」会话的消息列表固定使用客服 SDK（TencentCloudAIDeskCustomer）自带聊天页，
+    /// 保持 Chat UIKit 改版前的样子：不要改走 TUIChatKit 的消息列表，也不要套用微信风格主题。
     static func openCustomerServiceChat(from viewController: UIViewController) {
         // SDK 内部的 push 不会隐藏底部 TabBar，这里拿到聊天 VC 自行 push，
         // 通过 hidesBottomBarWhenPushed 让客服聊天页全屏覆盖底部栏（对齐 Android）
@@ -51,7 +53,7 @@ enum CustomerServiceManager {
             guard let data = payload.customData.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   json[customerServicePluginKey] != nil else { return nil }
-            return LocalizedChatString("DemoCustomerServiceSummary")
+            return LocalizedDemoString("DemoCustomerServiceSummary")
         })
     }
 

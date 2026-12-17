@@ -14,16 +14,16 @@ let SpacingScheme = SemanticSpacingScheme(
 )
 
 public struct SemanticSpacingScheme {
-    let iconTextSpacing: Int
-    let smallSpacing: Int
-    let iconIconSpacing: Int
-    let bubbleSpacing: Int
-    let contentSpacing: Int
-    let normalSpacing: Int
-    let titleSpacing: Int
-    let cardSpacing: Int
-    let largeSpacing: Int
-    let maxSpacing: Int
+    public let iconTextSpacing: Int
+    public let smallSpacing: Int
+    public let iconIconSpacing: Int
+    public let bubbleSpacing: Int
+    public let contentSpacing: Int
+    public let normalSpacing: Int
+    public let titleSpacing: Int
+    public let cardSpacing: Int
+    public let largeSpacing: Int
+    public let maxSpacing: Int
 }
 
 private enum Spacings {

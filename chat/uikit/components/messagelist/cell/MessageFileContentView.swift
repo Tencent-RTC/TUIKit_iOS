@@ -5,7 +5,7 @@ import SnapKit
 import AtomicXCore
 
 final class MessageFileContentView: UIView, MessageContentView {
-    private static let bubbleWidth: CGFloat = 237
+    private static let bubbleWidth: CGFloat = 236
 
     private static let bubblePadding = CGFloat(SpacingScheme.iconIconSpacing)
 
@@ -64,11 +64,10 @@ final class MessageFileContentView: UIView, MessageContentView {
         guard case .file(let payload) = message.messagePayload else { return }
 
         let colors = TUIChatKitTheme.colors
-        let isSelf = context.isSelf
         iconView.image = AtomicXChatResources.image(named: Self.fileTypeIcon(for: payload.fileName ?? ""))
         nameLabel.text = payload.fileName ?? LocalizedChatString("UnknownFile")
-        nameLabel.textColor = isSelf ? colors.textColorAntiPrimary : colors.textColorPrimary
-        let footerColor = isSelf ? colors.textColorAntiSecondary : colors.textColorSecondary
+        nameLabel.textColor = colors.textColorPrimary
+        let footerColor = colors.textColorTertiary
         sizeLabel.textColor = footerColor
         statusLabel.textColor = footerColor
         sizeLabel.text = Self.formatFileSize(Int64(payload.fileSize))
@@ -97,7 +96,8 @@ final class MessageFileContentView: UIView, MessageContentView {
     private func activateConstraints() {
         bubbleView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
-            make.width.equalTo(Self.bubbleWidth)
+            make.width.equalTo(Self.bubbleWidth).priority(.high)
+            make.width.lessThanOrEqualTo(Self.bubbleWidth)
         }
         iconView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(Self.bubblePadding)
@@ -130,11 +130,11 @@ final class MessageFileContentView: UIView, MessageContentView {
 
     private func setupViewStyle() {
         iconView.contentMode = .scaleAspectFit
-        nameLabel.font = FontScheme.caption2Regular
+        nameLabel.font = FontScheme.fontSubBody
         nameLabel.numberOfLines = Self.nameMaxLines
         nameLabel.lineBreakMode = .byTruncatingMiddle
-        sizeLabel.font = FontScheme.caption3Regular
-        statusLabel.font = FontScheme.caption3Regular
+        sizeLabel.font = FontScheme.fontCaption
+        statusLabel.font = FontScheme.fontCaption
         sizeLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         statusLabel.setContentHuggingPriority(.required, for: .horizontal)
         downloadButton.setImage(AtomicXChatResources.image(named: "message_file_download"), for: .normal)
@@ -190,7 +190,7 @@ final class MessageFileContentView: UIView, MessageContentView {
         return nil
     }
 
-    private static func fileTypeIcon(for fileName: String) -> String {
+    static func fileTypeIcon(for fileName: String) -> String {
         let ext = (fileName as NSString).pathExtension.lowercased()
         switch ext {
         case "pdf": return "message_file_type_pdf"
@@ -204,7 +204,7 @@ final class MessageFileContentView: UIView, MessageContentView {
         }
     }
 
-    private static func formatFileSize(_ bytes: Int64) -> String {
+    static func formatFileSize(_ bytes: Int64) -> String {
         let formatter = ByteCountFormatter()
         formatter.allowedUnits = [.useKB, .useMB, .useGB]
         formatter.countStyle = .file

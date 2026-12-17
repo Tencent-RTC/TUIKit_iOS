@@ -53,7 +53,7 @@ enum MessageActionMenuProvider {
         if config._isSupportTranslate, canTranslate(message, auxiliaryHiddenIDs: auxiliaryHiddenIDs) {
             actions.append(translateAction(source: source))
         }
-        if config._isSupportListenFromHere {
+        if config._isSupportListenFromHere, !isQuickMeetingCard(message) {
             actions.append(listenFromHereAction(source: source))
         }
         if let customizer = config._actionCustomizer {
@@ -65,6 +65,13 @@ enum MessageActionMenuProvider {
     }
 
     // MARK: - shouldShow 判定（对齐声明式各 ButtonConfig.shouldShow）
+
+    private static func isQuickMeetingCard(_ message: MessageInfo) -> Bool {
+        guard case .custom(let payload) = message.messagePayload,
+              let data = payload.customData.data(using: .utf8) else { return false }
+        let businessID = ChatUtil.jsonData2Dictionary(jsonData: data)?["businessID"] as? String
+        return businessID == ChatMeetingMessage.invitationID
+    }
 
     private static func canCopy(_ message: MessageInfo) -> Bool {
         return message.messageType == .text && message.status != .violation

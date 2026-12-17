@@ -12,6 +12,7 @@ public struct ChatRealtimeASRMessage {
     public let segmentIndex: Int                          /// 同一识别实例内不重复的句子序号；同一句更新使用相同序号，按序号排序拼接文字。
     public let sourceText: String
     public let isCompleted: Bool                          /// 段级最终化。当前 IM 链路在会话结束通知到达后才逐段确认，不能即时确认每句。
+    public var isSentenceStable: Bool = false             /// 这一句已识别结束（sliceType=2），文本不再变化。
 }
 
 public protocol RealtimeASRListener: AnyObject {
@@ -20,6 +21,7 @@ public protocol RealtimeASRListener: AnyObject {
     func onRealtimeTranscriberStopped()
     func onRealtimeTranscriberError(_ errorCode: Int32, errorMsg: String)
     func onReceiveTranscriberPCM(_ pcm: [Int16])
+    func onVoiceprintEnrolled()
 }
 
 public final class RealtimeASR {

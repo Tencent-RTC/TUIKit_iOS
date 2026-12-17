@@ -48,6 +48,7 @@ final class DemoLanguageManager {
 
 final class RootViewController: UIViewController {
     private var currentChild: UIViewController?
+    private var isVisible = false
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -62,8 +63,14 @@ final class RootViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        isVisible = true
         applyLayoutDirection()
         ThemeState.shared.refreshSystemAppearance()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        isVisible = false
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -111,7 +118,13 @@ final class RootViewController: UIViewController {
             }
             return
         }
-        switchTo(HomeTabBarController(initialSelectedIndex: home.selectedIndex), rebuild: true)
+        switchTo(
+            HomeTabBarController(
+                initialSelectedIndex: home.selectedIndex,
+                initialMessageUnreadCount: home.displayedMessageUnreadCount
+            ),
+            rebuild: true
+        )
     }
 
     private func bindPrimaryColorChange() {
@@ -128,7 +141,13 @@ final class RootViewController: UIViewController {
 
     private func rebuildCurrentChild() {
         if let home = currentChild as? HomeTabBarController {
-            switchTo(HomeTabBarController(initialSelectedIndex: home.selectedIndex), rebuild: true)
+            switchTo(
+                HomeTabBarController(
+                    initialSelectedIndex: home.selectedIndex,
+                    initialMessageUnreadCount: home.displayedMessageUnreadCount
+                ),
+                rebuild: true
+            )
         } else if currentChild is LocalLoginViewController {
             switchTo(LocalLoginViewController(), rebuild: true)
         }
@@ -165,16 +184,28 @@ final class RootViewController: UIViewController {
             return
         }
         let previous = currentChild
+        previous?.willMove(toParent: nil)
         addChild(viewController)
+        if isVisible {
+            previous?.beginAppearanceTransition(false, animated: false)
+            viewController.beginAppearanceTransition(true, animated: false)
+        }
         viewController.view.frame = view.bounds
         viewController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(viewController.view)
-        viewController.didMove(toParent: self)
         currentChild = viewController
-        if let previous = previous {
-            previous.willMove(toParent: nil)
-            previous.view.removeFromSuperview()
-            previous.removeFromParent()
+        previous?.view.removeFromSuperview()
+        if isVisible {
+            previous?.endAppearanceTransition()
+            viewController.endAppearanceTransition()
+        }
+        previous?.removeFromParent()
+        viewController.didMove(toParent: self)
+        if let home = viewController as? HomeTabBarController {
+            DispatchQueue.main.async { [weak self, weak home] in
+                guard let self, let home, self.currentChild === home, home.viewIfLoaded?.window != nil else { return }
+                home.preparePushNavigation()
+            }
         }
     }
 }

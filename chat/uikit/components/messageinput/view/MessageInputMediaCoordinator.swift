@@ -23,6 +23,7 @@ final class MessageInputMediaCoordinator: NSObject {
     private var realtimeRecognizer: RealtimeAsrRecognizer?
     private var finishingRecognizer: RealtimeAsrRecognizer?
     private var recordingID: UUID?
+    private var isRequestingMicrophonePermission = false
     private var voiceGeneration = UUID()
     private var isAutomaticallyTranscribing = false
 
@@ -92,9 +93,10 @@ final class MessageInputMediaCoordinator: NSObject {
     @discardableResult
     func beginVoiceRecording(finger: CGPoint) -> Bool {
         guard recordingID == nil, voiceOverlay == nil, voiceTranscriptionOverlay == nil,
-              finishingRecognizer == nil, !isAutomaticallyTranscribing,
+              finishingRecognizer == nil, !isAutomaticallyTranscribing, !isRequestingMicrophonePermission,
               let inputView = presentingView,
               let window = inputView.window else { return false }
+        guard canRecordWithMicrophone() else { return false }
 
         let generation = UUID()
         voiceGeneration = generation
@@ -238,17 +240,51 @@ final class MessageInputMediaCoordinator: NSObject {
             let attributes = try FileManager.default.attributesOfItem(atPath: fullFilePath)
             let fileSize = attributes[.size] as? Int64 ?? 0
             if fileSize > Self.fileSizeLimit || fileSize == 0 {
-                WindowAlertManager.shared.showAlert(
-                    message: LocalizedChatString("FileSizeCheckLimited"),
-                    confirmText: LocalizedChatString("Confirm")
-                )
+                WindowToastManager.shared.error(LocalizedChatString("FileSizeCheckLimited"))
                 return
             }
             viewModel.sendFileMessage(fullFilePath, fileName: fileName, fileSize: Int(fileSize))
         } catch {}
     }
 
+    private func canRecordWithMicrophone() -> Bool {
+        let session = AVAudioSession.sharedInstance()
+        switch session.recordPermission {
+        case .granted:
+            return true
+        case .denied:
+            showMicrophonePermissionAlert()
+        case .undetermined:
+            isRequestingMicrophonePermission = true
+            session.requestRecordPermission { [weak self] _ in
+                DispatchQueue.main.async { self?.isRequestingMicrophonePermission = false }
+            }
+        @unknown default:
+            break
+        }
+        return false
+    }
+
+    private func showMicrophonePermissionAlert() {
+        guard presentingView?.window != nil else { return }
+        WindowAlertManager.shared.showAlert(
+            title: LocalizedChatString("InputNoMicTitle"),
+            message: LocalizedChatString("InputNoMicTips"),
+            cancelText: LocalizedChatString("InputNoMicOperateLater"),
+            confirmText: LocalizedChatString("InputNoMicOperateEnable"),
+            onConfirm: {
+                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                UIApplication.shared.open(url)
+            }
+        )
+    }
+
     private func handleVoiceRecordingComplete(resultCode: AudioRecordResultCode, filePath: String, duration: Int) {
+        if resultCode == .errorRecordPermissionDenied {
+            cancelRealtimeRecognizer()
+            showMicrophonePermissionAlert()
+            return
+        }
         if resultCode == .errorLessThanMinDuration {
             WindowToastManager.shared.show(
                 LocalizedChatString("AudioRecorderLessThanMinTime"), type: .warning, duration: Self.toastDuration
@@ -325,7 +361,7 @@ final class MessageInputMediaCoordinator: NSObject {
             guard self.presentingView?.window != nil, let text else { return }
             let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !message.isEmpty else {
-                WindowToastManager.shared.show(LocalizedChatString("ConvertToTextFailed"), type: .warning, duration: Self.toastDuration)
+                WindowToastManager.shared.show(LocalizedChatString("ConvertToTextFailed"), type: .error, duration: Self.toastDuration)
                 return
             }
             self.viewModel.sendTextMessage(message)

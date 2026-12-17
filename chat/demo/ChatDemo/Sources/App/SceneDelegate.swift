@@ -1,5 +1,6 @@
 import TUIChatKit
 import UIKit
+import UserNotifications
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -12,5 +13,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = RootViewController()
         window.makeKeyAndVisible()
         self.window = window
+        DemoLoginManager.shared.ensureCallEngineInitializedIfNeeded()
     }
 }

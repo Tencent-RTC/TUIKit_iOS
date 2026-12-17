@@ -12,7 +12,6 @@ final class C2CChatSettingViewControllerImpl: ChatSettingPageImplementation {
 
     private static let headerVerticalPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let headerSubFontSize: CGFloat = 13
 
     private static let headerIDTopSpacing: CGFloat = CGFloat(SpacingScheme.iconTextSpacing)
 
@@ -169,7 +168,7 @@ final class C2CChatSettingViewControllerImpl: ChatSettingPageImplementation {
         let section = UIStackView(arrangedSubviews: arrangedSubviews)
         section.axis = .vertical
         section.spacing = 0
-        section.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        section.backgroundColor = TUIChatKitTheme.colors.listColorDefault
         return section
     }
 
@@ -266,21 +265,21 @@ final class C2CChatSettingViewControllerImpl: ChatSettingPageImplementation {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorTopBar
-        scrollView.backgroundColor = colors.bgColorTopBar
+        view.backgroundColor = colors.bgColorDefault
+        scrollView.backgroundColor = colors.bgColorDefault
         stackView.axis = .vertical
         stackView.spacing = 0
-        headerView.backgroundColor = colors.bgColorOperate
+        headerView.backgroundColor = colors.listColorDefault
         headerTextStack.axis = .vertical
         headerTextStack.spacing = 0
-        nameLabel.font = FontScheme.body4Regular
+        nameLabel.font = FontScheme.headline3Semibold
         nameLabel.textColor = colors.textColorPrimary
         nameLabel.lineBreakMode = .byTruncatingTail
-        userIDLabel.font = .systemFont(ofSize: Self.headerSubFontSize)
-        userIDLabel.textColor = colors.textColorTertiary
+        userIDLabel.font = FontScheme.fontTip
+        userIDLabel.textColor = colors.textColorSecondary
         userIDLabel.lineBreakMode = .byTruncatingTail
-        signatureLabel.font = .systemFont(ofSize: Self.headerSubFontSize)
-        signatureLabel.textColor = colors.textColorTertiary
+        signatureLabel.font = FontScheme.fontTip
+        signatureLabel.textColor = colors.textColorSecondary
         signatureLabel.lineBreakMode = .byTruncatingTail
         headerTextStack.setCustomSpacing(Self.headerIDTopSpacing, after: nameLabel)
         headerTextStack.setCustomSpacing(Self.headerSignatureTopSpacing, after: userIDLabel)
@@ -383,7 +382,7 @@ final class C2CChatSettingViewControllerImpl: ChatSettingPageImplementation {
         userIDLabel.text = "\(LocalizedChatString("ProfileUserID")): \(userID)"
         signatureLabel.text = aboutMe.isEmpty ? nil : LocalizedChatString("ProfileSignaturePrefix") + aboutMe
         signatureLabel.isHidden = aboutMe.isEmpty
-        remarkRow.update(value: remark.isEmpty ? displayName : remark, accessory: .arrow)
+        remarkRow.update(value: remark.isEmpty ? LocalizedChatString("Unsetted") : remark, accessory: .arrow)
         doNotDisturbRow.setOn(isNotDisturb)
         pinRow.setOn(isPinned)
         blacklistRow.setOn(isInBlacklist)
@@ -428,29 +427,27 @@ final class C2CChatSettingViewControllerImpl: ChatSettingPageImplementation {
     }
 
     @objc private func handleClearHistoryTapped() {
-        let alert = UIAlertController(
-            title: LocalizedChatString("ClearContactHistoryTips"),
-            message: nil,
-            preferredStyle: .alert
+        WindowAlertManager.shared.showAlert(
+            message: LocalizedChatString("ClearContactHistoryTips"),
+            cancelText: LocalizedChatString("Cancel"),
+            confirmText: LocalizedChatString("Clear"),
+            isDestructive: true,
+            onConfirm: { [weak self] in
+                self?.clearHistory()
+            }
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Confirm"), style: .destructive) { [weak self] _ in
-            self?.clearHistory()
-        })
-        present(alert, animated: true)
     }
 
     @objc private func handleDeleteFriendTapped() {
-        let alert = UIAlertController(
-            title: LocalizedChatString("DeleteFriendConfirmTips"),
-            message: nil,
-            preferredStyle: .alert
+        WindowAlertManager.shared.showAlert(
+            message: LocalizedChatString("DeleteFriendConfirmTips"),
+            cancelText: LocalizedChatString("Cancel"),
+            confirmText: LocalizedChatString("AlertConfirm"),
+            isDestructive: true,
+            onConfirm: { [weak self] in
+                self?.deleteFriend()
+            }
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("AlertConfirm"), style: .destructive) { [weak self] _ in
-            self?.deleteFriend()
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        present(alert, animated: true)
     }
 
     private func startCall(mediaType: ChatCallEventPublisher.MediaType) {

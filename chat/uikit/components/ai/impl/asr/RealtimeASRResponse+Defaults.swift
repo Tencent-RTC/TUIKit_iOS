@@ -8,6 +8,7 @@ extension RealtimeASRResponse {
         chunkIndex = (dict["chunkIndex"] as? NSNumber)?.intValue ?? 0
         isFinished = (dict["isFinished"] as? NSNumber)?.boolValue ?? false
         text = dict["text"] as? String ?? ""
+        sliceType = (dict["sliceType"] as? NSNumber)?.intValue ?? 0
     }
 }
 

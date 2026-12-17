@@ -63,7 +63,7 @@ final class JoinGroupViewControllerImpl: RTCBaseView {
 
     public override func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.bgColorDefault
         searchBar.placeholder = LocalizedChatString("GroupID")
         resultCell.isHidden = true
         emptyLabel.text = LocalizedChatString("ContactNoInformation")

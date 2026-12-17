@@ -37,46 +37,104 @@ let FontScheme = SemanticFontScheme(
     caption1Regular: Fonts.Regular16,
     caption2Regular: Fonts.Regular14,
     caption3Regular: Fonts.Regular12,
-    caption4Regular: Fonts.Regular10
+    caption4Regular: Fonts.Regular10,
+    headline1Semibold: Fonts.Semibold24,
+    headline2Regular: Fonts.Regular22,
+    headline2Medium: Fonts.Medium22,
+    headline2Semibold: Fonts.Semibold22,
+    headline3Semibold: Fonts.Semibold20,
+    body5Regular: Fonts.Regular17,
+    body5Medium: Fonts.Medium17,
+    body5Semibold: Fonts.Semibold17,
+    body6Regular: Fonts.Regular15,
+    body6Medium: Fonts.Medium15,
+    caption5Regular: Fonts.Regular13,
+    caption5Medium: Fonts.Medium13,
+    caption6Regular: Fonts.Regular11,
+    caption6Medium: Fonts.Medium11
 )
 
 public struct SemanticFontScheme {
-    let title1Bold: UIFont
-    let title2Bold: UIFont
-    let title3Bold: UIFont
-    let title4Bold: UIFont
-    let body1Bold: UIFont
-    let body2Bold: UIFont
-    let body3Bold: UIFont
-    let body4Bold: UIFont
-    let caption1Bold: UIFont
-    let caption2Bold: UIFont
-    let caption3Bold: UIFont
-    let caption4Bold: UIFont
-    let title1Medium: UIFont
-    let title2Medium: UIFont
-    let title3Medium: UIFont
-    let title4Medium: UIFont
-    let body1Medium: UIFont
-    let body2Medium: UIFont
-    let body3Medium: UIFont
-    let body4Medium: UIFont
-    let caption1Medium: UIFont
-    let caption2Medium: UIFont
-    let caption3Medium: UIFont
-    let caption4Medium: UIFont
-    let title1Regular: UIFont
-    let title2Regular: UIFont
-    let title3Regular: UIFont
-    let title4Regular: UIFont
-    let body1Regular: UIFont
-    let body2Regular: UIFont
-    let body3Regular: UIFont
-    let body4Regular: UIFont
-    let caption1Regular: UIFont
-    let caption2Regular: UIFont
-    let caption3Regular: UIFont
-    let caption4Regular: UIFont
+    public let title1Bold: UIFont
+    public let title2Bold: UIFont
+    public let title3Bold: UIFont
+    public let title4Bold: UIFont
+    public let body1Bold: UIFont
+    public let body2Bold: UIFont
+    public let body3Bold: UIFont
+    public let body4Bold: UIFont
+    public let caption1Bold: UIFont
+    public let caption2Bold: UIFont
+    public let caption3Bold: UIFont
+    public let caption4Bold: UIFont
+    public let title1Medium: UIFont
+    public let title2Medium: UIFont
+    public let title3Medium: UIFont
+    public let title4Medium: UIFont
+    public let body1Medium: UIFont
+    public let body2Medium: UIFont
+    public let body3Medium: UIFont
+    public let body4Medium: UIFont
+    public let caption1Medium: UIFont
+    public let caption2Medium: UIFont
+    public let caption3Medium: UIFont
+    public let caption4Medium: UIFont
+    public let title1Regular: UIFont
+    public let title2Regular: UIFont
+    public let title3Regular: UIFont
+    public let title4Regular: UIFont
+    public let body1Regular: UIFont
+    public let body2Regular: UIFont
+    public let body3Regular: UIFont
+    public let body4Regular: UIFont
+    public let caption1Regular: UIFont
+    public let caption2Regular: UIFont
+    public let caption3Regular: UIFont
+    public let caption4Regular: UIFont
+    public let headline1Semibold: UIFont
+    public let headline2Regular: UIFont
+    public let headline2Medium: UIFont
+    public let headline2Semibold: UIFont
+    public let headline3Semibold: UIFont
+    public let body5Regular: UIFont
+    public let body5Medium: UIFont
+    public let body5Semibold: UIFont
+    public let body6Regular: UIFont
+    public let body6Medium: UIFont
+    public let caption5Regular: UIFont
+    public let caption5Medium: UIFont
+    public let caption6Regular: UIFont
+    public let caption6Medium: UIFont
+}
+
+// Design font tokens (Chat redesign 00-04); sizes 16/14/12/10 reuse the existing caption tiers.
+extension SemanticFontScheme {
+    public var fontLargeTitle: UIFont { headline1Semibold }
+    public var fontPageTitle: UIFont { headline2Medium }
+    public var fontProfileName: UIFont { headline3Semibold }
+    public var fontNavTitle: UIFont { body5Medium }
+    public var fontBody: UIFont { body5Regular }
+    public var fontSubBody: UIFont { caption1Regular }
+    public var fontAction: UIFont { body6Regular }
+    public var fontSummary: UIFont { caption2Regular }
+    public var fontTip: UIFont { caption5Regular }
+    public var fontCaption: UIFont { caption3Regular }
+    public var fontTag: UIFont { caption6Regular }
+    public var fontTab: UIFont { caption4Regular }
+}
+
+// Design "size tier + weight" combos (e.g. Semibold 15/16) keep the theme size and only override the weight.
+extension UIFont {
+    func withWeight(_ weight: UIFont.Weight) -> UIFont {
+        if fontName.hasPrefix(".") {
+            return UIFont.systemFont(ofSize: pointSize, weight: weight)
+        }
+        let descriptor = UIFontDescriptor(fontAttributes: [
+            .family: familyName,
+            .traits: [UIFontDescriptor.TraitKey.weight: weight]
+        ])
+        return UIFont(descriptor: descriptor, size: pointSize)
+    }
 }
 
 private enum Fonts {
@@ -116,4 +174,18 @@ private enum Fonts {
     static let Regular14 = UIFont.systemFont(ofSize: 14, weight: .regular)
     static let Regular12 = UIFont.systemFont(ofSize: 12, weight: .regular)
     static let Regular10 = UIFont.systemFont(ofSize: 10, weight: .regular)
+    static let Semibold24 = UIFont.systemFont(ofSize: 24, weight: .semibold)
+    static let Regular22 = UIFont.systemFont(ofSize: 22, weight: .regular)
+    static let Medium22 = UIFont.systemFont(ofSize: 22, weight: .medium)
+    static let Semibold22 = UIFont.systemFont(ofSize: 22, weight: .semibold)
+    static let Semibold20 = UIFont.systemFont(ofSize: 20, weight: .semibold)
+    static let Regular17 = UIFont.systemFont(ofSize: 17, weight: .regular)
+    static let Medium17 = UIFont.systemFont(ofSize: 17, weight: .medium)
+    static let Semibold17 = UIFont.systemFont(ofSize: 17, weight: .semibold)
+    static let Regular15 = UIFont.systemFont(ofSize: 15, weight: .regular)
+    static let Medium15 = UIFont.systemFont(ofSize: 15, weight: .medium)
+    static let Regular13 = UIFont.systemFont(ofSize: 13, weight: .regular)
+    static let Medium13 = UIFont.systemFont(ofSize: 13, weight: .medium)
+    static let Regular11 = UIFont.systemFont(ofSize: 11, weight: .regular)
+    static let Medium11 = UIFont.systemFont(ofSize: 11, weight: .medium)
 }

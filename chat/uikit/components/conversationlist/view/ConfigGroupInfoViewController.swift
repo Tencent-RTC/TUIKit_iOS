@@ -6,44 +6,40 @@ import UIKit
 
 private let groupCreateTipsMessageDelay: TimeInterval = 0.5
 
-final class ConfigGroupInfoViewController: UIViewController {
-    private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+final class ConfigGroupInfoViewController: UIViewController, SystemNavigationBarPage {
+    private static let horizontalPadding: CGFloat = MetricsScheme.screenPaddingH
 
-    private static let rowHeight: CGFloat = 48
+    private static let rowHeight: CGFloat = MetricsScheme.settingCellH
 
-    private static let sectionTitleFontSize: CGFloat = 16
+    private static let rowContentSpacing: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let sectionTitleTopPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
+    private static let listTopGap: CGFloat = MetricsScheme.groupGap
 
-    private static let sectionTitleBottomPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
+    private static let dividerHeight: CGFloat = MetricsScheme.hairline
 
-    private static let sectionBottomPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let arrowIconSize: CGFloat = 16
 
-    private static let dividerHeight: CGFloat = 0.5
+    private static let groupAvatarThumbSize: CGFloat = 36
 
-    private static let descTopPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
+    private static let groupAvatarThumbFontSize: CGFloat = 14
 
-    private static let descLineHeightMultiple: CGFloat = 1.25
+    private static let sectionHeaderHeight: CGFloat = 52
 
-    private static let avatarItemSize: CGFloat = 48
+    private static let sectionHeaderBottomPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let avatarItemSpacing: CGFloat = CGFloat(SpacingScheme.contentSpacing)
+    private static let membersPadding: CGFloat = MetricsScheme.screenPaddingH
 
-    private static let avatarGridRows = 2
+    private static let memberItemSpacing: CGFloat = 20
 
-    private static let memberAvatarSize: CGFloat = 40
+    private static let memberAvatarSize: CGFloat = 56
 
-    private static let memberAvatarSpacing: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
+    private static let memberAvatarFontSize: CGFloat = 23
 
-    private static let createButtonWidth: CGFloat = 76
+    private static let memberNameTopGap: CGFloat = 6
 
-    private static let createButtonHeight: CGFloat = 30
+    private static let createButtonTopPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let createButtonCornerRadius: CGFloat = 6
-
-    private static let bottomBarTopPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
-
-    private static let bottomBarBottomPadding: CGFloat = CGFloat(SpacingScheme.contentSpacing)
+    private static let createButtonBottomPadding: CGFloat = 30
 
     private static let toastBottomOffset: CGFloat = 200
 
@@ -51,13 +47,7 @@ final class ConfigGroupInfoViewController: UIViewController {
 
     private static let presetAvatarCount = 24
 
-    private static let backButtonSymbolPointSize: CGFloat = 18
-
-    private static let rowContentSpacing: CGFloat = CGFloat(SpacingScheme.smallSpacing)
-
-    private static let memberAvatarCornerRadius: CGFloat = CGFloat(RadiusScheme.tipsRadius)
-
-    private static let memberAvatarFontSize: CGFloat = 16
+    private static let avatarPickerColumnCount = 4
 
     private static let createErrorToastDuration: TimeInterval = 3
 
@@ -87,15 +77,12 @@ final class ConfigGroupInfoViewController: UIViewController {
 
     private let groupTypeValueLabel = UILabel()
 
-    private let groupTypeDescLabel = UILabel()
-
-    private var avatarItems: [GroupAvatarGridItem] = []
-
-    private let avatarColumnsStack = UIStackView()
+    private let groupAvatarThumbView = ChatAvatarView(
+        cornerRadius: MetricsScheme.avatarRadius,
+        fontSize: ConfigGroupInfoViewController.groupAvatarThumbFontSize
+    )
 
     private let membersStack = UIStackView()
-
-    private let bottomBar = UIView()
 
     private let createButton = UIButton(type: .custom)
 
@@ -119,11 +106,16 @@ final class ConfigGroupInfoViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         setupInitialData()
+        // 默认群头像：从预设头像列表随机取一个
+        if selectedAvatar == nil {
+            selectedAvatar = avatarURLList.randomElement()
+        }
         constructViewHierarchy()
         activateConstraints()
         setupNavigationBar()
         setupViewStyle()
         refreshGroupTypeDisplay()
+        refreshGroupAvatar()
         refreshMembers()
         refreshCreateButtonState()
     }
@@ -132,10 +124,10 @@ final class ConfigGroupInfoViewController: UIViewController {
 
     private func constructViewHierarchy() {
         view.addSubview(scrollView)
-        view.addSubview(bottomBar)
-        bottomBar.addSubview(createButton)
+        view.addSubview(createButton)
         scrollView.addSubview(contentStack)
 
+        contentStack.addArrangedSubview(makeSpacer(height: Self.listTopGap))
         contentStack.addArrangedSubview(makeEditableRow(title: LocalizedChatString("ConfigGroupNameLabel"),
                                                         field: groupNameField,
                                                         hint: ""))
@@ -144,26 +136,24 @@ final class ConfigGroupInfoViewController: UIViewController {
                                                         field: groupIDField,
                                                         hint: LocalizedChatString("ConfigGroupIDOptionalHint")))
         contentStack.addArrangedSubview(makeDivider())
+        contentStack.addArrangedSubview(makeGroupAvatarRow())
+        contentStack.addArrangedSubview(makeDivider())
         contentStack.addArrangedSubview(makeGroupTypeRow())
-        contentStack.addArrangedSubview(makeDescContainer())
-        contentStack.addArrangedSubview(makeAvatarSection())
+        contentStack.addArrangedSubview(makeSectionHeader(title: LocalizedChatString("CreateMemebers")))
         contentStack.addArrangedSubview(makeMembersSection())
     }
 
     private func activateConstraints() {
-        bottomBar.snp.makeConstraints { make in
-            make.leading.trailing.bottom.equalToSuperview()
-        }
         createButton.snp.makeConstraints { make in
-            make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
-            make.top.equalToSuperview().offset(Self.bottomBarTopPadding)
-            make.bottom.equalTo(bottomBar.safeAreaLayoutGuide).offset(-Self.bottomBarBottomPadding)
-            make.width.equalTo(Self.createButtonWidth)
-            make.height.equalTo(Self.createButtonHeight)
+            make.centerX.equalToSuperview()
+            make.bottom.equalTo(view.safeAreaLayoutGuide).offset(-Self.createButtonBottomPadding)
+            make.width.equalTo(MetricsScheme.buttonW)
+            make.height.equalTo(MetricsScheme.buttonH)
         }
         scrollView.snp.makeConstraints { make in
-            make.top.leading.trailing.equalToSuperview()
-            make.bottom.equalTo(bottomBar.snp.top)
+            make.top.equalTo(view.safeAreaLayoutGuide)
+            make.leading.trailing.equalToSuperview()
+            make.bottom.equalTo(createButton.snp.top).offset(-Self.createButtonTopPadding)
         }
         contentStack.snp.makeConstraints { make in
             make.edges.equalTo(scrollView.contentLayoutGuide)
@@ -173,7 +163,8 @@ final class ConfigGroupInfoViewController: UIViewController {
 
     private func setupNavigationBar() {
         let colors = TUIChatKitTheme.colors
-        title = LocalizedChatString("CreateGroupTitle")
+        title = LocalizedChatString("ChatsNewGroupText")
+        applyGroupCreationNavigationAppearance()
         navigationItem.leftBarButtonItem = BackBarButtonFactory.makeBackBarButtonItem(
             target: self,
             action: #selector(handleCancel),
@@ -183,21 +174,21 @@ final class ConfigGroupInfoViewController: UIViewController {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorOperate
-        bottomBar.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = colors.bgColorDefault
         contentStack.axis = .vertical
         contentStack.spacing = 0
         contentStack.alignment = .fill
 
         createButton.setTitle(LocalizedChatString("CreateFinish"), for: .normal)
         createButton.setTitleColor(colors.textColorButton, for: .normal)
-        createButton.titleLabel?.font = FontScheme.caption1Regular
-        createButton.layer.cornerRadius = Self.createButtonCornerRadius
+        createButton.titleLabel?.font = FontScheme.fontNavTitle.withWeight(.semibold)
+        createButton.layer.cornerRadius = MetricsScheme.buttonRadius
         createButton.layer.masksToBounds = true
 
         groupNameField.addTarget(self, action: #selector(handleGroupNameChanged), for: .editingChanged)
         createButton.addTarget(self, action: #selector(handleCreate), for: .touchUpInside)
         scrollView.keyboardDismissMode = .onDrag
+        scrollView.alwaysBounceVertical = true
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(handleBackgroundTapped))
         tapGesture.cancelsTouchesInView = false
         scrollView.addGestureRecognizer(tapGesture)
@@ -222,19 +213,41 @@ final class ConfigGroupInfoViewController: UIViewController {
         return preview
     }
 
+    private func makeSpacer(height: CGFloat) -> UIView {
+        let spacer = UIView()
+        spacer.snp.makeConstraints { make in
+            make.height.equalTo(height)
+        }
+        return spacer
+    }
+
+    private func makeRowTitleLabel(_ title: String) -> UILabel {
+        let titleLabel = UILabel()
+        titleLabel.text = title
+        titleLabel.font = FontScheme.fontBody
+        titleLabel.textColor = TUIChatKitTheme.colors.textColorPrimary
+        titleLabel.setContentHuggingPriority(.required, for: .horizontal)
+        titleLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        return titleLabel
+    }
+
+    private func makeArrowView() -> UIImageView {
+        let arrowView = UIImageView()
+        arrowView.image = AtomicXChatResources.image(named: "forward_entry_arrow")?
+            .withRenderingMode(.alwaysTemplate).imageFlippedForRightToLeftLayoutDirection()
+        arrowView.tintColor = TUIChatKitTheme.colors.textColorTertiary
+        arrowView.contentMode = .scaleAspectFit
+        return arrowView
+    }
+
     private func makeEditableRow(title: String, field: UITextField, hint: String) -> UIView {
         let colors = TUIChatKitTheme.colors
         let row = UIView()
-        row.backgroundColor = colors.bgColorTopBar
+        row.backgroundColor = colors.listColorDefault
 
-        let titleLabel = UILabel()
-        titleLabel.text = title
-        titleLabel.font = FontScheme.caption1Regular
-        titleLabel.textColor = colors.textColorPrimary
-        titleLabel.setContentHuggingPriority(.required, for: .horizontal)
+        let titleLabel = makeRowTitleLabel(title)
 
-        field.placeholder = hint.isEmpty ? nil : hint
-        field.font = FontScheme.caption1Regular
+        field.font = FontScheme.fontSubBody
         field.textColor = colors.textColorPrimary
         field.textAlignment = LanguageHelper.isRTL ? .left : .right
         field.autocapitalizationType = .none
@@ -243,7 +256,7 @@ final class ConfigGroupInfoViewController: UIViewController {
         field.delegate = self
         field.attributedPlaceholder = hint.isEmpty ? nil : NSAttributedString(
             string: hint,
-            attributes: [.foregroundColor: colors.textColorSecondary]
+            attributes: [.foregroundColor: colors.textColorTertiary, .font: FontScheme.fontSubBody]
         )
 
         row.addSubview(titleLabel)
@@ -258,43 +271,40 @@ final class ConfigGroupInfoViewController: UIViewController {
         field.snp.makeConstraints { make in
             make.leading.equalTo(titleLabel.snp.trailing).offset(Self.rowContentSpacing)
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
-            make.centerY.equalToSuperview()
+            make.top.bottom.equalToSuperview()
         }
         return row
     }
 
     private func makeDivider() -> UIView {
-        let divider = UIView()
-        divider.backgroundColor = TUIChatKitTheme.colors.strokeColorPrimary
-        divider.snp.makeConstraints { make in
+        let colors = TUIChatKitTheme.colors
+        let container = UIView()
+        container.backgroundColor = colors.listColorDefault
+        let line = UIView()
+        line.backgroundColor = colors.strokeColorPrimary
+        container.addSubview(line)
+        container.snp.makeConstraints { make in
             make.height.equalTo(Self.dividerHeight)
         }
-        return divider
+        line.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(Self.horizontalPadding)
+            make.trailing.top.bottom.equalToSuperview()
+        }
+        return container
     }
 
-    private func makeGroupTypeRow() -> UIView {
-        let colors = TUIChatKitTheme.colors
+    private func makeGroupAvatarRow() -> UIView {
         let row = UIControl()
-        row.backgroundColor = colors.bgColorTopBar
-        row.addTarget(self, action: #selector(handleSelectGroupType), for: .touchUpInside)
+        row.backgroundColor = TUIChatKitTheme.colors.listColorDefault
+        row.addTarget(self, action: #selector(handleSelectGroupAvatar), for: .touchUpInside)
 
-        let titleLabel = UILabel()
-        titleLabel.text = LocalizedChatString("CreatGroupType")
-        titleLabel.font = FontScheme.caption1Regular
-        titleLabel.textColor = colors.textColorPrimary
-
-        let chevronLabel = UILabel()
-        chevronLabel.text = LanguageHelper.isRTL ? "‹" : "›"
-        chevronLabel.font = FontScheme.body3Regular
-        chevronLabel.textColor = colors.textColorSecondary
-
-        groupTypeValueLabel.font = FontScheme.caption1Regular
-        groupTypeValueLabel.textColor = colors.textColorPrimary
-        groupTypeValueLabel.lineBreakMode = .byTruncatingTail
+        let titleLabel = makeRowTitleLabel(LocalizedChatString("CreatGroupAvatar"))
+        let arrowView = makeArrowView()
+        groupAvatarThumbView.isUserInteractionEnabled = false
 
         row.addSubview(titleLabel)
-        row.addSubview(groupTypeValueLabel)
-        row.addSubview(chevronLabel)
+        row.addSubview(groupAvatarThumbView)
+        row.addSubview(arrowView)
         row.snp.makeConstraints { make in
             make.height.equalTo(Self.rowHeight)
         }
@@ -302,169 +312,145 @@ final class ConfigGroupInfoViewController: UIViewController {
             make.leading.equalToSuperview().offset(Self.horizontalPadding)
             make.centerY.equalToSuperview()
         }
-        chevronLabel.snp.makeConstraints { make in
+        arrowView.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
             make.centerY.equalToSuperview()
+            make.width.height.equalTo(Self.arrowIconSize)
+        }
+        groupAvatarThumbView.snp.makeConstraints { make in
+            make.trailing.equalTo(arrowView.snp.leading).offset(-Self.rowContentSpacing)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(Self.groupAvatarThumbSize)
+        }
+        return row
+    }
+
+    private func makeGroupTypeRow() -> UIView {
+        let colors = TUIChatKitTheme.colors
+        let row = UIControl()
+        row.backgroundColor = colors.listColorDefault
+        row.addTarget(self, action: #selector(handleSelectGroupType), for: .touchUpInside)
+
+        let titleLabel = makeRowTitleLabel(LocalizedChatString("CreatGroupType"))
+        let arrowView = makeArrowView()
+
+        groupTypeValueLabel.font = FontScheme.fontSubBody
+        groupTypeValueLabel.textColor = colors.textColorSecondary
+        groupTypeValueLabel.lineBreakMode = .byTruncatingTail
+        groupTypeValueLabel.textAlignment = LanguageHelper.isRTL ? .left : .right
+
+        row.addSubview(titleLabel)
+        row.addSubview(groupTypeValueLabel)
+        row.addSubview(arrowView)
+        row.snp.makeConstraints { make in
+            make.height.equalTo(Self.rowHeight)
+        }
+        titleLabel.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(Self.horizontalPadding)
+            make.centerY.equalToSuperview()
+        }
+        arrowView.snp.makeConstraints { make in
+            make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(Self.arrowIconSize)
         }
         groupTypeValueLabel.snp.makeConstraints { make in
             make.leading.greaterThanOrEqualTo(titleLabel.snp.trailing).offset(Self.rowContentSpacing)
-            make.trailing.equalTo(chevronLabel.snp.leading).offset(-Self.rowContentSpacing)
+            make.trailing.equalTo(arrowView.snp.leading).offset(-Self.rowContentSpacing)
             make.centerY.equalToSuperview()
         }
         return row
     }
 
-    private func makeDescContainer() -> UIView {
+    private func makeSectionHeader(title: String) -> UIView {
         let container = UIView()
-        groupTypeDescLabel.font = FontScheme.caption3Regular
-        groupTypeDescLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
-        groupTypeDescLabel.numberOfLines = 0
-        container.addSubview(groupTypeDescLabel)
-        groupTypeDescLabel.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(Self.descTopPadding)
-            make.leading.equalToSuperview().offset(Self.horizontalPadding)
-            make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
-            make.bottom.equalToSuperview()
-        }
-        return container
-    }
-
-    private func makeAvatarSection() -> UIView {
-        let colors = TUIChatKitTheme.colors
-        let container = UIView()
-        container.backgroundColor = colors.bgColorTopBar
-
         let titleLabel = UILabel()
-        titleLabel.text = LocalizedChatString("CreatGroupAvatar")
-        titleLabel.font = .systemFont(ofSize: Self.sectionTitleFontSize, weight: .semibold)
-        titleLabel.textColor = colors.textColorPrimary
-
-        let scrollView = UIScrollView()
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.alwaysBounceHorizontal = true
-        scrollView.clipsToBounds = false
-
-        avatarColumnsStack.axis = .horizontal
-        avatarColumnsStack.spacing = Self.avatarItemSpacing
-        avatarColumnsStack.alignment = .top
-
+        titleLabel.text = title
+        titleLabel.font = FontScheme.fontSummary
+        titleLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         container.addSubview(titleLabel)
-        container.addSubview(scrollView)
-        scrollView.addSubview(avatarColumnsStack)
+        container.snp.makeConstraints { make in
+            make.height.equalTo(Self.sectionHeaderHeight)
+        }
         titleLabel.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(Self.sectionTitleTopPadding)
             make.leading.equalToSuperview().offset(Self.horizontalPadding)
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
+            make.bottom.equalToSuperview().offset(-Self.sectionHeaderBottomPadding)
         }
-        scrollView.snp.makeConstraints { make in
-            make.top.equalTo(titleLabel.snp.bottom).offset(Self.sectionTitleBottomPadding)
-            make.leading.trailing.equalToSuperview()
-            make.bottom.equalToSuperview().offset(-Self.sectionBottomPadding)
-            make.height.equalTo(Self.avatarItemSize * CGFloat(Self.avatarGridRows) + Self.avatarItemSpacing)
-        }
-        avatarColumnsStack.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(UIEdgeInsets(top: 0, left: Self.horizontalPadding, bottom: 0, right: Self.horizontalPadding))
-            make.height.equalToSuperview()
-        }
-
-        buildAvatarGrid()
         return container
-    }
-
-    private func buildAvatarGrid() {
-        let candidates: [String?] = [nil] + avatarURLList.map { Optional($0) }
-        let currentGroupName = groupNameField.text ?? ""
-        let fallbackName = currentGroupName.isEmpty ? LocalizedChatString("ConfigGroupNameLabel") : currentGroupName
-        let columns = stride(from: 0, to: candidates.count, by: Self.avatarGridRows).map {
-            Array(candidates[$0 ..< min($0 + Self.avatarGridRows, candidates.count)])
-        }
-        for columnItems in columns {
-            let columnStack = UIStackView()
-            columnStack.axis = .vertical
-            columnStack.spacing = Self.avatarItemSpacing
-            for url in columnItems {
-                let item = GroupAvatarGridItem(url: url, fallbackName: fallbackName) { [weak self] selectedURL in
-                    self?.selectAvatar(selectedURL)
-                }
-                item.snp.makeConstraints { make in
-                    make.width.height.equalTo(Self.avatarItemSize)
-                }
-                avatarItems.append(item)
-                columnStack.addArrangedSubview(item)
-            }
-            avatarColumnsStack.addArrangedSubview(columnStack)
-        }
-        refreshAvatarSelection()
-    }
-
-    private func selectAvatar(_ url: String?) {
-        selectedAvatar = url
-        refreshAvatarSelection()
-    }
-
-    private func refreshAvatarSelection() {
-        for item in avatarItems {
-            item.setSelected(item.url == selectedAvatar)
-        }
     }
 
     private func makeMembersSection() -> UIView {
-        let colors = TUIChatKitTheme.colors
         let container = UIView()
-        container.backgroundColor = colors.bgColorTopBar
+        container.backgroundColor = TUIChatKitTheme.colors.listColorDefault
 
-        let titleLabel = UILabel()
-        titleLabel.text = LocalizedChatString("CreateMemebers")
-        titleLabel.font = .systemFont(ofSize: Self.sectionTitleFontSize, weight: .semibold)
-        titleLabel.textColor = colors.textColorPrimary
-
-        let scrollView = UIScrollView()
-        scrollView.showsHorizontalScrollIndicator = false
+        let membersScrollView = UIScrollView()
+        membersScrollView.showsHorizontalScrollIndicator = false
+        membersScrollView.alwaysBounceHorizontal = false
 
         membersStack.axis = .horizontal
-        membersStack.spacing = Self.memberAvatarSpacing
-        membersStack.alignment = .center
+        membersStack.spacing = Self.memberItemSpacing
+        membersStack.alignment = .top
 
-        container.addSubview(titleLabel)
-        container.addSubview(scrollView)
-        scrollView.addSubview(membersStack)
-        titleLabel.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(Self.sectionTitleTopPadding)
-            make.leading.equalToSuperview().offset(Self.horizontalPadding)
-            make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
-        }
-        scrollView.snp.makeConstraints { make in
-            make.top.equalTo(titleLabel.snp.bottom).offset(Self.sectionTitleBottomPadding)
-            make.leading.trailing.equalToSuperview()
-            make.bottom.equalToSuperview().offset(-Self.sectionBottomPadding)
-            make.height.equalTo(Self.memberAvatarSize)
+        container.addSubview(membersScrollView)
+        membersScrollView.addSubview(membersStack)
+        membersScrollView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
         }
         membersStack.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(UIEdgeInsets(top: 0, left: Self.horizontalPadding, bottom: 0, right: Self.horizontalPadding))
-            make.height.equalToSuperview()
+            make.edges.equalTo(membersScrollView.contentLayoutGuide).inset(UIEdgeInsets(
+                top: Self.membersPadding, left: Self.membersPadding,
+                bottom: Self.membersPadding, right: Self.membersPadding
+            ))
+            make.height.equalTo(membersScrollView.frameLayoutGuide).offset(-Self.membersPadding * 2)
         }
         return container
+    }
+
+    private func makeMemberItem(_ member: UserPickerItem) -> UIView {
+        let item = UIView()
+        let avatar = ChatAvatarView(cornerRadius: MetricsScheme.avatarRadius, fontSize: Self.memberAvatarFontSize)
+        avatar.configure(avatarURL: member.avatarURL, fallbackName: member.title)
+        let nameLabel = UILabel()
+        nameLabel.text = member.title
+        nameLabel.font = FontScheme.fontCaption
+        nameLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
+        nameLabel.textAlignment = .center
+        nameLabel.lineBreakMode = .byTruncatingTail
+
+        item.addSubview(avatar)
+        item.addSubview(nameLabel)
+        item.snp.makeConstraints { make in
+            make.width.equalTo(Self.memberAvatarSize)
+        }
+        avatar.snp.makeConstraints { make in
+            make.top.leading.trailing.equalToSuperview()
+            make.height.equalTo(Self.memberAvatarSize)
+        }
+        nameLabel.snp.makeConstraints { make in
+            make.top.equalTo(avatar.snp.bottom).offset(Self.memberNameTopGap)
+            make.leading.trailing.bottom.equalToSuperview()
+        }
+        return item
     }
 
     private func refreshGroupTypeDisplay() {
         groupTypeValueLabel.text = groupType.displayName
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineHeightMultiple = Self.descLineHeightMultiple
-        groupTypeDescLabel.attributedText = NSAttributedString(
-            string: groupType.typeDescription,
-            attributes: [.paragraphStyle: paragraphStyle]
-        )
+    }
+
+    private var groupAvatarFallbackName: String {
+        let currentGroupName = groupNameField.text ?? ""
+        return currentGroupName.isEmpty ? LocalizedChatString("ConfigGroupNameLabel") : currentGroupName
+    }
+
+    private func refreshGroupAvatar() {
+        groupAvatarThumbView.configure(avatarURL: selectedAvatar, fallbackName: groupAvatarFallbackName)
     }
 
     private func refreshMembers() {
         membersStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for member in members {
-            let avatar = ChatAvatarView(cornerRadius: Self.memberAvatarCornerRadius, fontSize: Self.memberAvatarFontSize)
-            avatar.configure(avatarURL: member.avatarURL, fallbackName: member.title)
-            avatar.snp.makeConstraints { make in
-                make.width.height.equalTo(Self.memberAvatarSize)
-            }
-            membersStack.addArrangedSubview(avatar)
+            membersStack.addArrangedSubview(makeMemberItem(member))
         }
     }
 
@@ -473,11 +459,29 @@ final class ConfigGroupInfoViewController: UIViewController {
         let nameEmpty = (groupNameField.text ?? "").isEmpty
         let enabled = !nameEmpty && !members.isEmpty
         createButton.isEnabled = enabled
-        createButton.backgroundColor = enabled ? colors.textColorLink : colors.textColorDisable
+        createButton.backgroundColor = enabled ? colors.buttonColorPrimaryDefault : colors.buttonColorPrimaryDisabled
+    }
+
+    @objc private func handleSelectGroupAvatar() {
+        view.endEditing(true)
+        let picker = AvatarPickerSheetController(
+            title: LocalizedChatString("ChooseAvatar"),
+            imageUrlList: avatarURLList,
+            columnCount: Self.avatarPickerColumnCount,
+            selectedImageUrl: selectedAvatar,
+            onImageSelected: { [weak self] selectedImageUrl in
+                self?.selectedAvatar = selectedImageUrl
+                self?.refreshGroupAvatar()
+            }
+        )
+        present(picker, animated: true)
     }
 
     @objc private func handleGroupNameChanged() {
         refreshCreateButtonState()
+        if selectedAvatar == nil {
+            refreshGroupAvatar()
+        }
     }
 
     @objc private func handleSelectGroupType() {
@@ -613,15 +617,6 @@ private enum GroupTypeSelection: String, CaseIterable {
         }
     }
 
-    var iconName: String {
-        switch self {
-        case .work: return "group_type_work"
-        case .publicGroup: return "group_type_public"
-        case .meeting: return "group_type_meeting"
-        case .community: return "group_type_community"
-        }
-    }
-
     var coreType: AtomicXCore.GroupType {
         switch self {
         case .work: return .work
@@ -634,30 +629,20 @@ private enum GroupTypeSelection: String, CaseIterable {
 
 // MARK: - Choose Group Type
 
-private final class ChooseGroupTypeViewController: UIViewController {
-    private static let cardSpacing: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
+private final class ChooseGroupTypeViewController: UIViewController, SystemNavigationBarPage {
+    private static let listTopGap: CGFloat = MetricsScheme.groupGap
 
-    private static let containerPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let rowPadding: CGFloat = MetricsScheme.screenPaddingH
 
-    private static let cardCornerRadius: CGFloat = CGFloat(RadiusScheme.alertRadius)
+    private static let rowContentSpacing: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let cardPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let titleDescSpacing: CGFloat = 6
 
-    private static let cardSelectedStrokeWidth: CGFloat = 1.5
+    private static let descLineHeight: CGFloat = 20
 
-    private static let typeIconSize: CGFloat = 40
+    private static let checkIconSize: CGFloat = 22
 
-    private static let typeIconTitleGap: CGFloat = 10
-
-    private static let descTopMargin: CGFloat = 10
-
-    private static let descFontSize: CGFloat = 13
-
-    private static let descLineHeightMultiple: CGFloat = 1.3
-
-    private static let titleFontSize: CGFloat = 16
-
-    private static let backButtonSymbolPointSize: CGFloat = 18
+    private static let separatorHeight: CGFloat = MetricsScheme.hairline
 
     private var selected: GroupTypeSelection
 
@@ -678,8 +663,9 @@ private final class ChooseGroupTypeViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorTopBar
+        view.backgroundColor = colors.bgColorDefault
         title = LocalizedChatString("ConfigSelectGroupTypeTitle")
+        applyGroupCreationNavigationAppearance()
         navigationItem.leftBarButtonItem = BackBarButtonFactory.makeBackBarButtonItem(
             target: self,
             action: #selector(handleBack),
@@ -687,76 +673,96 @@ private final class ChooseGroupTypeViewController: UIViewController {
         )
 
         let scrollView = UIScrollView()
+        scrollView.alwaysBounceVertical = true
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
         scrollView.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
+            make.top.equalTo(view.safeAreaLayoutGuide)
+            make.leading.trailing.bottom.equalToSuperview()
         }
         contentStack.axis = .vertical
-        contentStack.spacing = Self.cardSpacing
+        contentStack.spacing = 0
+        contentStack.backgroundColor = colors.listColorDefault
         contentStack.snp.makeConstraints { make in
-            make.top.equalTo(scrollView.contentLayoutGuide).offset(Self.cardSpacing)
-            make.leading.trailing.equalTo(scrollView.frameLayoutGuide).inset(Self.containerPadding)
-            make.bottom.equalTo(scrollView.contentLayoutGuide).offset(-Self.cardSpacing)
+            make.top.equalTo(scrollView.contentLayoutGuide).offset(Self.listTopGap)
+            make.leading.trailing.equalTo(scrollView.frameLayoutGuide)
+            make.bottom.equalTo(scrollView.contentLayoutGuide)
         }
 
-        for type in GroupTypeSelection.allCases {
-            contentStack.addArrangedSubview(makeOption(type))
+        for (index, type) in GroupTypeSelection.allCases.enumerated() {
+            contentStack.addArrangedSubview(makeOption(type, showsSeparator: index > 0))
         }
     }
 
-    private func makeOption(_ type: GroupTypeSelection) -> UIView {
+    private func makeOption(_ type: GroupTypeSelection, showsSeparator: Bool) -> UIView {
         let colors = TUIChatKitTheme.colors
-        let isSelected = type == selected
-
-        let card = GroupTypeOptionControl(type: type) { [weak self] selectedType in
+        let row = GroupTypeOptionControl(type: type) { [weak self] selectedType in
             self?.onSelect(selectedType)
             self?.navigationController?.popViewController(animated: true)
         }
-        card.backgroundColor = colors.bgColorOperate
-        card.layer.cornerRadius = Self.cardCornerRadius
-        card.layer.borderWidth = isSelected ? Self.cardSelectedStrokeWidth : 0
-        card.layer.borderColor = colors.textColorLink.cgColor
-
-        let iconView = UIImageView(image: AtomicXChatResources.image(named: type.iconName))
-        iconView.contentMode = .scaleAspectFit
+        row.backgroundColor = colors.listColorDefault
 
         let titleLabel = UILabel()
         titleLabel.text = type.displayName
-        titleLabel.font = .systemFont(ofSize: Self.titleFontSize, weight: .semibold)
+        titleLabel.font = FontScheme.fontBody
         titleLabel.textColor = colors.textColorPrimary
+        titleLabel.numberOfLines = 0
 
         let descLabel = UILabel()
-        descLabel.font = .systemFont(ofSize: Self.descFontSize)
-        descLabel.textColor = colors.textColorSecondary
         descLabel.numberOfLines = 0
+        let font = FontScheme.fontSummary
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineHeightMultiple = Self.descLineHeightMultiple
+        paragraphStyle.minimumLineHeight = Self.descLineHeight
+        paragraphStyle.maximumLineHeight = Self.descLineHeight
+        paragraphStyle.alignment = .natural
         descLabel.attributedText = NSAttributedString(
             string: type.typeDescription,
-            attributes: [.paragraphStyle: paragraphStyle]
+            attributes: [
+                .font: font,
+                .foregroundColor: colors.textColorSecondary,
+                .paragraphStyle: paragraphStyle,
+                .baselineOffset: (Self.descLineHeight - font.lineHeight) / 4
+            ]
         )
 
-        card.addSubview(iconView)
-        card.addSubview(titleLabel)
-        card.addSubview(descLabel)
-        iconView.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(Self.cardPadding)
-            make.leading.equalToSuperview().offset(Self.cardPadding)
-            make.width.height.equalTo(Self.typeIconSize)
+        let checkView = UIImageView(image: AtomicXChatResources.image(named: "group_type_check")?.withRenderingMode(.alwaysTemplate))
+        checkView.tintColor = colors.buttonColorPrimaryDefault
+        checkView.contentMode = .scaleAspectFit
+        checkView.isHidden = type != selected
+
+        row.addSubview(titleLabel)
+        row.addSubview(descLabel)
+        row.addSubview(checkView)
+        checkView.snp.makeConstraints { make in
+            make.trailing.equalToSuperview().offset(-Self.rowPadding)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(Self.checkIconSize)
         }
         titleLabel.snp.makeConstraints { make in
-            make.centerY.equalTo(iconView)
-            make.leading.equalTo(iconView.snp.trailing).offset(Self.typeIconTitleGap)
-            make.trailing.lessThanOrEqualToSuperview().offset(-Self.cardPadding)
+            make.top.equalToSuperview().offset(Self.rowPadding)
+            make.leading.equalToSuperview().offset(Self.rowPadding)
+            make.trailing.equalTo(checkView.snp.leading).offset(-Self.rowContentSpacing)
         }
         descLabel.snp.makeConstraints { make in
-            make.top.equalTo(iconView.snp.bottom).offset(Self.descTopMargin)
-            make.leading.equalToSuperview().offset(Self.cardPadding)
-            make.trailing.equalToSuperview().offset(-Self.cardPadding)
-            make.bottom.equalToSuperview().offset(-Self.cardPadding)
+            make.top.equalTo(titleLabel.snp.bottom).offset(Self.titleDescSpacing)
+            make.leading.trailing.equalTo(titleLabel)
+            make.bottom.equalToSuperview().offset(-Self.rowPadding)
         }
-        return card
+
+        if showsSeparator {
+            let separator = UIView()
+            separator.backgroundColor = colors.strokeColorSecondary
+            separator.isUserInteractionEnabled = false
+            row.addSubview(separator)
+            separator.snp.makeConstraints { make in
+                make.top.leading.trailing.equalToSuperview()
+                make.height.equalTo(Self.separatorHeight)
+            }
+        }
+        if type == selected {
+            row.accessibilityTraits.insert(.selected)
+        }
+        return row
     }
 
     @objc private func handleBack() {
@@ -785,52 +791,23 @@ private final class GroupTypeOptionControl: UIControl {
     }
 }
 
-// MARK: - Group Avatar Grid Item
+// MARK: - Navigation Appearance
 
-private final class GroupAvatarGridItem: UIControl {
-    private static let avatarCornerRadius: CGFloat = CGFloat(RadiusScheme.smallRadius)
-
-    private static let avatarFontSize: CGFloat = 18
-
-    private static let selectedBorderWidth: CGFloat = 2
-
-    let url: String?
-
-    private let onTap: (String?) -> Void
-
-    private let avatarView: ChatAvatarView
-
-    init(url: String?, fallbackName: String, onTap: @escaping (String?) -> Void) {
-        self.url = url
-        self.onTap = onTap
-        avatarView = ChatAvatarView(cornerRadius: Self.avatarCornerRadius, fontSize: Self.avatarFontSize)
-        super.init(frame: .zero)
-        avatarView.isUserInteractionEnabled = false
-        if let url = url {
-            avatarView.configure(avatarURL: url, fallbackName: fallbackName)
-        } else {
-            avatarView.configure(avatarURL: nil, fallbackName: fallbackName)
-        }
-        addSubview(avatarView)
-        avatarView.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-        }
-        layer.cornerRadius = Self.avatarCornerRadius
-        layer.masksToBounds = true
-        addTarget(self, action: #selector(handleTap), for: .touchUpInside)
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    func setSelected(_ selected: Bool) {
-        layer.borderWidth = selected ? Self.selectedBorderWidth : 0
-        layer.borderColor = TUIChatKitTheme.colors.textColorLink.cgColor
-    }
-
-    @objc private func handleTap() {
-        onTap(url)
+private extension UIViewController {
+    /// 01-09 / 01-10: navigation bar uses the page background (bgColorDefault) without a shadow line.
+    func applyGroupCreationNavigationAppearance() {
+        let colors = TUIChatKitTheme.colors
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = colors.bgColorDefault
+        appearance.shadowColor = .clear
+        appearance.titleTextAttributes = [
+            .foregroundColor: colors.textColorPrimary,
+            .font: FontScheme.fontNavTitle
+        ]
+        navigationItem.standardAppearance = appearance
+        navigationItem.scrollEdgeAppearance = appearance
+        navigationItem.compactAppearance = appearance
     }
 }
 

@@ -21,9 +21,13 @@ public final class AIAssistantPageViewController: UIViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    public func setup(agentLoader: AIAssistantAgentLoader) {
-        implementation.setup(agentLoader: agentLoader)
+    public func setup(agentLoader: AIAssistantAgentLoader, trialPrompt: AIAssistantTrialPrompt? = nil) {
+        implementation.setup(agentLoader: agentLoader, trialPrompt: trialPrompt)
     }
+
+    public var canStartVoiceCall: Bool { implementation.canStartVoiceCall }
+
+    public func startVoiceCall() { implementation.startVoiceCall() }
 
     public func onPageVisible() {
         implementation.onPageVisible()

@@ -126,6 +126,14 @@ final class MessageCellRegistry {
         customContentViewFactories[businessID] = makeContentView
     }
 
+    private var customSystemTextProviders: [String: (CustomMessagePayload) -> String?] = [:]
+
+    func registerCustomSystemMessage(businessID: String, textProvider: @escaping (CustomMessagePayload) -> String?) {
+        customSystemBusinessIDs.insert(businessID)
+        customSystemTextProviders[businessID] = textProvider
+        CustomMessageSummaryRegistry.shared.register(businessID: businessID, summaryProvider: textProvider)
+    }
+
     func makeCustomContentView(for businessID: String) -> MessageContentView? {
         return customContentViewFactories[businessID]?()
     }
@@ -166,6 +174,10 @@ final class MessageCellRegistry {
         guard let data = payload.customData.data(using: .utf8),
               let customInfo = ChatUtil.jsonData2Dictionary(jsonData: data) else {
             return ""
+        }
+        if let businessID = customInfo["businessID"] as? String,
+           let provider = customSystemTextProviders[businessID] {
+            return provider(payload) ?? ""
         }
         if customInfo["businessID"] as? String == "group_create" {
             let groupType = customInfo["groupType"] as? String ?? ""

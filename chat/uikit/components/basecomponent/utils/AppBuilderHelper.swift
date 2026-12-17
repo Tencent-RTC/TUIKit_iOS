@@ -32,7 +32,7 @@ enum GlobalAvatarShape: String, CaseIterable {
 public class AppBuilderConfig {
     public static let shared = AppBuilderConfig()
     var themeMode: ThemeMode = .system
-    var primaryColor: String = "#1C66E5"
+    var primaryColor: String = ""
     var messageAlignment: MessageAlignment = .twoSided
     public var enableReadReceipt: Bool = false
 

@@ -9,13 +9,13 @@ final class ConversationPopupMenuController: UIViewController {
         let action: () -> Void
     }
 
-    private static let menuCornerRadius: CGFloat = CGFloat(RadiusScheme.smallRadius)
+    private static let menuCornerRadius: CGFloat = 10
 
     private static let menuItemHorizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let menuItemVerticalPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let dividerHeight: CGFloat = 0.5
+    private static let dividerHeight: CGFloat = MetricsScheme.hairline
 
     private static let dividerHorizontalInset: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
@@ -40,8 +40,6 @@ final class ConversationPopupMenuController: UIViewController {
     private static let shadowOpacity: Float = 0.15
 
     private static let shadowRadius: CGFloat = 8
-
-    private static let itemHighlightAlpha: CGFloat = 0.08
 
     private static let belowOverlapNumerator: CGFloat = 3
 
@@ -135,10 +133,10 @@ final class ConversationPopupMenuController: UIViewController {
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
         view.backgroundColor = .clear
-        menuContainer.backgroundColor = colors.bgColorOperate
+        menuContainer.backgroundColor = colors.dropdownColorDefault
         menuContainer.layer.cornerRadius = Self.menuCornerRadius
         menuContainer.layer.masksToBounds = false
-        menuContainer.layer.shadowColor = UIColor.black.cgColor
+        menuContainer.layer.shadowColor = colors.shadowColor.cgColor
         menuContainer.layer.shadowOpacity = Self.shadowOpacity
         menuContainer.layer.shadowRadius = Self.shadowRadius
         menuContainer.layer.shadowOffset = .zero
@@ -149,7 +147,7 @@ final class ConversationPopupMenuController: UIViewController {
         let control = UIControl()
         let label = UILabel()
         label.text = item.title
-        label.font = FontScheme.caption1Regular
+        label.font = FontScheme.fontSubBody
         label.textColor = item.isDangerous ? colors.textColorError : colors.textColorPrimary
         control.addSubview(label)
         label.snp.makeConstraints { make in
@@ -162,7 +160,7 @@ final class ConversationPopupMenuController: UIViewController {
             self?.dismissMenu(afterDismiss: item.action)
         }, for: .touchUpInside)
         control.addAction(UIAction { [weak control] _ in
-            control?.backgroundColor = TUIChatKitTheme.colors.textColorPrimary.withAlphaComponent(Self.itemHighlightAlpha)
+            control?.backgroundColor = TUIChatKitTheme.colors.dropdownColorHover
         }, for: .touchDown)
         let clearHighlight = UIAction { [weak control] _ in
             control?.backgroundColor = .clear
@@ -174,7 +172,7 @@ final class ConversationPopupMenuController: UIViewController {
 
     private func makeDivider() -> UIView {
         let divider = UIView()
-        divider.backgroundColor = TUIChatKitTheme.colors.strokeColorSecondary
+        divider.backgroundColor = TUIChatKitTheme.colors.strokeColorPrimary
         divider.snp.makeConstraints { make in
             make.height.equalTo(Self.dividerHeight)
         }

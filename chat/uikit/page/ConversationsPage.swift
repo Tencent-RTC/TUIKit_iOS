@@ -31,6 +31,17 @@ public final class ConversationsPage: UIViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        ChatRoomModule.ensureRegistered()
         implementation.viewDidLoad()
+    }
+
+    public override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        ChatRoomModule.chatPageDidAppear(self)
+    }
+
+    public override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        ChatRoomModule.chatPageWillDisappear(self)
     }
 }

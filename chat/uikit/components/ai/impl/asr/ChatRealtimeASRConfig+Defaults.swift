@@ -39,4 +39,5 @@ public extension RealtimeASRListener {
     func onRealtimeTranscriberStopped() {}
     func onRealtimeTranscriberError(_ errorCode: Int32, errorMsg: String) {}
     func onReceiveTranscriberPCM(_ pcm: [Int16]) {}
+    func onVoiceprintEnrolled() {}
 }

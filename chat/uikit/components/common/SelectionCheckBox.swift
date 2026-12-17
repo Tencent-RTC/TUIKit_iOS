@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-final class SelectionCheckBox: UIView {
+public final class SelectionCheckBox: UIView {
     private static let iconRadiusRatio: CGFloat = 0.375
 
     private static let checkmarkHorizontalRatio: CGFloat = 0.5
@@ -14,25 +14,25 @@ final class SelectionCheckBox: UIView {
 
     private static let crossRadiusRatio: CGFloat = 0.4
 
-    var isChecked: Bool = false {
+    public var isChecked: Bool = false {
         didSet { setNeedsDisplay() }
     }
 
-    var isLocked: Bool = false {
+    public var isLocked: Bool = false {
         didSet { setNeedsDisplay() }
     }
 
-    override init(frame: CGRect) {
+    public override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
         isUserInteractionEnabled = false
     }
 
-    required init?(coder: NSCoder) {
+    public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func draw(_ rect: CGRect) {
+    public override func draw(_ rect: CGRect) {
         let colors = TUIChatKitTheme.colors
         let centerX = bounds.width / 2
         let centerY = bounds.height / 2
@@ -40,7 +40,7 @@ final class SelectionCheckBox: UIView {
         let iconRadius = bounds.width * Self.iconRadiusRatio
 
         if isChecked {
-            (isLocked ? colors.textColorLinkDisabled : colors.textColorLink).setFill()
+            (isLocked ? colors.buttonColorPrimaryDisabled : colors.checkboxColorSelected).setFill()
             UIBezierPath(ovalIn: bounds).fill()
 
             let checkPath = UIBezierPath()
@@ -57,7 +57,7 @@ final class SelectionCheckBox: UIView {
             let ringRect = bounds.insetBy(dx: strokeWidth / 2, dy: strokeWidth / 2)
             let ringPath = UIBezierPath(ovalIn: ringRect)
             ringPath.lineWidth = strokeWidth
-            colors.scrollbarColorDefault.setStroke()
+            colors.textColorTertiary.setStroke()
             ringPath.stroke()
 
             if isLocked {

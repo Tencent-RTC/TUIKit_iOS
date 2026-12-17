@@ -74,7 +74,7 @@ final class GroupListViewController: UIViewController {
     }
 
     private func setupStyle() {
-        view.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        view.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
     }
 
     private func bindInteraction() {

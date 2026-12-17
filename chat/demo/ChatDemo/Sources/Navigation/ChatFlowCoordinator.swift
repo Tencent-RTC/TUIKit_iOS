@@ -13,7 +13,7 @@ internal final class ChatFlowCoordinator {
             return
         }
         guard let userID = c2cUserID(conversation.conversationID) else { return }
-        if canChatWithoutFriendship(userID) {
+        if locateMessage?.msgID.isEmpty == false || canChatWithoutFriendship(userID) {
             showChat(conversation, locateMessage: locateMessage, animated: animated)
             return
         }
@@ -57,17 +57,9 @@ internal final class ChatFlowCoordinator {
                 self?.openConversationSettings(for: conversation)
             }
         )
-        attachSecurityWarning(to: page)
         return page
     }
 
-    private func attachSecurityWarning(to page: ChatPage) {
-        let warningView = ChatSecurityWarningView()
-        warningView.onClose = { [weak page] in
-            page?.topBannerView = nil
-        }
-        page.topBannerView = warningView
-    }
 
     private func openConversationSettings(for conversation: ConversationInfo) {
         if conversation.type == .c2c, let userID = c2cUserID(conversation.conversationID) {

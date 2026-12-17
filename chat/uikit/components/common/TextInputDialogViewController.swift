@@ -3,7 +3,6 @@ import UIKit
 import SnapKit
 
 public final class TextInputDialogViewController: UIViewController {
-    private static let dimAlpha: CGFloat = 0.4
 
     private static let panelCornerRadius: CGFloat = CGFloat(RadiusScheme.alertRadius)
 
@@ -21,7 +20,7 @@ public final class TextInputDialogViewController: UIViewController {
 
     private static let inputVerticalPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let singleLineInputHeight: CGFloat = 40
+    private static let singleLineInputHeight: CGFloat = 48
 
     private static let multiLineMinHeight: CGFloat = 160
 
@@ -31,7 +30,7 @@ public final class TextInputDialogViewController: UIViewController {
 
     private static let inputBottomSpacing: CGFloat = CGFloat(SpacingScheme.contentSpacing)
 
-    private static let confirmButtonHeight: CGFloat = 36
+    private static let confirmButtonHeight: CGFloat = 44
 
     private static let keyboardBottomSpacing: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
@@ -206,7 +205,7 @@ public final class TextInputDialogViewController: UIViewController {
 
     private func setupViewStyle() {
         view.backgroundColor = .clear
-        dimView.backgroundColor = UIColor.black.withAlphaComponent(Self.dimAlpha)
+        dimView.backgroundColor = TUIChatKitTheme.colors.bgColorMask
         panelView.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
         panelView.layer.cornerRadius = Self.panelCornerRadius
         panelView.layer.masksToBounds = true
@@ -261,7 +260,7 @@ public final class TextInputDialogViewController: UIViewController {
         confirmButton.setTitleColor(TUIChatKitTheme.colors.textColorButton, for: .normal)
         confirmButton.titleLabel?.font = FontScheme.caption1Regular
         confirmButton.backgroundColor = TUIChatKitTheme.colors.buttonColorPrimaryDefault
-        confirmButton.layer.cornerRadius = Self.confirmButtonHeight / 2
+        confirmButton.layer.cornerRadius = CGFloat(RadiusScheme.smallRadius)
         confirmButton.layer.masksToBounds = true
     }
 

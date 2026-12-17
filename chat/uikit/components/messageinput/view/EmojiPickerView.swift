@@ -34,21 +34,26 @@ final class EmojiPickerView: UIView {
 
     private static let headerHeight: CGFloat = 30
 
-    private static let deleteButtonSize = CGSize(width: 40, height: 30)
+    private static let deleteButtonSize = CGSize(width: 56, height: 40)
 
-    private static let sendButtonSize = CGSize(width: 50, height: 30)
+    private static let sendButtonSize = CGSize(width: 62, height: 40)
 
-    private static let actionButtonSpacing: CGFloat = 10
+    private static let actionButtonCornerRadius: CGFloat = 6
 
-    private static let actionButtonPadding: CGFloat = CGFloat(SpacingScheme.normalSpacing)
+    // Design delete key shadow: black @ 6%, blur 4, y 1 (02-15 #281:145).
+    private static let deleteShadowOpacity: Float = 0.06
+
+    private static let deleteShadowRadius: CGFloat = 2
+
+    private static let actionButtonSpacing = CGFloat(SpacingScheme.smallSpacing)
+
+    private static let actionButtonPadding = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let actionButtonBottomContentInset: CGFloat = 10
 
     private static let tabDividerHeight: CGFloat = 0.5
 
     private static let tabStackContentInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
-
-    private static let deleteIconPointSize: CGFloat = 14
 
     private static let selectedTabAlpha: CGFloat = 1.0
 
@@ -215,7 +220,7 @@ final class EmojiPickerView: UIView {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.bgColorEmojiPanel
         clipsToBounds = true
 
         collectionLayout.minimumInteritemSpacing = 0
@@ -229,23 +234,26 @@ final class EmojiPickerView: UIView {
             top: 0, left: 0, bottom: Self.actionButtonBottomContentInset, right: 0
         )
 
-        let deleteImage = UIImage(systemName: "delete.left")?
-            .withConfiguration(UIImage.SymbolConfiguration(pointSize: Self.deleteIconPointSize, weight: .medium))
+        let deleteImage = AtomicXChatResources.image(named: "input_emoji_delete")?
+            .withRenderingMode(.alwaysTemplate)
             .imageFlippedForRightToLeftLayoutDirection()
         deleteButton.setImage(deleteImage, for: .normal)
         deleteButton.tintColor = colors.textColorPrimary
-        deleteButton.backgroundColor = colors.buttonColorSecondaryDefault
-        deleteButton.layer.cornerRadius = Self.deleteButtonSize.height / 2
-        deleteButton.layer.masksToBounds = true
+        deleteButton.backgroundColor = colors.listColorDefault
+        deleteButton.layer.cornerRadius = Self.actionButtonCornerRadius
+        deleteButton.layer.shadowColor = UIColor.black.cgColor
+        deleteButton.layer.shadowOpacity = Self.deleteShadowOpacity
+        deleteButton.layer.shadowRadius = Self.deleteShadowRadius
+        deleteButton.layer.shadowOffset = CGSize(width: 0, height: 1)
 
-        sendButton.setTitle(LocalizedChatString("Send"), for: .normal)
+        sendButton.setTitle(LocalizedChatString("Send").uppercased(), for: .normal)
         sendButton.setTitleColor(colors.textColorButton, for: .normal)
-        sendButton.titleLabel?.font = FontScheme.caption2Medium
+        sendButton.titleLabel?.font = FontScheme.fontAction.withWeight(.semibold)
         sendButton.backgroundColor = colors.buttonColorPrimaryDefault
-        sendButton.layer.cornerRadius = Self.sendButtonSize.height / 2
+        sendButton.layer.cornerRadius = Self.actionButtonCornerRadius
         sendButton.layer.masksToBounds = true
 
-        tabStrip.backgroundColor = colors.bgColorOperate
+        tabStrip.backgroundColor = colors.bgColorEmojiPanel
         tabDivider.backgroundColor = colors.strokeColorPrimary
         tabScrollView.showsHorizontalScrollIndicator = false
         tabStackView.axis = .horizontal
@@ -461,7 +469,8 @@ extension EmojiPickerView: UICollectionViewDelegateFlowLayout {
 private final class EmojiGridCell: UICollectionViewCell {
     static let reuseID = "EmojiGridCell"
 
-    private static let imageScaleFactor: CGFloat = 0.7
+    // 02-15：面板表情 32pt（原 0.7 实测约 28pt，比微信小）
+    private static let imageScaleFactor: CGFloat = 0.8
 
     private let imageView = UIImageView()
 
@@ -505,7 +514,7 @@ private final class EmojiSectionHeaderView: UICollectionReusableView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         LanguageHelper.applyLayoutDirection(to: self)
-        titleLabel.font = FontScheme.caption2Regular
+        titleLabel.font = FontScheme.fontTip
         titleLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         addSubview(titleLabel)
         titleLabel.snp.makeConstraints { make in

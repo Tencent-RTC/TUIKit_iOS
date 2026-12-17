@@ -4,9 +4,9 @@ import SnapKit
 import AtomicXCore
 
 final class MessageCallContentView: UIView, MessageContentView {
-    private static let horizontalInset = CGFloat(SpacingScheme.iconIconSpacing)
+    private static let horizontalInset = MetricsScheme.chatBubblePaddingH
 
-    private static let verticalInset = CGFloat(SpacingScheme.smallSpacing)
+    private static let verticalInset = MetricsScheme.chatBubblePaddingV
 
     private static let iconTextSpacing = CGFloat(SpacingScheme.smallSpacing)
 
@@ -85,7 +85,7 @@ final class MessageCallContentView: UIView, MessageContentView {
     }
 
     private func setupViewStyle() {
-        textLabel.font = FontScheme.caption1Regular
+        textLabel.font = FontScheme.fontBody
         textLabel.numberOfLines = Self.textMaxLines
         iconImageView.contentMode = .scaleAspectFit
     }

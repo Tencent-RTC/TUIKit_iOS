@@ -3,13 +3,10 @@
 "Confirm" = "Confirm";
 "Cancel" = "Cancel";
 "Send" = "Send";
-"Save" = "Save";
+
 "You" = "You";
 "you" = "you";
-"Male" = "Male";
-"Female" = "Female";
-"GenderSecret" = "Secret";
-"ProfileNickname" = "Nickname";
+
 "File" = "File";
 "Download" = "Download";
 "Unsetted" = "Not Set";
@@ -29,7 +26,7 @@
 "Copy" = "Copy";
 "Delete" = "Delete";
 "Revoke" = "Recall";
-"Retry" = "Retry";
+
 "Re_send" = "Resend";
 "Make_a_call" = "Start Call";
 "Done" = "Done";
@@ -42,7 +39,7 @@
 "None" = "None";
 "Alia" = "Remark";
 "Group" = "List";
-"Accept" = "Agree";
+
 "Decline" = "Refuse";
 "send_success" = "Sent";
 "add_success" = "Added";
@@ -55,25 +52,17 @@
 "please_fill_in_verification_information" = "Enter verification information";
 "please_fill_in_remarks_group_info" = "Enter remark";
 "no_set" = "Not Set";
-"logout" = "Logout";
-"login" = "Login";
+
 "Settings" = "Setup";
 "PersonalInfo" = "Personal Info";
-"SelectLanguage" = "Language";
-"SelectTheme" = "Select Theme";
-"SelectThemeColor" = "Theme Color";
-"SelectThemeColorTitle" = "Select Theme Color";
-"SelectThemeMode" = "Theme";
-"SelectPrimaryColor" = "Primary Color";
-"DefaultColor" = "Default";
-"ClearCustomColor" = "Clear Custom Color";
+
 "ReadAll" = "Read by All";
 "Hide" = "Hide";
 "Delete" = "Delete";
 "ContactsJoinGroup" = "Add Group";
 "ContactsAddFriends" = "Add Friend";
 "ChatsNewChatText" = "Start Chat";
-"ChatsNewGroupText" = "Create Group";
+"ChatsNewGroupText" = "Create Group Chat";
 "ChatsSelectContact" = "Select Contact";
 "GroupJoin" = "Add Group";
 "GroupRequestJoinGroupFormat" = "%@ requests to join group chat.";
@@ -101,7 +90,7 @@
 "ChatBackgroundCustom" = "Custom";
 "CallStart" = "Call started";
 "CallAccept" = "Answered";
-"CallDurationFormat" = "%@ Duration";
+"CallDurationFormat" = "Duration %@";
 "CallInvalidCommand" = "Invalid call command";
 "CallSwitchToAudio" = "Switch to voice call";
 "CallSwitchToAudioAccept" = "Confirm video to voice";
@@ -120,8 +109,7 @@
 "CallGroupAcceptFormat" = "Answered by %@";
 "CallGroupSwitchToAudioFormat" = "Switch to audio call by %@";
 "CallGroupConfirmSwitchToAudioFormat" = "Confirm to audio call by %@";
-"ProfileDetails" = "Info";
-"ProfileStatus" = "Status";
+
 "NotFriendYet" = "You are not friends yet";
 "AddFriend" = "Add Friend";
 "ContactListAddContact" = "Add Contact";
@@ -137,15 +125,14 @@
 "ProfileSetBackgroundImage" = "Background";
 "ProfilePhoto" = "Profile Photo";
 "ProfileName" = "Nickname";
-"ProfileAccount" = "Account";
+
 "ProfileSignature" = "Signature";
-"ProfileGender" = "Gender";
-"ProfileEditName" = "Edit nickname";
+
 "ProfileEditNameDesc" = "Only Chinese characters, letters, numbers and underscores are allowed";
-"ProfileEditSignture" = "Status";
+
 "ProfileEditGender" = "Gender";
 "ProfileEdit" = "Edit";
-"ProfileBirthday" = "Birthday";
+
 "FriendRequestFormat" = "I am %@";
 "FriendRequestFillInfo" = "Add Friend";
 "FriendOneWay" = "One-way Friend";
@@ -155,32 +142,12 @@
 "FriendAddResultForbid" = "The other user disabled friend request.";
 "FriendAddResultSuccess" = "Added to friend list";
 "FriendAddResultExists" = "You're already friends.";
-"MeFriendRequest" = "When adding me as a friend";
-"MeFriendRequestMethodAgreeAll" = "Allow any user to add you as friend";
-"MeFriendRequestMethodNeedConfirm" = "Require verification";
-"MeFriendRequestMethodDenyAll" = "Decline friend request from any user";
-"MeMessageReadStatus" = "Message Read Receipt";
-"MeMessageReadStatusOpenDesc" = "If disabled, the message read status is hidden for all your messages and for all the messages sent by members in a chat.";
-"MeMessageReadStatusCloseDesc" = "If enabled, the message read status is displayed for all your messages and for all the messages sent by members in a chat.";
-"ShowOnlineStatus" = "Display online status";
-"ShowOnlineStatusOpenDesc" = "If disabled, the users' online status will not displayed in your session and contact list.";
-"ShowOnlineStatusCloseDesc" = "If enabled, the users' online status will displayed in your session and contact list.";
+
 "ShowPackageToast" = "This is the feature of ultimate edition";
-"ShowCallsRecord" = "Display calls record";
+
 "Classic" = "Classic";
 "Minimalist" = "Minimalist";
-"ThemeColorBrightness" = "Brightness";
-"ThemeColorHue" = "Hue";
-"ThemeColorReset" = "Reset";
-"ThemeColorSaturation" = "Saturation";
-"ThemeNameSystemFollowTitle" = "Automatic";
-"ThemeNameSystemFollowSubTitle" = "After this function is enabled, only the default skin (light/dark) will be displayed. Other skin styles cannot be switched";
-"ThemeNameSerious" = "Solemn";
-"ThemeNameLight" = "Light";
-"ThemeNameLivey" = "Lively";
-"ThemeNameDark" = "Dark";
-"ThemeNameSystem" = "Follow System";
-"Welcome" = "Welcome to Tencent Cloud Instant Messaging!";
+
 "MicCamerAuthTips" = "Enable mic and camera permissions";
 "MicAuth" = "Enable mic permission";
 "TipsConfirmResendMessage" = "Resend this message? ";
@@ -316,7 +283,7 @@
 "MessageReadC2CRead" = "Read";
 "MessageReadC2CUnRead" = "Unread";
 "MessageReadC2CUnReadDetail" = "Unread";
-"MessageReadDetail" = "Read Receipt";
+"MessageReadDetail" = "Read Receipts";
 "MessageReadNoMoreData" = "No more data";
 "MessageReadGetReadMembersFail" = "Get Read Members Failed.";
 "MessageReadGetUnreadMembersFail" = "Get Unread Members Failed.";
@@ -383,16 +350,13 @@
 "GroupJoinForbidden" = "Not allowed to join this group";
 "GroupJoinRequestFailed" = "Failed to send group join request";
 "OfflinePushCallTips" = "You have a call request.";
-"ChatTap2Remove" = "Tap to remove";
 "ChatPendencyTitle" = "Tap to Process";
 "ChatPendencyRequestToJoinGroupFormat" = "%d group joining request(s)";
 "ChatTipsAtMe" = "Someone mentioned me";
 "ChatBackToLatestLocation" = "Back to latest";
 "ChatBackToQuoteLocation" = "Back to quote";
 "ChatNewMessages" = "%@new messages";
-"AllowTypeAcceptOne" = "Allow anyone";
-"AllowTypeNeedConfirm" = "Require verification";
-"AllowTypeDeclineAll" = "Deny anyone";
+
 "Multiple" = "Select";
 "Forward" = "Forward";
 "Resend" = "Resend";
@@ -417,6 +381,7 @@
 "RelayErrorForwardFormat" = "@\"Failed to forward: code:%d, desc:%@\"";
 "RelayTargetCreateNewChat" = "New Chat";
 "RelayTargetCreateNewGroup" = "New Group";
+"RelayTargetSelectConversation" = "Select Conversation";
 "RelayTargetSelectFromContacts" = "Select from contacts";
 "RelayTargetCrateGroupError" = "Failed to create the group.";
 "RelayTargetNoneTips" = "Select a contact or conversation";
@@ -450,8 +415,7 @@
 "AddGroup" = "Add Group";
 "SearchUserID" = "Search by user ID";
 "SearchGroupID" = "Search by group ID";
-"NoSelfSignature" = "No status";
-"MeSignaturePrefix" = "Status";
+
 "SelfSignatureFormat" = "Status: %@";
 "GroupProfileManage" = "Manage";
 "GroupManageShutupAllTips" = "When enabled, only group owner and admins can speak";
@@ -504,6 +468,8 @@
 "InputRecordTipsTitle" = "Swipe left to cancel or release to send";
 "InputRecordCancelTipsTitle" = "Release to cancel";
 "InputRecordRejectedInCall" = "Audio or video call is in progress, please try again later";
+"MessageInputGroupCallInProgress" = "There is already an ongoing call in this group";
+"GroupVideoCallAlreadyExists" = "A video call is already in progress in this group. You cannot start another call.";
 "InputRecordRejectedIsRecording" = "The current recording is not finished";
 "StickyonTop" = "Pin";
 "CancelStickonTop" = "Unpin";
@@ -524,8 +490,9 @@
 "Reference" = "Quote";
 "NotSupportThisMessage" = "[This message display is not currently supported]";
 "RepliesOriginMessageRevoke" = "Reply content has been revoked";
-"ReferenceOriginMessageRevoke" = "Quoted content has been revoked";
-"ReferenceOriginMessageDeleted" = "Quoted content has been deleted";
+"ReferenceOriginMessageRevoke" = "Original message recalled";
+"ReferenceOriginMessageDeleted" = "Original message deleted";
+"ReferenceOriginMessageNotFound" = "Quoted content unavailable";
 "QuoteSenderFormat" = "%@:";
 "AudioPlaybackStyleLoudspeaker" = "Loudspeaker";
 "AudioPlaybackStyleHandset" = "Handset";
@@ -540,7 +507,7 @@
 "TranslateDefaultTips" = "Translation powered by Tencent Cloud IM";
 "TranslateFailed" = "Unable to translate";
 "Hide" = "Hide";
-"TranslateMessage" = "Translate To";
+
 "TranslateLanguageNotSupport" = "Translation is not supported between current languages, please switch to another language.";
 "ConvertToText" = "To text";
 "ConvertToTextFailed" = "Unable to convert";
@@ -584,10 +551,10 @@
 "CreatGroupType_Public" = "Stranger Social group(Public）";
 "CreatGroupType_Meeting" = "Temporary Meeting group(Meeting）";
 "CreatGroupType_Community" = "Community(Community)";
-"CreatGroupType_Work_Desc" = "Friends work group (Work): Similar to ordinary WeChat groups, after creation, only friends who are already in the group can be invited to join the group, and there is no need for the approval of the invitee or the approval of the group owner.";
-"CreatGroupType_Public_Desc" = "Stranger social group (Public): Similar to QQ group, the group owner can designate the group administrator after creation. After the user searches for the group ID and initiates a group application, the group owner or administrator must approve it before joining the group.";
-"CreatGroupType_Meeting_Desc" = "Temporary meeting group (Meeting): After creation, you can enter and leave at will, and support viewing of messages before joining the group; it is suitable for audio and video conference scenarios, online education scenarios, and other scenarios that are combined with real-time audio and video products.";
-"CreatGroupType_Community_Desc" = "Community(Community): After creation, you can enter and leave at will, support up to 100,000 people, support historical message storage, and after users search for group ID and initiate a group application, they can join the group without administrator approval.";
+"CreatGroupType_Work_Desc" = "Similar to ordinary WeChat groups, after creation, only friends who are already in the group can be invited to join the group, and there is no need for the approval of the invitee or the approval of the group owner.";
+"CreatGroupType_Public_Desc" = "Similar to QQ group, the group owner can designate the group administrator after creation. After the user searches for the group ID and initiates a group application, the group owner or administrator must approve it before joining the group.";
+"CreatGroupType_Meeting_Desc" = "After creation, you can enter and leave at will, and support viewing of messages before joining the group; it is suitable for audio and video conference scenarios, online education scenarios, and other scenarios that are combined with real-time audio and video products.";
+"CreatGroupType_Community_Desc" = "After creation, you can enter and leave at will, support up to 100,000 people, support historical message storage, and after users search for group ID and initiate a group application, they can join the group without administrator approval.";
 "CreatGroupType_See_Doc" = "See Product Documentation";
 "CreatGroupType_Desc_Highlight" = "product documentation";
 "CreatGroupType_See_Doc_Simple" = "See product documentation";
@@ -803,7 +770,7 @@
 "PleaseEnterVerificationInfo" = "Please enter verification info";
 "FriendRemarkSetting" = "Friend Remark Setting";
 "PleaseEnterRemarkName" = "Please enter remark name";
-"Sending" = "Sending...";
+
 "ApplyJoinGroup" = "Apply to Join Group";
 "Joining" = "Joining...";
 "GroupID" = "Group ID";
@@ -827,7 +794,7 @@
 "SendMessage" = "Send a message or hold to talk...";
 "SendMessageTextOnly" = "Send a message...";
 "EmptyContent" = "No content";
-"ClearAllUnreadSuccess" = "All unread messages cleared";
+
 "AudioDownloadFailed" = "Failed to download voice message";
 "UnknownFile" = "Unknown file";
 "FileDownloadFailed" = "Failed to download file";
@@ -837,31 +804,11 @@
 "VideoMessageBodyEmpty" = "Video message body is empty";
 "MessageListLoadFailed" = "Failed to load message list";
 "TabChats" = "Messages";
-"TabCalls" = "Calls";
-"TabContacts" = "Contacts";
-"TabSettings" = "Me";
-"AppTitle" = "Chat";
-"AppSubtitle" = "Start your chat journey easily";
-"EnterUserID" = "Enter User ID";
-"LoginFailed" = "Login failed";
-"InvalidSDKAppID" = "Invalid SDK App ID";
-"LoginConfigGuide" = "Please check whether SDKAPPID and SECRETKEY in GenerateTestUserSig.swift are configured correctly. Refer to: Tencent Cloud Documentation > Instant Messaging > Demo Zone > Quick Start > Mobile > iOS (UIKit).";
-"ViewDocument" = "View Document";
-"ColorRed" = "Red";
-"ColorOrange" = "Orange";
-"ColorYellow" = "Yellow";
-"ColorGreen" = "Green";
-"ColorBlue" = "Blue";
-"ColorPurple" = "Purple";
-"CustomTheme" = "Custom";
+
 "GetC2CSettingInfoFailed" = "Failed to get C2C setting information";
 "GetGroupSettingInfoFailed" = "Failed to get group setting information";
 "VoiceSendMessageDesc" = "Swipe up to cancel or Release to send";
 "VoiceSendMessageCancelDesc" = "Release to cancel";
-"MessageReadReceipt" = "Message Read Receipt";
-"MessageReadReceiptEnabledDesc" = "If disabled, the message read status is hidden for all your messages and for all the messages sent by members in a chat.";
-"MessageReadReceiptDisabledDesc" = "If enabled, the message read status is displayed for all your messages and for all the messages sent by members in a chat.";
-"Style" = "Appearance";
 
 "MentionSelectMember" = "Select Member";
 "MentionAll" = "All";
@@ -873,32 +820,7 @@
 "voice_message_voice_xiaomei" = "Xiaomei (Female)";
 "voice_message_voice_xiaoxin" = "Xiaoxin (Female)";
 "voice_message_voice_xiaoyue" = "Xiaoyue (Female)";
-"VoiceMessageSettings" = "Voice Message Settings";
-"VoiceClone" = "Voice Clone";
-"VoiceSelect" = "Voice Selection";
-"VoiceCloneTip" = "Record a 10-18 second voice clip to clone your exclusive voice.";
-"VoiceCloneReadingTitle" = "Suggested text to read:";
-"VoiceCloneSample" = "Hello everyone, I am your exclusive voice assistant, glad to be at your service. The weather is really nice today, hope you have a pleasant mood.";
-"VoiceCloneAuthTip" = "Creating a voice requires capturing your human voice audio. This sensitive information is only used for the current feature. If you do not agree to the authorization, you may not be able to use voice cloning. Recording implies consent to the authorization.";
-"VoiceCloneNameHint" = "Enter a voice name (optional)";
-"VoiceCloneDefaultName" = "My Voice";
-"VoiceCloneSubmit" = "Submit Clone";
-"VoiceCloneStart" = "Tap to start recording";
-"VoiceCloneStop" = "Tap to stop recording";
-"VoiceCloneDone" = "Recording complete";
-"VoiceCloneTooShortMessage" = "Please record at least 3 seconds";
-"VoiceClonePermissionDenied" = "Microphone permission is required to record.";
-"VoiceCloneRecordFailed" = "Recording failed";
-"VoiceCloneEmptyRecord" = "Please record a voice clip first";
-"VoiceCloneSuccessTitle" = "Clone Succeeded";
-"VoiceCloneSuccessMessage" = "Your exclusive voice has been created successfully!";
-"VoiceCloneFailed" = "Voice clone failed";
-"VoiceDefaultGroup" = "Default Voices";
-"VoiceCustomGroup" = "Custom Voices";
-"VoiceCustomEmpty" = "No custom voices yet";
-"VoiceCustomBadge" = "Custom";
-"VoiceDelete" = "Delete";
-"VoiceDeleteFailed" = "Delete failed";
+
 "VoiceListenFromHere" = "Listen";
 "VoiceListenSelfSpeaker" = "I";
 "VoiceListenSaysFormat" = "\"%1$@ said: \"";
@@ -908,6 +830,7 @@
 "VoiceListenSentMergedFormat" = "%@ sent: %@";
 "message_input_cancel" = "Cancel";
 "message_input_transcribe_to_text" = "To text";
+"message_input_transcribe_glyph" = "Aa";
 "message_input_realtime_transcribing" = "Listening…";
 "message_input_release_send_hint" = "Release to send";
 "message_input_slide_transcribe_hint" = "Slide to transcribe";
@@ -930,22 +853,6 @@
 "GroupChatInfoTitle" = "Group Info";
 "CreateGroupTitle" = "New Group";
 "ConfirmSelectionFormat" = "Confirm(%zd)";
-"AboutTencentIM" = "About Tencent Cloud IM";
-"AboutSDKVersion" = "SDK Version";
-"AboutContactUs" = "Contact us";
-"AboutPrivacyRegulations" = "Privacy Policy";
-"AboutUserAgreement" = "User Agreement";
-"AboutDisclaimer" = "Disclaimer";
-"AboutPersonalInformationCollectionList" = "Personal Information Collected";
-"About3PartySharingList" = "Information Shared with Third Parties";
-"AboutCloseAccount" = "Cancel Account";
-"AboutCloseAccountDescribe" = "After canceling this account, you will be unable to use it, and related data will be permanently deleted. Current account:%@";
-"AboutCloseAccountAlterMsg" = "Are you sure you want to cancel this account?";
-"AboutCloseAccountAlterAction" = "Confirm";
-"AboutCloseAccountNoToken" = "Cancellation failed. No token or mobile number associated with the current account is detected. Please log in with your mobile number.";
-"AboutCloseAccountSuccessful" = "Account cancelled successfully";
-"AboutCloseAccountFailedWithError" = "Failed to cancel the account\nerrorCode: %ld, errorMsg: %@";
-"AboutDisclaimerText" = "Tencent Cloud Chat APP (\"this product\") is a test product provided by Tencent Cloud, and Tencent Cloud enjoys the copyright and ownership of this product. This product is only used for functional experience and must not be used for any commercial purposes. In order to comply with the regulatory requirements of relevant departments, any pornography, abusive, violent, and politically related content is strictly prohibited during use.";
 
 "ConfigGroupNameLabel" = "Group";
 "ConfigGroupIDLabel" = "Group ID";
@@ -953,68 +860,32 @@
 "ConfigSelectGroupTypeTitle" = "Select group type";
 "ConfigGroupNameSuffix" = "and %zd others";"ConfigGroupNameSeparator" = ", ";
 
-"ChatSecurityWarning" = "Do not easily believe in remittance, winning prizes, and other information. Be cautious when dealing with unknown phone calls to avoid being deceived. Please report any suspicious situations in a timely manner.";
-"ChatSecurityWarningReport" = "Report here";
-
-"DemoChatCustomMessageMenuTitle" = "Custom Message";
-"DemoChatCustomMessageContent" = "Welcome to the Cloud Communication IM family!";
-"DemoChatCustomMessageViewDetails" = "View Details";
-
 "Reaction" = "React";
 "ReactionRecentUsed" = "Recently Used";
 "ReactionAllEmojis" = "All";
-"LoginHeroTitle" = "Tencent Cloud Chat";
-"LoginHeroSubtitle" = "Welcome to use this APP to experience Tencent Cloud Chat products and services";
-"LoginCountryOrRegionLabel" = "Country/Region";
-"LoginChineseMainland" = "Chinese Mainland";
-"LoginPhoneNumberLabel" = "Mobile Number";
-"LoginInputPhoneHint" = "Enter phone number";
-"LoginVerificationCodeLabel" = "Verification Code";
-"LoginInputVerificationHint" = "Enter code";
-"LoginGetVerificationCode" = "Get Code";
-"LoginResendSeconds" = "%ds";
-"LoginInputPhone" = "Please enter phone number";
-"LoginInputPhoneCode" = "Please enter phone number and code";
-"LoginSendVerifyCode" = "Verification code sent";
-"LoginSwitchLocal" = "Developer Login";
-"LoginOfficialWebsite" = "Visit Us";
-"LoginNetworkError" = "Network error, please try again";
-"LoginFailedWithDesc" = "Login failed: %@";
-"LoginOpenBrowserFailed" = "No app found to open the link";
-"LoginPrivacyAgree" = "Agree and Continue";
-"LoginPrivacyRefuse" = "Disagree and Exit";
-"LoginUserAgreement" = "\"User Agreement\"";
-"LoginPrivacyPolicySummary" = "\"Summary of Privacy Policy\"";
-"LoginPrivacyPolicy" = "\"Privacy Policy\"";
-"LoginSelfInfoCollection" = "\"Personal Information Collected\"";
-"LoginThirdPartShared" = "\"Information Shared with Third Parties\"";
-"LoginPrivacyDialogTips" = "Welcome to Tencent Cloud Instant Messaging. To protect your personal information, we have updated the \"Privacy Policy\", involving improving the specific contents and purposes of collecting user information, and adding third-party SDKs.\n\n Please carefully read the \"User Agreement\",\"Summary of Privacy Policy\",\"Privacy Policy\",\"Personal Information Collected\" and \"Information Shared with Third Parties\", and tap Agree and Continue to use our products and services if you agree to them.";
+
 "ConversationDeleteChatConfirmTitle" = "Delete this chat?";
-"LoginVerificationCodeError" = "Incorrect verification code. Please try again.";
-"TabCalls" = "Calls";
-"SettingsShowCalls" = "Show Recent Calls";
-"DemoWelcomeMessage" = "Welcome to Chat Demo! Send a message to try out the basic chat.\nTo add friends, go to the Contacts page and tap the plus button.\nTo make audio or video calls, tap the plus button below -> Voice Call/Video Call.";
-"DemoCustomerServiceSummary" = "[AI Customer Service]";
+
 "VideoTranscoding" = "Compressing video...";
-"DemoTabAI" = "AI";
-"DemoAIPageTitle" = "AI Assistant";
-"DemoAISelectAgent" = "Select assistant";
-"DemoAIAgentsEmpty" = "No assistants available";
-"DemoAICallButton" = "Voice call";
-"DemoAICallModeFree" = "Free talk";
-"DemoAICallListening" = "Listening...";
-"DemoAICallThinking" = "Thinking...";
-"DemoAICallSpeaking" = "You can keep speaking";
-"DemoAICallMuted" = "Muted";
-"DemoAICallDisclaimer" = "Content generated by AI";
-"DemoAICallPermissionDenied" = "Microphone permission is required for voice chat";
-"DemoAICallStartFailed" = "Failed to start voice recognition, please try again";
-"DemoAICallStartFailedRetry" = "Connection failed, tap the mic to retry";
-"DemoAICallSendFailed" = "Failed to send, please try again";
-"DemoAICallReplyTimeout" = "The assistant did not respond, please try again";
-"DemoAICallAudioUnavailable" = "Microphone is unavailable";
-"DemoAICallPlaybackUnavailable" = "Audio playback is unavailable, replies will be shown as text";
-"DemoAICallHangup" = "End call";
+
+"AIPageTitle" = "AI Assistant";
+"AISelectAgent" = "Select assistant";
+"AIAgentsEmpty" = "No assistants available";
+"AICallButton" = "Voice call";
+"AICallModeFree" = "Free talk";
+"AICallListening" = "Listening...";
+"AICallThinking" = "Thinking...";
+"AICallSpeaking" = "You can keep speaking";
+"AICallMuted" = "Muted";
+"AICallDisclaimer" = "Content generated by AI";
+"AICallPermissionDenied" = "Microphone permission is required for voice chat";
+"AICallStartFailed" = "Failed to start voice recognition, please try again";
+"AICallStartFailedRetry" = "Connection failed, tap the mic to retry";
+"AICallSendFailed" = "Failed to send, please try again";
+"AICallReplyTimeout" = "The assistant did not respond, please try again";
+"AICallAudioUnavailable" = "Microphone is unavailable";
+"AICallPlaybackUnavailable" = "Audio playback is unavailable, replies will be shown as text";
+"AICallHangup" = "End call";
 
 // Video recorder
 "aspect" = "Aspect";
@@ -1024,3 +895,65 @@
 "record_mode_photo_tip" = "Click to take a photo";
 "record_mode_video_tip" = "Long press to record";
 "send" = "Send";
+"AICallVoiceprintEnrolled" = "I've learned your voice and will only respond to you from now on";
+"AICallAsrUnavailableTitle" = "Speech recognition unavailable";
+"AICallAsrUnavailableContent" = "This app's speech recognition package has run out or is not enabled, so voice calls are temporarily unavailable.";
+"AICallAsrUnavailableExit" = "End call";
+
+"AITransferToHuman" = "Transfer to agent";
+"AICallTrySaying" = "Try saying: \"%@\"";
+"AICallDuration" = "In call %@";
+"AICallConnecting" = "Connecting…";
+"AICallLabelMute" = "Mute";
+"AICallLabelUnmute" = "Unmute";
+"AICallLabelSubtitle" = "Subtitles";
+
+"MessageReadCountFormat" = "%d read";
+
+"ChatMeetingBusy" = "A call or meeting is active. End it before starting another.";
+"ChatMeetingChecking" = "Checking meeting…";
+"ChatMeetingConfirmDescription" = "A meeting invitation will also be sent to this chat";
+"ChatMeetingStarting" = "Starting…";
+"ChatMeetingStartFailed" = "Unable to create the meeting. Please start again.";
+"ChatMeetingCountFormat" = "%d in the meeting";
+"ChatMeetingCountUnavailable" = "Participant count unavailable";
+"ChatMeetingEnded" = "Meeting ended";
+"ChatMeetingEndedFormat" = "%@ has ended";
+"ChatMeetingInvalid" = "Invalid meeting invitation";
+"ChatMeetingInvitationFailed" = "Invitation could not be sent";
+"ChatMeetingInvite" = "Invite";
+"ChatMeetingJoin" = "Enter meeting";
+"ChatMeetingCallIncoming" = "You have a meeting invitation";
+"ChatMeetingCallInviterFormat" = "%@ invited you to a meeting";
+"ChatMeetingCallHostFormat" = "Host: %@";
+"ChatMeetingCallSlide" = "Slide to join";
+"ChatMeetingCallDecline" = "Not now";
+"ChatMeetingJoined" = "Joined";
+"ChatMeetingJoining" = "Joining…";
+"ChatMeetingLimitFormat" = "Invite up to %d people at a time. You can invite more later.";
+"ChatMeetingLoadMore" = "Load more / retry";
+"ChatMeetingLoginRequired" = "Sign in to use meetings";
+"ChatMeetingLoginInfoLoading" = "Your sign-in details are loading. Please try again shortly.";
+"ChatMeetingMeeting" = "Meeting";
+"ChatMeetingMeetingCreated" = "Your meeting has not started. Retry sending the invitation, or cancel.";
+"ChatMeetingPartialFailureFormat" = "%d invitations failed. Please retry.";
+"ChatMeetingQueryFailed" = "Unable to check status. Try again.";
+"ChatMeetingQuickStart" = "Quick meeting";
+"ChatMeetingRetry" = "Retry";
+"ChatMeetingReturn" = "Return to meeting";
+"ChatMeetingRunning" = "In progress";
+"ChatMeetingSearchLoaded" = "Search loaded members or contacts";
+"ChatMeetingSelectParticipants" = "Select participants";
+"ChatMeetingGroupPeople" = "Group members";
+"ChatMeetingOtherContacts" = "Other contacts";
+"ChatMeetingSearchParticipants" = "Search participants";
+"ChatMeetingRecentContacts" = "Recent contacts";
+"ChatMeetingSelectAllFormat" = "Select all (%d)";
+"ChatMeetingSelectAllLoadedFormat" = "Select loaded (%d)";
+"ChatMeetingConfirmSelectionFormat" = "Confirm (%d)";
+"ChatMeetingEmptyParticipants" = "No members or contacts to display";
+"ChatMeetingSending" = "Sending";
+"ChatMeetingStart" = "Start a quick meeting";
+"ChatMeetingStillInMeeting" = "You are still in the meeting. Return and try leaving again.";
+"ChatMeetingTitleFormat" = "%@'s quick meeting";
+"ChatMeetingWaiting" = "Waiting for participants";

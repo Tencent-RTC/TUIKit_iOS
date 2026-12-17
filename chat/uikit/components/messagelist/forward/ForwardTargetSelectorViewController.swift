@@ -5,9 +5,9 @@ import Combine
 import AtomicXCore
 
 final class ForwardTargetSelectorViewController: UIViewController {
-    private static let conversationRowHeight: CGFloat = 60
+    private static let conversationRowHeight: CGFloat = 64
 
-    private static let topBarHeight: CGFloat = 56
+    private static let topBarHeight = MetricsScheme.navBarH
 
     private static let contactEntryHeight: CGFloat = 56
 
@@ -74,7 +74,7 @@ final class ForwardTargetSelectorViewController: UIViewController {
 
     private func setupUI() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = colors.bgColorBottomBar
 
         view.addSubview(topBar)
         view.addSubview(contactEntry)
@@ -109,7 +109,7 @@ final class ForwardTargetSelectorViewController: UIViewController {
             make.leading.trailing.equalToSuperview()
             make.bottom.equalTo(bottomBar.snp.top)
         }
-        tableView.backgroundColor = colors.bgColorOperate
+        tableView.backgroundColor = colors.listColorDefault
 
         bottomBar.onConfirm = { [weak self] in
             guard let self = self else { return }
@@ -189,12 +189,12 @@ final class ForwardTargetSelectorViewController: UIViewController {
     private func buildTopBar() -> UIView {
         let colors = TUIChatKitTheme.colors
         let bar = UIView()
-        bar.backgroundColor = colors.bgColorOperate
+        bar.backgroundColor = colors.bgColorBottomBar
 
         let cancelButton = UIButton(type: .system)
         cancelButton.setTitle(LocalizedChatString("Cancel"), for: .normal)
-        cancelButton.setTitleColor(colors.textColorLink, for: .normal)
-        cancelButton.titleLabel?.font = FontScheme.caption1Regular
+        cancelButton.setTitleColor(colors.textColorPrimary, for: .normal)
+        cancelButton.titleLabel?.font = FontScheme.fontBody
         cancelButton.addTarget(self, action: #selector(handleCancelTapped), for: .touchUpInside)
         bar.addSubview(cancelButton)
         cancelButton.snp.makeConstraints { make in
@@ -203,8 +203,8 @@ final class ForwardTargetSelectorViewController: UIViewController {
         }
 
         let titleLabel = UILabel()
-        titleLabel.text = LocalizedChatString("Forward")
-        titleLabel.font = FontScheme.caption1Bold
+        titleLabel.text = LocalizedChatString("RelayTargetSelectConversation")
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
         bar.addSubview(titleLabel)
@@ -218,13 +218,13 @@ final class ForwardTargetSelectorViewController: UIViewController {
     private func buildContactEntry() -> UIView {
         let colors = TUIChatKitTheme.colors
         let container = UIView()
-        container.backgroundColor = colors.bgColorOperate
+        container.backgroundColor = colors.listColorDefault
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(handleContactEntryTapped))
         container.addGestureRecognizer(tapGesture)
 
         let titleLabel = UILabel()
         titleLabel.text = LocalizedChatString("RelayTargetSelectFromContacts")
-        titleLabel.font = FontScheme.caption1Regular
+        titleLabel.font = FontScheme.fontBody
         titleLabel.textColor = colors.textColorPrimary
         container.addSubview(titleLabel)
         titleLabel.snp.makeConstraints { make in
@@ -233,8 +233,9 @@ final class ForwardTargetSelectorViewController: UIViewController {
         }
 
         let arrowImage = UIImageView()
-        arrowImage.image = UIImage(systemName: "chevron.right")?.withRenderingMode(.alwaysTemplate)
-        arrowImage.tintColor = colors.textColorSecondary
+        arrowImage.image = AtomicXChatResources.image(named: "forward_entry_arrow")?
+            .withRenderingMode(.alwaysTemplate).imageFlippedForRightToLeftLayoutDirection()
+        arrowImage.tintColor = colors.textColorTertiary
         arrowImage.contentMode = .scaleAspectFit
         container.addSubview(arrowImage)
         arrowImage.snp.makeConstraints { make in
@@ -250,11 +251,11 @@ final class ForwardTargetSelectorViewController: UIViewController {
         let colors = TUIChatKitTheme.colors
         let label = UILabel()
         label.text = LocalizedChatString("RelayRecentMessages")
-        label.font = FontScheme.caption3Regular
+        label.font = FontScheme.fontSummary
         label.textColor = colors.textColorSecondary
-        label.backgroundColor = colors.bgColorInput
+        label.backgroundColor = colors.bgColorBottomBar
         let container = UIView()
-        container.backgroundColor = colors.bgColorInput
+        container.backgroundColor = colors.bgColorBottomBar
         container.addSubview(label)
         label.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(Self.contentHorizontalInset)

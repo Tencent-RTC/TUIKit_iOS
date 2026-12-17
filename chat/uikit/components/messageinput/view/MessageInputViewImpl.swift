@@ -50,7 +50,7 @@ final class MessageInputViewImpl: UIView {
 
     private let topDivider = UIView()
 
-    private let inputRow = UIView()
+    private let inputRow = TouchTargetContainerView()
 
     private let audioButton = MessageInputAppearanceButton(type: .system)
 
@@ -64,7 +64,6 @@ final class MessageInputViewImpl: UIView {
 
     private let moreButton = MessageInputAppearanceButton(type: .system)
 
-    private let moreButtonRedDot = UIView()
 
     private let sendButton = MessageInputAppearanceButton(type: .system)
 
@@ -92,12 +91,14 @@ final class MessageInputViewImpl: UIView {
 
     private var didAttachEmojiPicker = false
 
+    private var hasOngoingGroupCall = false
+    private var groupCallStatusObserver: GroupCallStatusObserver?
+    private var isCheckingGroupCall = false
+    private var overlayWindowFrameObservers: [ObjectIdentifier: NSKeyValueObservation] = [:]
+
     private lazy var morePanel: MessageInputMorePanel = {
-        let panel = MessageInputMorePanel(config: viewModel.config)
+        let panel = MessageInputMorePanel(config: viewModel.config, conversationID: viewModel.conversationID)
         panel.delegate = self
-        panel.onRedDotDismissed = { [weak self] in
-            self?.updateMoreButtonRedDotVisibility()
-        }
         return panel
     }()
 
@@ -161,21 +162,22 @@ final class MessageInputViewImpl: UIView {
 
     private static let emojiPanelHeight: CGFloat = 280
 
-    private static let morePanelHeight: CGFloat = 242
+    private static let morePanelHeight: CGFloat = 250
 
-    private static let quotePreviewBarHeight: CGFloat = 48
-
-    private static let inputRowVerticalPadding: CGFloat = 11
+    private static let inputRowVerticalPadding = CGFloat(SpacingScheme.smallSpacing)
 
     private static let topDividerHeight: CGFloat = 0.5
 
-    private static let defaultInputContainerHeight: CGFloat = 34
+    private static let defaultInputContainerHeight = MetricsScheme.inputFieldMinH
 
     private static let inputRowHorizontalInset: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let inputRowButtonSize: CGFloat = 28
+    private static let inputRowButtonSize = MetricsScheme.inputIconSize
 
-    private static let redDotSize: CGFloat = 8
+    private static let sendButtonHeight: CGFloat = 32
+
+    private static let sendButtonHorizontalPadding: CGFloat = 10
+
 
     private static let textViewHorizontalInset: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
@@ -183,9 +185,9 @@ final class MessageInputViewImpl: UIView {
 
     private static let voiceLongPressMinimumDuration: TimeInterval = 0.2
 
-    private static let inputContainerCornerRadius: CGFloat = CGFloat(RadiusScheme.tipsRadius)
+    private static let inputContainerCornerRadius = MetricsScheme.inputFieldRadius
 
-    private static let sendButtonCornerRadius: CGFloat = 14
+    private static let sendButtonCornerRadius = MetricsScheme.smallButtonRadius
 
     private static let sendButtonIconPointSize: CGFloat = 14
 
@@ -238,6 +240,7 @@ final class MessageInputViewImpl: UIView {
         setupViewStyle()
         bindChatbotState()
         bindPeerTyping()
+        observeGroupCallStatus()
     }
 
     required init?(coder: NSCoder) {
@@ -247,6 +250,8 @@ final class MessageInputViewImpl: UIView {
     // MARK: - Four-Step Lifecycle
 
     deinit {
+        clearOverlayWindowObservers()
+        groupCallStatusObserver?.invalidate()
         typingController?.invalidate()
         createdMediaCoordinator?.cancelVoiceRecording()
         NotificationCenter.default.removeObserver(self)
@@ -272,11 +277,13 @@ final class MessageInputViewImpl: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil {
+            syncOverlayWindowObservers()
             if !didLoadDraft {
                 didLoadDraft = true
                 loadDraft()
             }
         } else {
+            clearOverlayWindowObservers()
             cancelVoiceRecording()
             saveDraftImmediately()
         }
@@ -304,9 +311,9 @@ final class MessageInputViewImpl: UIView {
             inputRow.addSubview(emojiButton)
         }
         inputRow.addSubview(moreButton)
-        moreButton.addSubview(moreButtonRedDot)
         inputRow.addSubview(sendButton)
         inputRow.addSubview(chatbotStopButton)
+        inputRow.controls = [audioButton, emojiButton, moreButton, sendButton, chatbotStopButton]
         addSubview(bottomContainer)
         bottomContainer.addSubview(emojiPanelContainer)
         bottomContainer.addSubview(morePanelContainer)
@@ -343,10 +350,6 @@ final class MessageInputViewImpl: UIView {
             leftInset = Self.inputRowHorizontalInset
         }
 
-        moreButtonRedDot.snp.makeConstraints { make in
-            make.top.trailing.equalToSuperview()
-            make.width.height.equalTo(Self.redDotSize)
-        }
         layoutActionButtons(showSend: false, showMore: config._isShowMore, showStop: false)
         var rightAnchor = moreButton.snp.leading
         var rightInset: CGFloat = -Self.inputRowHorizontalInset
@@ -370,6 +373,8 @@ final class MessageInputViewImpl: UIView {
             make.bottom.equalToSuperview().offset(-Self.inputRowVerticalPadding)
             inputContainerHeightConstraint = make.height.equalTo(Self.defaultInputContainerHeight).constraint
         }
+
+        quotePreviewBar.alignCardHorizontally(to: inputContainer)
 
         messageTextView.snp.makeConstraints { make in
             let padding = MessageInputAppearanceApplier.padding(config._appearance?.field?.horizontalPadding, fallback: Self.textViewHorizontalInset)
@@ -500,6 +505,20 @@ final class MessageInputViewImpl: UIView {
             object: nil
         )
 
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleWindowDidBecomeVisible(_:)),
+            name: UIWindow.didBecomeVisibleNotification,
+            object: nil
+        )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleWindowDidBecomeHidden(_:)),
+            name: UIWindow.didBecomeHiddenNotification,
+            object: nil
+        )
+
         quotePreviewBar.onClose = { [weak self] in
             self?.clearQuote()
         }
@@ -510,20 +529,20 @@ final class MessageInputViewImpl: UIView {
         setContentCompressionResistancePriority(.required, for: .vertical)
 
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.bgColorBottomBar
         topDivider.backgroundColor = colors.strokeColorPrimary
-        inputRow.backgroundColor = colors.bgColorOperate
+        inputRow.backgroundColor = colors.bgColorBottomBar
 
         inputContainer.backgroundColor = colors.bgColorInput
         inputContainer.layer.cornerRadius = Self.inputContainerCornerRadius
         inputContainer.layer.masksToBounds = true
 
-        bottomContainer.backgroundColor = colors.bgColorOperate
+        bottomContainer.backgroundColor = colors.bgColorBottomBar
         bottomContainer.clipsToBounds = true
-        emojiPanelContainer.backgroundColor = colors.bgColorOperate
+        emojiPanelContainer.backgroundColor = colors.bgColorEmojiPanel
         emojiPanelContainer.clipsToBounds = true
         emojiPanelContainer.isHidden = true
-        morePanelContainer.backgroundColor = colors.bgColorOperate
+        morePanelContainer.backgroundColor = colors.bgColorBottomBar
         morePanelContainer.clipsToBounds = true
         morePanelContainer.isHidden = true
 
@@ -535,13 +554,6 @@ final class MessageInputViewImpl: UIView {
         configureVoiceLabel()
         sendButton.isHidden = true
 
-        moreButtonRedDot.backgroundColor = colors.textColorError
-        moreButtonRedDot.layer.cornerRadius = Self.redDotSize / 2
-        moreButtonRedDot.isUserInteractionEnabled = false
-        moreButtonRedDot.isHidden = true
-        if config._isShowMore {
-            updateMoreButtonRedDotVisibility()
-        }
 
         chatbotStopButton.backgroundColor = colors.buttonColorPrimaryDefault
         chatbotStopButton.layer.cornerRadius = Self.sendButtonCornerRadius
@@ -559,7 +571,7 @@ final class MessageInputViewImpl: UIView {
     private func applyInputAppearance() {
         let appearance = config._appearance
         let colors = TUIChatKitTheme.colors
-        MessageInputAppearanceApplier.apply(fill: appearance?.fill, to: self, defaultColor: colors.bgColorOperate)
+        MessageInputAppearanceApplier.apply(fill: appearance?.fill, to: self, defaultColor: colors.bgColorBottomBar)
         inputRow.backgroundColor = .clear
         topDivider.isHidden = appearance?.showTopDivider == false
         topDivider.snp.updateConstraints { make in
@@ -593,17 +605,34 @@ final class MessageInputViewImpl: UIView {
         ]
         for (button, style, active, imageName) in buttons {
             MessageInputAppearanceApplier.applyButton(button, appearance: style, active: active,
-                defaultImage: AtomicXChatResources.image(named: imageName), defaultTint: colors.textColorSecondary,
+                defaultImage: AtomicXChatResources.image(named: imageName), defaultTint: colors.textColorPrimary,
                 defaultFill: .clear, defaultCornerRadius: 0,
                 size: MessageInputAppearanceApplier.buttonSize(style, fallback: Self.inputRowButtonSize))
         }
-        let defaultImage = UIImage(systemName: "arrow.up")?
-            .withConfiguration(UIImage.SymbolConfiguration(pointSize: Self.sendButtonIconPointSize, weight: .bold))
-        MessageInputAppearanceApplier.applyButton(sendButton, appearance: appearance?.sendButton, active: false,
-            defaultImage: defaultImage, defaultTint: colors.textColorButton, defaultFill: colors.buttonColorPrimaryDefault,
+        MessageInputAppearanceApplier.applyButton(sendButton, appearance: resolvedSendButtonAppearance, active: false,
+            defaultImage: nil, defaultTint: colors.textColorButton, defaultFill: colors.buttonColorPrimaryDefault,
             defaultCornerRadius: Self.sendButtonCornerRadius,
-            size: MessageInputAppearanceApplier.buttonSize(appearance?.sendButton, fallback: Self.inputRowButtonSize, supportsTitle: true),
+            size: MessageInputAppearanceApplier.buttonSize(resolvedSendButtonAppearance, fallback: Self.inputRowButtonSize, supportsTitle: true, titleFont: defaultSendButtonFont),
             supportsTitle: true)
+        if appearance?.sendButton == nil {
+            sendButton.titleLabel?.font = FontScheme.fontAction.withWeight(.semibold)
+        }
+    }
+
+    private var defaultSendButtonFont: UIFont? {
+        config._appearance?.sendButton == nil ? FontScheme.fontAction.withWeight(.semibold) : nil
+    }
+
+    // Default send button is the design's green "发送" pill (02-03 #269:76); a configured appearance wins.
+    private var resolvedSendButtonAppearance: MessageInputButtonAppearance {
+        if let custom = config._appearance?.sendButton { return custom }
+        return MessageInputButtonAppearance(
+            height: Self.sendButtonHeight,
+            cornerRadius: Self.sendButtonCornerRadius,
+            title: LocalizedChatString("Send").uppercased(),
+            titleSize: FontScheme.fontAction.pointSize,
+            horizontalPadding: Self.sendButtonHorizontalPadding
+        )
     }
 
     override func layoutSubviews() {
@@ -613,14 +642,9 @@ final class MessageInputViewImpl: UIView {
         }
         MessageInputAppearanceApplier.update(self)
         MessageInputAppearanceApplier.update(inputContainer)
+        syncQuoteBarHeightForCurrentWidth()
     }
 
-    /// Mirrors the panel's remaining dots onto the more button. Reading
-    /// `morePanel` here also builds its actions up front, which is what lets the
-    /// button carry a dot before the panel has ever been opened.
-    private func updateMoreButtonRedDotVisibility() {
-        moreButtonRedDot.isHidden = !morePanel.hasVisibleRedDot
-    }
 
     /// 订阅机器人回复状态：流式输出期间把发送/更多键换成停止键，对齐 Android bindChatbotState。
     ///
@@ -642,7 +666,7 @@ final class MessageInputViewImpl: UIView {
     private func configureIconButton(_ button: UIButton, imageName: String) {
         let image = AtomicXChatResources.image(named: imageName)?.withRenderingMode(.alwaysTemplate)
         button.setImage(image, for: .normal)
-        button.tintColor = TUIChatKitTheme.colors.textColorSecondary
+        button.tintColor = TUIChatKitTheme.colors.textColorPrimary
         button.imageView?.contentMode = .scaleAspectFit
     }
 
@@ -651,17 +675,15 @@ final class MessageInputViewImpl: UIView {
         sendButton.backgroundColor = colors.buttonColorPrimaryDefault
         sendButton.layer.cornerRadius = Self.sendButtonCornerRadius
         sendButton.layer.masksToBounds = true
-        let arrowImage = UIImage(systemName: "arrow.up")?
-            .withConfiguration(UIImage.SymbolConfiguration(pointSize: Self.sendButtonIconPointSize, weight: .bold))
-            .withRenderingMode(.alwaysTemplate)
-        sendButton.setImage(arrowImage, for: .normal)
+        sendButton.setTitle(LocalizedChatString("Send").uppercased(), for: .normal)
+        sendButton.setTitleColor(colors.textColorButton, for: .normal)
         sendButton.tintColor = colors.textColorButton
     }
 
     private func configureVoiceLabel() {
         let colors = TUIChatKitTheme.colors
         voiceLabel.text = LocalizedChatString("InputHoldToTalk")
-        voiceLabel.font = FontScheme.caption1Regular
+        voiceLabel.font = FontScheme.fontSubBody.withWeight(.semibold)
         voiceLabel.textAlignment = .center
         voiceLabel.textColor = colors.textColorPrimary
         voiceLabel.backgroundColor = .clear
@@ -702,7 +724,7 @@ final class MessageInputViewImpl: UIView {
         )
         let attributed = EmojiManager.shared.createAttributedStringWithTextAndStyle(
             text: mentionText,
-            withFont: FontScheme.caption1Regular,
+            withFont: FontScheme.fontBody,
             textColor: TUIChatKitTheme.colors.textColorPrimary
         )
         mentionList.append(mention)
@@ -740,7 +762,7 @@ final class MessageInputViewImpl: UIView {
 
         let newAttributedString = EmojiManager.shared.createAttributedStringWithTextAndStyle(
             text: currentText,
-            withFont: FontScheme.caption1Regular,
+            withFont: FontScheme.fontBody,
             textColor: TUIChatKitTheme.colors.textColorPrimary
         )
         messageTextView.setContent(newAttributedString)
@@ -748,7 +770,9 @@ final class MessageInputViewImpl: UIView {
 
     private func sendText() {
         let text = messageTextView.extractSendText()
-        guard !text.isEmpty else { return }
+        // 只有空白/换行时不能发：iOS 的 TextView 允许只敲换行，text 不为空但内容全是空白。
+        // 判断用 trim 后的结果，真正发出去的仍是原始输入（尾部换行保留）。
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         // 有可打断的流式回复在跑时拦住发送，对齐 Android canSend 门控
         guard chatbotController?.canInterrupt != true else { return }
 
@@ -843,7 +867,8 @@ final class MessageInputViewImpl: UIView {
 
     private func focusKeyboardAfterTransition() {
         let focus = { [weak self] in
-            _ = self?.messageTextView.becomeFirstResponder()
+            guard let self, self.window != nil, !self.isObscuredByOverlayWindow() else { return }
+            _ = self.messageTextView.becomeFirstResponder()
         }
         guard let coordinator = findViewController()?.transitionCoordinator else {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.draftKeyboardFocusDelay, execute: focus)
@@ -911,6 +936,7 @@ final class MessageInputViewImpl: UIView {
             switchToTextMode()
         }
         attachMorePanelIfNeeded()
+        groupCallStatusObserver?.refresh()
 
         hideEmojiPanel(silent: true)
 
@@ -995,7 +1021,7 @@ final class MessageInputViewImpl: UIView {
     }
 
     private func layoutActionButtons(showSend: Bool, showMore: Bool, showStop: Bool) {
-        let sendSize = MessageInputAppearanceApplier.buttonSize(config._appearance?.sendButton, fallback: Self.inputRowButtonSize, supportsTitle: true)
+        let sendSize = MessageInputAppearanceApplier.buttonSize(resolvedSendButtonAppearance, fallback: Self.inputRowButtonSize, supportsTitle: true, titleFont: defaultSendButtonFont)
         let moreSize = MessageInputAppearanceApplier.buttonSize(config._appearance?.moreButton, fallback: Self.inputRowButtonSize)
         let sendWidth = showSend ? sendSize.width : 0
         let moreWidth = showMore ? moreSize.width : 0
@@ -1029,7 +1055,21 @@ final class MessageInputViewImpl: UIView {
         hideMorePanel()
     }
 
+    func dismissInputPanels() {
+        endEditing(true)
+        guard isEmojiPanelShown || isMorePanelShown else { return }
+        hideEmojiPanel(silent: true)
+        hideMorePanel(silent: true)
+        syncBottomAreaHeight()
+    }
+
     @objc private func handleKeyboardWillShow(_ notification: Notification) {
+        if isObscuredByOverlayWindow() {
+            if messageTextView.isFirstResponder {
+                endEditing(true)
+            }
+            return
+        }
 
         hideEmojiPanel(silent: true)
         hideMorePanel(silent: true)
@@ -1045,6 +1085,86 @@ final class MessageInputViewImpl: UIView {
         syncBottomAreaHeight()
         animateLayout()
         postInputInteract()
+    }
+
+    @objc private func handleWindowDidBecomeVisible(_ notification: Notification) {
+        guard let hostWindow = window,
+              let otherWindow = notification.object as? UIWindow,
+              otherWindow.windowScene === hostWindow.windowScene else { return }
+        observeOverlayWindowIfNeeded(otherWindow, hostWindow: hostWindow)
+        if isOverlayWindowCovering(otherWindow, hostWindow: hostWindow) {
+            hostWindow.endEditing(true)
+        }
+    }
+
+    @objc private func handleWindowDidBecomeHidden(_ notification: Notification) {
+        guard let otherWindow = notification.object as? UIWindow else { return }
+        overlayWindowFrameObservers.removeValue(forKey: ObjectIdentifier(otherWindow))?.invalidate()
+    }
+
+    private func syncOverlayWindowObservers() {
+        clearOverlayWindowObservers()
+        guard let hostWindow = window, let windowScene = hostWindow.windowScene else { return }
+        for otherWindow in windowScene.windows where !otherWindow.isHidden {
+            observeOverlayWindowIfNeeded(otherWindow, hostWindow: hostWindow)
+        }
+    }
+
+    private func observeOverlayWindowIfNeeded(_ otherWindow: UIWindow, hostWindow: UIWindow) {
+        guard otherWindow !== hostWindow,
+              otherWindow.canBecomeKey,
+              otherWindow.windowLevel > hostWindow.windowLevel,
+              !Self.isSystemOverlayWindow(otherWindow) else { return }
+        let key = ObjectIdentifier(otherWindow)
+        guard overlayWindowFrameObservers[key] == nil else { return }
+        overlayWindowFrameObservers[key] = otherWindow.observe(\.frame, options: [.new]) { [weak self] observedWindow, _ in
+            let dismissIfCovered = { [weak self, weak observedWindow] in
+                guard let self, let hostWindow = self.window, let observedWindow else { return }
+                if self.isOverlayWindowCovering(observedWindow, hostWindow: hostWindow) {
+                    hostWindow.endEditing(true)
+                }
+            }
+            if Thread.isMainThread {
+                dismissIfCovered()
+            } else {
+                DispatchQueue.main.async(execute: dismissIfCovered)
+            }
+        }
+    }
+
+    private func clearOverlayWindowObservers() {
+        overlayWindowFrameObservers.values.forEach { $0.invalidate() }
+        overlayWindowFrameObservers.removeAll()
+    }
+
+    private func isObscuredByOverlayWindow() -> Bool {
+        guard let hostWindow = window, let windowScene = hostWindow.windowScene else { return false }
+        return windowScene.windows.contains { isOverlayWindowCovering($0, hostWindow: hostWindow) }
+    }
+
+    private func isOverlayWindowCovering(_ otherWindow: UIWindow, hostWindow: UIWindow) -> Bool {
+        guard otherWindow !== hostWindow,
+              !otherWindow.isHidden,
+              otherWindow.alpha > 0,
+              otherWindow.isUserInteractionEnabled,
+              otherWindow.canBecomeKey,
+              otherWindow.windowLevel > hostWindow.windowLevel,
+              !Self.isSystemOverlayWindow(otherWindow) else {
+            return false
+        }
+        let hostBounds = hostWindow.bounds
+        guard hostBounds.width > 0, hostBounds.height > 0 else { return false }
+        let overlayFrame = otherWindow.frame
+        return overlayFrame.width >= hostBounds.width * 0.8
+            && overlayFrame.height >= hostBounds.height * 0.5
+    }
+
+    private static func isSystemOverlayWindow(_ window: UIWindow) -> Bool {
+        if window.windowLevel.rawValue >= 100_000 {
+            return true
+        }
+        let className = NSStringFromClass(type(of: window))
+        return className.contains("Keyboard") || className.contains("TextEffects")
     }
 
     @objc private func handleKeyboardWillHide(_ notification: Notification) {
@@ -1203,7 +1323,7 @@ final class MessageInputViewImpl: UIView {
             switchToTextMode()
         }
         currentQuotedMessage = message
-        let senderName = message.from.nickname ?? message.from.userID
+        let senderName = MessageDisplayHelper.senderShowName(of: message)
         let summary = MessageInputQuoteSummaryFormatter.format(message: message)
         quotePreviewBar.configure(senderName: senderName, summary: summary)
         showQuoteBar()
@@ -1216,10 +1336,39 @@ final class MessageInputViewImpl: UIView {
         hideQuoteBar()
     }
 
+    private func resolvedQuoteCardWidth() -> CGFloat {
+        if inputContainer.bounds.width > 0 {
+            return inputContainer.bounds.width
+        }
+        let containerWidth = bounds.width > 0 ? bounds.width : UIScreen.main.bounds.width
+        let leftInset = config._isShowAudioRecorder
+            ? Self.inputRowHorizontalInset * 2 + Self.inputRowButtonSize
+            : Self.inputRowHorizontalInset
+        var rightInset = Self.inputRowHorizontalInset
+        if config._isShowEmoji {
+            rightInset += Self.inputRowButtonSize + Self.inputRowHorizontalInset
+        }
+        if config._isShowMore || config._isShowSendButton {
+            rightInset += Self.inputRowButtonSize + Self.inputRowHorizontalInset
+        }
+        return max(containerWidth - leftInset - rightInset, 1)
+    }
+
+    private func syncQuoteBarHeightForCurrentWidth() {
+        guard currentQuotedMessage != nil, inputContainer.bounds.width > 0 else { return }
+        let targetHeight = quotePreviewBar.preferredHeight(forCardWidth: inputContainer.bounds.width)
+        guard abs(targetHeight - currentQuoteBarHeight) > 0.5 else { return }
+        quotePreviewBarHeightConstraint?.update(offset: targetHeight)
+        currentQuoteBarHeight = targetHeight
+        invalidateIntrinsicContentSize()
+    }
+
     private func showQuoteBar() {
-        guard currentQuoteBarHeight == 0 else { return }
-        quotePreviewBarHeightConstraint?.update(offset: Self.quotePreviewBarHeight)
-        currentQuoteBarHeight = Self.quotePreviewBarHeight
+        let targetHeight = quotePreviewBar.preferredHeight(forCardWidth: resolvedQuoteCardWidth())
+        let needsUpdate = quotePreviewBar.isHidden || abs(targetHeight - currentQuoteBarHeight) > 0.5
+        guard needsUpdate else { return }
+        quotePreviewBarHeightConstraint?.update(offset: targetHeight)
+        currentQuoteBarHeight = targetHeight
         quotePreviewBar.isHidden = false
         invalidateIntrinsicContentSize()
         animateLayout()
@@ -1265,22 +1414,61 @@ extension MessageInputViewImpl: MessageInputMorePanelDelegate {
     }
 
     func morePanelDidSelectVideoCall() {
-        hideMorePanel()
         startCall(mediaType: .video)
     }
 
     func morePanelDidSelectAudioCall() {
-        hideMorePanel()
         startCall(mediaType: .audio)
+    }
+
+    func morePanelMeetingPresenter() -> UIViewController? {
+        guard window != nil else { return nil }
+        hideMorePanel()
+        return findViewController()
+    }
+
+    private func observeGroupCallStatus() {
+        guard viewModel.isGroupChat, !viewModel.groupID.isEmpty else { return }
+        groupCallStatusObserver = GroupCallStatusObserver(groupID: viewModel.groupID) { [weak self] active in
+            self?.hasOngoingGroupCall = active
+        }
+    }
+
+    @discardableResult
+    private func showGroupCallInProgressToastIfNeeded() -> Bool {
+        guard hasOngoingGroupCall else { return false }
+        WindowToastManager.shared.warning(LocalizedChatString("MessageInputGroupCallInProgress"))
+        return true
     }
 
     private func startCall(mediaType: ChatCallEventPublisher.MediaType) {
         if !viewModel.isGroupChat, let targetUserID = c2cTargetUserID() {
+            hideMorePanel()
             DataReport.reportInteractionMetrics(.chatInvokeCall)
             ChatCallEventPublisher.publishStartCall(participantIDs: [targetUserID], mediaType: mediaType)
             return
         }
-        presentGroupCallMemberPicker(mediaType: mediaType)
+        guard !showGroupCallInProgressToastIfNeeded(), !isCheckingGroupCall else { return }
+        checkGroupCallAvailability { [weak self] in
+            guard let self else { return }
+            self.hideMorePanel()
+            self.presentGroupCallMemberPicker(mediaType: mediaType)
+        }
+    }
+
+    private func checkGroupCallAvailability(onAvailable: @escaping () -> Void) {
+        let groupID = viewModel.groupID
+        guard !groupID.isEmpty, !isCheckingGroupCall else { return }
+        isCheckingGroupCall = true
+        JoinCallBannerStateParser.checkGroupCall(groupID: groupID) { [weak self] active, _ in
+            guard let self, self.viewModel.groupID == groupID else { return }
+            self.isCheckingGroupCall = false
+            if let active {
+                self.hasOngoingGroupCall = active
+            }
+            guard !self.showGroupCallInProgressToastIfNeeded() else { return }
+            onAvailable()
+        }
     }
 
     private func c2cTargetUserID() -> String? {
@@ -1294,9 +1482,12 @@ extension MessageInputViewImpl: MessageInputMorePanelDelegate {
         let groupID = viewModel.groupID
         guard !groupID.isEmpty, let presenter = findViewController() else { return }
         let title = mediaType == .video ? LocalizedChatString("MoreVideoCall") : LocalizedChatString("MoreVoiceCall")
-        let picker = GroupCallMemberPickerViewController(groupID: groupID, title: title) { userIDs in
-            DataReport.reportInteractionMetrics(.chatInvokeCall)
-            ChatCallEventPublisher.publishStartCall(participantIDs: userIDs, mediaType: mediaType, chatGroupID: groupID)
+        let picker = GroupCallMemberPickerViewController(groupID: groupID, title: title) { [weak self] userIDs in
+            guard let self, !self.showGroupCallInProgressToastIfNeeded() else { return }
+            self.checkGroupCallAvailability {
+                DataReport.reportInteractionMetrics(.chatInvokeCall)
+                ChatCallEventPublisher.publishStartCall(participantIDs: userIDs, mediaType: mediaType, chatGroupID: groupID)
+            }
         }
         let navigationController = UINavigationController(rootViewController: picker)
         navigationController.isNavigationBarHidden = true

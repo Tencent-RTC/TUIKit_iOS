@@ -5,21 +5,21 @@ import SnapKit
 final class SearchResultCell: UITableViewCell {
     static let reuseIdentifier = "SearchResultCell"
 
-    private static let avatarSize: CGFloat = 36
+    private static let avatarSize: CGFloat = MetricsScheme.contactAvatar
 
-    private static let avatarCornerRadius: CGFloat = CGFloat(RadiusScheme.tipsRadius)
+    private static let avatarCornerRadius: CGFloat = MetricsScheme.avatarRadius
 
     private static let avatarPlaceholderFontSize: CGFloat = 16
 
-    private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.contentSpacing)
+    private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let verticalPadding: CGFloat = 12.5
+    private static let verticalPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let avatarTextGap: CGFloat = CGFloat(SpacingScheme.smallSpacing)
+    private static let avatarTextGap: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let titleSubtitleGap: CGFloat = 2
 
-    private static let dividerHeight: CGFloat = 0.5
+    private static let dividerHeight: CGFloat = MetricsScheme.hairline
 
     private static let dividerBottomInset: CGFloat = 3
 
@@ -105,12 +105,12 @@ final class SearchResultCell: UITableViewCell {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        contentView.backgroundColor = colors.bgColorOperate
+        contentView.backgroundColor = colors.listColorDefault
         titleLabel.numberOfLines = 1
         titleLabel.lineBreakMode = .byTruncatingTail
         subtitleLabel.numberOfLines = 1
         subtitleLabel.lineBreakMode = .byTruncatingTail
-        dividerView.backgroundColor = colors.strokeColorPrimary
+        dividerView.backgroundColor = colors.strokeColorSecondary
     }
 
     private func configureAvatar(url: String?, name: String) {

@@ -5,8 +5,8 @@ project 'ChatDemoMini.xcodeproj'
 target 'ChatDemoMini' do
   use_frameworks! :linkage => :static
 
-  pod 'AtomicXCore', '>= 4.3.10', '< 5.0'
   pod 'TUIChatKit', :path => '../uikit/TUIChatKit.podspec'
+  pod 'TUIRoomKit', :path => '../TUIRoomKit.podspec'
   pod 'TUICallKit_Swift'
 end
 

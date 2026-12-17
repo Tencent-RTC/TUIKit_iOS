@@ -32,6 +32,20 @@ struct JoinCallBannerState {
 // MARK: - Parser（对齐 Android MessageListJoinCallBannerStateParser）
 
 enum JoinCallBannerStateParser {
+    internal static func hasOngoingGroupCall(raw: String?) -> Bool {
+        parse(raw: raw, currentUserID: nil) != nil
+    }
+
+    internal static func checkGroupCall(groupID: String, completion: @escaping (Bool?, String?) -> Void) {
+        V2TIMManager.sharedInstance().getGroupAttributes(groupID, keys: [joinCallGroupAttributeKey], succ: { attributes in
+            let raw = (attributes as? [String: String])?[joinCallGroupAttributeKey]
+            let active = hasOngoingGroupCall(raw: raw)
+            DispatchQueue.main.async { completion(active, nil) }
+        }, fail: { _, description in
+            DispatchQueue.main.async { completion(nil, description) }
+        })
+    }
+
     private static let keyBusinessType = "business_type"
     private static let keyCallID = "call_id"
     private static let keyCallMediaType = "call_media_type"
@@ -86,19 +100,31 @@ enum JoinCallBannerStateParser {
 
 // MARK: - Controller（对齐 Android MessageListJoinCallBannerController）
 
+final class MessageListJoinCallBannerContainerView: UIView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+}
+
 final class MessageListJoinCallBannerController: NSObject {
     private let container: UIView
+    private let onCollapsedHeightChanged: ((CGFloat) -> Void)?
     private var containerHeightConstraint: Constraint?
 
     private var currentGroupID: String?
     private var currentCallID: String?
     private var bannerView: MessageListJoinCallBannerView?
+    private var renderGeneration = 0
+    private var lastReportedCollapsedHeight: CGFloat = 0
 
-    init(container: UIView) {
+    init(container: UIView, onCollapsedHeightChanged: ((CGFloat) -> Void)? = nil) {
         self.container = container
+        self.onCollapsedHeightChanged = onCollapsedHeightChanged
         super.init()
         container.isHidden = true
-        container.clipsToBounds = true
+        container.clipsToBounds = false
+        container.backgroundColor = .clear
         container.snp.makeConstraints { make in
             containerHeightConstraint = make.height.equalTo(0).constraint
         }
@@ -114,20 +140,22 @@ final class MessageListJoinCallBannerController: NSObject {
         }
         currentGroupID = groupID
         V2TIMManager.sharedInstance().addGroupListener(listener: self)
+        let generation = renderGeneration
         V2TIMManager.sharedInstance().getGroupAttributes(groupID, keys: [joinCallGroupAttributeKey], succ: { [weak self] attributes in
-            guard let self = self, groupID == self.currentGroupID else { return }
             DispatchQueue.main.async {
+                guard let self, groupID == self.currentGroupID, self.renderGeneration == generation else { return }
                 self.render(attributes: attributes as? [String: String])
             }
         }, fail: { [weak self] _, _ in
-            guard let self = self, groupID == self.currentGroupID else { return }
             DispatchQueue.main.async {
+                guard let self, groupID == self.currentGroupID, self.renderGeneration == generation else { return }
                 self.hide()
             }
         })
     }
 
     func release() {
+        renderGeneration += 1
         V2TIMManager.sharedInstance().removeGroupListener(listener: self)
         currentGroupID = nil
         hide()
@@ -143,6 +171,7 @@ final class MessageListJoinCallBannerController: NSObject {
     }
 
     private func render(attributes: [String: String]?) {
+        renderGeneration += 1
         let currentUserID = LoginStore.shared.state.value.loginUserInfo?.userID
         let state = JoinCallBannerStateParser.parse(raw: attributes?[joinCallGroupAttributeKey], currentUserID: currentUserID)
         guard let state = state, !state.callID.isEmpty else {
@@ -153,9 +182,14 @@ final class MessageListJoinCallBannerController: NSObject {
         let view = bannerView ?? MessageListJoinCallBannerView()
         if bannerView == nil {
             bannerView = view
+            view.onCollapsedHeightChanged = { [weak self] height in
+                guard let self, !self.container.isHidden else { return }
+                self.reportCollapsedHeight(height)
+            }
             container.addSubview(view)
             view.snp.makeConstraints { make in
-                make.edges.equalToSuperview()
+                make.top.leading.trailing.equalToSuperview()
+                make.bottom.equalToSuperview().priority(.high)
             }
         }
         view.bind(state: state)
@@ -164,26 +198,42 @@ final class MessageListJoinCallBannerController: NSObject {
     }
 
     private func show() {
-        container.isHidden = false
-        containerHeightConstraint?.deactivate()
-        container.superview?.layoutIfNeeded()
+        if container.isHidden {
+            container.isHidden = false
+            containerHeightConstraint?.deactivate()
+            container.superview?.layoutIfNeeded()
+        }
+        reportCollapsedHeight(bannerView?.collapsedHeight ?? 0)
     }
 
     private func hide() {
+        guard !container.isHidden || currentCallID != nil else { return }
         currentCallID = nil
         container.isHidden = true
         containerHeightConstraint?.activate()
         bannerView?.bind(state: nil)
+        reportCollapsedHeight(0)
         container.superview?.layoutIfNeeded()
     }
 
+    private func reportCollapsedHeight(_ height: CGFloat) {
+        let normalized = height.isFinite ? max(0, height) : 0
+        guard abs(normalized - lastReportedCollapsedHeight) > 0.5 || (normalized == 0 && lastReportedCollapsedHeight != 0) else {
+            return
+        }
+        lastReportedCollapsedHeight = normalized
+        onCollapsedHeightChanged?(normalized)
+    }
+
     private func fetchUserProfiles(state: JoinCallBannerState, view: MessageListJoinCallBannerView) {
+        let generation = renderGeneration
         let userIDs = state.users.map { $0.id }.filter { !$0.isEmpty }
         guard !userIDs.isEmpty else { return }
         V2TIMManager.sharedInstance().getUsersInfo(userIDs, succ: { [weak self] profiles in
             guard let self = self else { return }
             DispatchQueue.main.async {
-                guard self.currentCallID == state.callID,
+                guard self.renderGeneration == generation,
+                      self.currentCallID == state.callID,
                       !self.container.isHidden,
                       self.bannerView === view,
                       let profiles = profiles else { return }
@@ -216,14 +266,33 @@ final class MessageListJoinCallBannerController: NSObject {
 
 extension MessageListJoinCallBannerController: V2TIMGroupListener {
     func onGroupAttributeChanged(_ groupID: String!, attributes: NSMutableDictionary!) {
-        guard let groupID = groupID, !groupID.isEmpty, groupID == currentGroupID else { return }
-        render(attributes: attributes as? [String: String])
+        guard let groupID, !groupID.isEmpty,
+              let updatedAttributes = attributes as? [String: String] else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, groupID == self.currentGroupID else { return }
+            self.render(attributes: updatedAttributes)
+        }
     }
 }
 
 // MARK: - View（对齐 Android MessageListJoinCallBannerView）
 
 private final class MessageListJoinCallBannerView: UIView {
+    private static let cardTopMargin: CGFloat = 6
+    private static let cardBottomMargin: CGFloat = 8
+    private static let defaultHeaderHeight: CGFloat = 46
+    private static let avatarTopSpacing: CGFloat = 18
+    private static let avatarBottomSpacing: CGFloat = 30
+    private static let joinButtonHeight: CGFloat = 48
+    private static let dividerHeight: CGFloat = 1.0 / UIScreen.main.scale
+
+    var onCollapsedHeightChanged: ((CGFloat) -> Void)?
+
+    var collapsedHeight: CGFloat {
+        let headerHeight = headerRow.bounds.height > 0 ? headerRow.bounds.height : Self.defaultHeaderHeight
+        return Self.cardTopMargin + headerHeight + Self.cardBottomMargin
+    }
+
     private let card = UIView()
     private let cardContent = UIView()
     private let headerRow = UIView()
@@ -237,8 +306,19 @@ private final class MessageListJoinCallBannerView: UIView {
     private let joinButton = UIButton(type: .system)
 
     private var expandedHeightConstraint: Constraint?
+    private var joinButtonHeightConstraint: Constraint?
+    private var dividerHeightConstraint: Constraint?
     private var boundCallID: String?
     private var isExpanded = false
+    private var showsJoinButton = true
+    private var avatarUserIDs: [String] = []
+    private var avatarViews: [String: ChatAvatarView] = [:]
+    private var lastReportedCollapsedHeight: CGFloat = 0
+
+    private var expandedHeight: CGFloat {
+        Self.avatarTopSpacing + joinCallAvatarSize + Self.avatarBottomSpacing
+            + (showsJoinButton ? Self.dividerHeight + Self.joinButtonHeight : 0)
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -251,6 +331,20 @@ private final class MessageListJoinCallBannerView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard headerRow.bounds.height > 0 else { return }
+        let measured = collapsedHeight
+        if abs(measured - lastReportedCollapsedHeight) > 0.5 {
+            lastReportedCollapsedHeight = measured
+            onCollapsedHeightChanged?(measured)
+        }
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        return card.frame.contains(point)
     }
 
     private func constructViewHierarchy() {
@@ -270,10 +364,10 @@ private final class MessageListJoinCallBannerView: UIView {
     private func activateConstraints() {
         // 对齐 Android：卡片外边距 10/6/10/8
         card.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(6)
+            make.top.equalToSuperview().offset(Self.cardTopMargin)
             make.leading.equalToSuperview().offset(10)
             make.trailing.equalToSuperview().offset(-10)
-            make.bottom.equalToSuperview().offset(-8)
+            make.bottom.equalToSuperview().offset(-Self.cardBottomMargin)
         }
         cardContent.snp.makeConstraints { make in
             make.edges.equalToSuperview()
@@ -300,16 +394,13 @@ private final class MessageListJoinCallBannerView: UIView {
         expandedContent.snp.makeConstraints { make in
             make.top.equalTo(headerRow.snp.bottom)
             make.leading.trailing.bottom.equalToSuperview()
+            expandedHeightConstraint = make.height.equalTo(0).constraint
         }
-        expandedHeightConstraint = expandedContent.snp.prepareConstraints { make in
-            make.height.equalTo(0)
-        }.first
-        expandedHeightConstraint?.activate()
 
         let avatarViewportWidth = joinCallAvatarSize * CGFloat(joinCallMaxVisibleAvatarCount)
             + joinCallAvatarSpacing * CGFloat(joinCallMaxVisibleAvatarCount - 1)
         avatarScrollView.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(18)
+            make.top.equalToSuperview().offset(Self.avatarTopSpacing)
             make.centerX.equalToSuperview()
             make.leading.greaterThanOrEqualToSuperview()
             make.trailing.lessThanOrEqualToSuperview()
@@ -323,14 +414,14 @@ private final class MessageListJoinCallBannerView: UIView {
             make.height.equalTo(joinCallAvatarSize)
         }
         divider.snp.makeConstraints { make in
-            make.top.equalTo(avatarScrollView.snp.bottom).offset(30)
+            make.top.equalTo(avatarScrollView.snp.bottom).offset(Self.avatarBottomSpacing)
             make.leading.trailing.equalToSuperview()
-            make.height.equalTo(1.0 / UIScreen.main.scale)
+            dividerHeightConstraint = make.height.equalTo(Self.dividerHeight).constraint
         }
         joinButton.snp.makeConstraints { make in
             make.top.equalTo(divider.snp.bottom)
-            make.leading.trailing.bottom.equalToSuperview()
-            make.height.equalTo(48)
+            make.leading.trailing.equalToSuperview()
+            joinButtonHeightConstraint = make.height.equalTo(Self.joinButtonHeight).constraint
         }
     }
 
@@ -397,8 +488,12 @@ private final class MessageListJoinCallBannerView: UIView {
         updateAvatars(users: state.users)
 
         joinButton.setTitle(LocalizedChatString("MessageListJoinGroupCall"), for: .normal)
-        joinButton.isHidden = !state.shouldShowJoinButton
-        divider.isHidden = !state.shouldShowJoinButton
+        showsJoinButton = state.shouldShowJoinButton
+        joinButton.isHidden = !showsJoinButton
+        divider.isHidden = !showsJoinButton
+        joinButtonHeightConstraint?.update(offset: showsJoinButton ? Self.joinButtonHeight : 0)
+        dividerHeightConstraint?.update(offset: showsJoinButton ? Self.dividerHeight : 0)
+        expandedHeightConstraint?.update(offset: isExpanded ? expandedHeight : 0)
         currentJoinCallID = state.callID
     }
 
@@ -413,14 +508,26 @@ private final class MessageListJoinCallBannerView: UIView {
     }
 
     private func updateAvatars(users: [JoinCallBannerUser]) {
-        avatarStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for user in users {
-            let avatar = ChatAvatarView(cornerRadius: joinCallAvatarSize / 2, fontSize: 20)
-            avatar.snp.makeConstraints { make in
-                make.width.height.equalTo(joinCallAvatarSize)
+        let userIDs = users.map { $0.id }
+        if avatarUserIDs != userIDs {
+            avatarStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            let previousViews = avatarViews
+            avatarViews = [:]
+            for user in users {
+                let avatar: ChatAvatarView
+                if let existing = previousViews[user.id] {
+                    avatar = existing
+                } else {
+                    avatar = ChatAvatarView(cornerRadius: MetricsScheme.avatarRadius, fontSize: 20)
+                    avatar.snp.makeConstraints { $0.width.height.equalTo(joinCallAvatarSize) }
+                }
+                avatarViews[user.id] = avatar
+                avatarStackView.addArrangedSubview(avatar)
             }
-            avatar.configure(avatarURL: user.avatarURL, fallbackName: user.displayName)
-            avatarStackView.addArrangedSubview(avatar)
+            avatarUserIDs = userIDs
+        }
+        for user in users {
+            avatarViews[user.id]?.configure(avatarURL: user.avatarURL, fallbackName: user.displayName)
         }
     }
 
@@ -432,6 +539,7 @@ private final class MessageListJoinCallBannerView: UIView {
 
     @objc private func handleJoinTap() {
         guard let callID = currentJoinCallID, !callID.isEmpty else { return }
+        window?.endEditing(true)
         ChatCallEventPublisher.publishStartJoin(callID: callID)
     }
 
@@ -439,28 +547,21 @@ private final class MessageListJoinCallBannerView: UIView {
 
     private func setExpanded(_ expanded: Bool, animated: Bool) {
         guard isExpanded != expanded || !animated else { return }
+        let layoutHost = superview?.superview ?? superview ?? self
+        layoutHost.layoutIfNeeded()
         isExpanded = expanded
-        chevronView.setExpanded(expanded, animated: animated)
-
+        expandedHeightConstraint?.update(offset: expanded ? expandedHeight : 0)
         let applyState = {
-            if expanded {
-                self.expandedHeightConstraint?.deactivate()
-            } else {
-                self.expandedHeightConstraint?.activate()
-            }
+            self.expandedContent.alpha = expanded ? 1 : 0
+            self.chevronView.setExpanded(expanded, animated: false)
+            layoutHost.layoutIfNeeded()
         }
         guard animated, window != nil else {
-            applyState()
-            expandedContent.alpha = expanded ? 1 : 0
-            superview?.layoutIfNeeded()
+            UIView.performWithoutAnimation(applyState)
             return
         }
-        expandedContent.alpha = expanded ? 0 : 1
-        UIView.animate(withDuration: joinCallExpandDuration, delay: 0, options: .curveEaseOut) {
-            applyState()
-            self.expandedContent.alpha = expanded ? 1 : 0
-            self.superview?.layoutIfNeeded()
-        }
+        UIView.animate(withDuration: joinCallExpandDuration, delay: 0,
+                       options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction], animations: applyState)
     }
 }
 
@@ -507,6 +608,48 @@ private final class JoinCallChevronView: UIView {
             }
         } else {
             transform = CGAffineTransform(rotationAngle: rotation)
+        }
+    }
+}
+
+internal final class GroupCallStatusObserver: NSObject, V2TIMGroupListener {
+    private let groupID: String
+    private let onChanged: (Bool) -> Void
+    private var isInvalidated = false
+
+    init(groupID: String, onChanged: @escaping (Bool) -> Void) {
+        self.groupID = groupID
+        self.onChanged = onChanged
+        super.init()
+        guard !groupID.isEmpty else { return }
+        V2TIMManager.sharedInstance().addGroupListener(listener: self)
+        refresh()
+    }
+
+    func invalidate() {
+        guard !isInvalidated else { return }
+        isInvalidated = true
+        if !groupID.isEmpty {
+            V2TIMManager.sharedInstance().removeGroupListener(listener: self)
+        }
+    }
+
+    func refresh() {
+        guard !isInvalidated, !groupID.isEmpty else { return }
+        let targetGroupID = groupID
+        JoinCallBannerStateParser.checkGroupCall(groupID: targetGroupID) { [weak self] active, _ in
+            guard let self, !self.isInvalidated, self.groupID == targetGroupID, let active else { return }
+            self.onChanged(active)
+        }
+    }
+
+    func onGroupAttributeChanged(_ groupID: String!, attributes: NSMutableDictionary!) {
+        guard !isInvalidated, let groupID, groupID == self.groupID else { return }
+        let raw = (attributes as? [String: String])?[joinCallGroupAttributeKey]
+        let active = JoinCallBannerStateParser.hasOngoingGroupCall(raw: raw)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.isInvalidated else { return }
+            self.onChanged(active)
         }
     }
 }

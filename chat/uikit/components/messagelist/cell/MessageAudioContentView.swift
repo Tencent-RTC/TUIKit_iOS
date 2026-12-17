@@ -5,13 +5,13 @@ import SnapKit
 import AtomicXCore
 
 final class MessageAudioContentView: UIView, MessageContentView {
-    private static let horizontalInset = CGFloat(SpacingScheme.iconIconSpacing)
+    private static let horizontalInset = MetricsScheme.chatBubblePaddingH
 
-    private static let verticalInset = CGFloat(SpacingScheme.smallSpacing)
+    private static let verticalInset = MetricsScheme.chatBubblePaddingV
 
-    private static let iconSize: CGFloat = 16
+    private static let iconSize: CGFloat = 22
 
-    private static let contentSpacing = CGFloat(SpacingScheme.iconTextSpacing)
+    private static let contentSpacing: CGFloat = 6
 
     private static let maxDurationSeconds: Int = 60
 
@@ -117,7 +117,7 @@ final class MessageAudioContentView: UIView, MessageContentView {
         contentStack.axis = .horizontal
         contentStack.alignment = .center
         contentStack.spacing = Self.contentSpacing
-        durationLabel.font = FontScheme.caption1Regular
+        durationLabel.font = FontScheme.fontBody
         durationLabel.numberOfLines = Self.durationMaxLines
     }
 
@@ -145,6 +145,17 @@ final class MessageAudioContentView: UIView, MessageContentView {
     private func applyAlignment(isSelf: Bool) {
         contentStackLeading?.deactivate()
         contentStackTrailing?.deactivate()
+        // WeChat: own voice shows "duration + icon" with the icon facing left; the other side is mirrored.
+        contentStack.removeArrangedSubview(voiceIconView)
+        contentStack.removeArrangedSubview(durationLabel)
+        if isSelf {
+            contentStack.addArrangedSubview(durationLabel)
+            contentStack.addArrangedSubview(voiceIconView)
+        } else {
+            contentStack.addArrangedSubview(voiceIconView)
+            contentStack.addArrangedSubview(durationLabel)
+        }
+        voiceIconView.isMirrored = isSelf
         if isSelf {
             contentStackTrailing = contentStack.snp.prepareConstraints { make in
                 make.trailing.equalTo(bubbleView).offset(-Self.horizontalInset)
@@ -270,10 +281,23 @@ private final class VoiceIconView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    var isMirrored = false {
+        didSet { setNeedsLayout() }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        // Paths are drawn in a displaySize box at the origin; center that box so the icon
+        // lines up vertically with the duration label.
+        let origin = CGPoint(x: (bounds.width - displaySize) / 2, y: (bounds.height - displaySize) / 2)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in shapeLayers {
+            layer.frame = CGRect(origin: origin, size: CGSize(width: displaySize, height: displaySize))
+        }
+        CATransaction.commit()
         let isRTL = effectiveUserInterfaceLayoutDirection == .rightToLeft
-        transform = isRTL ? CGAffineTransform(scaleX: -1, y: 1) : .identity
+        transform = (isRTL != isMirrored) ? CGAffineTransform(scaleX: -1, y: 1) : .identity
     }
 
     func setColor(_ color: UIColor) {

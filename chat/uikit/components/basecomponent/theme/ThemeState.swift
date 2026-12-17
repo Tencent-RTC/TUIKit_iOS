@@ -84,6 +84,10 @@ public class ThemeState: ObservableObject {
         return RadiusScheme
     }
 
+    var metrics: SemanticMetricsScheme {
+        return MetricsScheme
+    }
+
     public var spacing: SemanticSpacingScheme {
         return SpacingScheme
     }
@@ -136,7 +140,7 @@ public class ThemeState: ObservableObject {
 
     public func setPrimaryColor(_ hex: String) {
         clearCache()
-        currentTheme = ThemeConfig(mode: currentTheme.mode, primaryColor: hex)
+        currentTheme = ThemeConfig(mode: currentTheme.mode, primaryColor: Self.normalizedPrimaryColor(hex))
         saveTheme()
     }
 
@@ -258,7 +262,8 @@ public class ThemeState: ObservableObject {
             let customColor = UIColor(hexString: primaryColor)
             return getCustomScheme(isLight: effectiveMode == .light,
                                    baseScheme: effectiveMode == .light ? LightSemanticScheme : DarkSemanticScheme,
-                                   primary: customColor)
+                                   primary: customColor,
+                                   primaryHex: primaryColor)
         }
 
         switch effectiveMode {
@@ -287,7 +292,7 @@ public class ThemeState: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: Self.ThemeKey),
            let theme = try? JSONDecoder().decode(ThemeConfig.self, from: data)
         {
-            currentTheme = theme
+            currentTheme = ThemeConfig(mode: theme.mode, primaryColor: Self.normalizedPrimaryColor(theme.primaryColor))
             return
         }
 
@@ -309,16 +314,30 @@ public class ThemeState: ObservableObject {
             }
         }
 
-        currentTheme = ThemeConfig(mode: mode, primaryColor: primaryColor)
+        currentTheme = ThemeConfig(mode: mode, primaryColor: Self.normalizedPrimaryColor(primaryColor))
     }
 
-    private func getCustomScheme(isLight: Bool, baseScheme: SemanticColorScheme, primary: UIColor) -> SemanticColorScheme {
+    // The legacy default #1C66E5 (persisted or configured by older versions) means "not customized",
+    // so it falls back to the WeChat default scheme. Only the read path maps it; storage is unchanged.
+    private static let legacyDefaultPrimaryColor = "#1C66E5"
+
+    private static func normalizedPrimaryColor(_ hex: String?) -> String? {
+        guard let hex = hex, !hex.isEmpty else { return nil }
+        let isDefault = hex.caseInsensitiveCompare(legacyDefaultPrimaryColor) == .orderedSame
+            || hex.caseInsensitiveCompare(ThemeColorPresets.defaultPrimaryHex) == .orderedSame
+        return isDefault ? nil : hex
+    }
+
+    // WeChat-style color roles with a custom primary color:
+    // - brand (buttons, switch, checkbox, slider, tab) follows the primary palette;
+    // - own bubble keeps the WeChat bubble's lightness / colorfulness with the primary hue (preset or derived);
+    // - neutrals (link #576B95, avatar, focused list, dropdown, toast) stay WeChat values.
+    private func getCustomScheme(isLight: Bool, baseScheme: SemanticColorScheme, primary: UIColor, primaryHex: String) -> SemanticColorScheme {
         let hexColor = primary.hexString()
 
         let lightPalette = ThemeColorGenerator.generateColorPalette(baseColor: hexColor, theme: "light")
         let darkPalette = ThemeColorGenerator.generateColorPalette(baseColor: hexColor, theme: "dark")
 
-        let themeLight1 = UIColor(hexString: lightPalette[0])
         let themeLight2 = UIColor(hexString: lightPalette[1])
         let themeLight5 = UIColor(hexString: lightPalette[4])
         let themeLight6 = UIColor(hexString: lightPalette[5])
@@ -335,10 +354,10 @@ public class ThemeState: ObservableObject {
             textColorDisable: baseScheme.textColorDisable,
             textColorButton: baseScheme.textColorButton,
             textColorButtonDisabled: baseScheme.textColorButtonDisabled,
-            textColorLink: isLight ? themeLight6 : themeDark6,
-            textColorLinkHover: isLight ? themeLight5 : themeDark5,
-            textColorLinkActive: isLight ? themeLight7 : themeDark7,
-            textColorLinkDisabled: isLight ? themeLight2 : themeDark2,
+            textColorLink: baseScheme.textColorLink,
+            textColorLinkHover: baseScheme.textColorLinkHover,
+            textColorLinkActive: baseScheme.textColorLinkActive,
+            textColorLinkDisabled: baseScheme.textColorLinkDisabled,
             textColorAntiPrimary: baseScheme.textColorAntiPrimary,
             textColorAntiSecondary: baseScheme.textColorAntiSecondary,
             textColorWarning: baseScheme.textColorWarning,
@@ -353,21 +372,21 @@ public class ThemeState: ObservableObject {
             bgColorBottomBar: baseScheme.bgColorBottomBar,
             bgColorInput: baseScheme.bgColorInput,
             bgColorBubbleReciprocal: baseScheme.bgColorBubbleReciprocal,
-            bgColorBubbleOwn: isLight ? themeLight2 : themeDark7,
+            bgColorBubbleOwn: UIColor(hexString: ThemeColorPresets.ownBubbleHex(primaryHex: primaryHex, isLight: isLight)),
             bgColorDefault: baseScheme.bgColorDefault,
             bgColorTagMask: baseScheme.bgColorTagMask,
             bgColorElementMask: baseScheme.bgColorElementMask,
             bgColorMask: baseScheme.bgColorMask,
             bgColorMaskDisappeared: baseScheme.bgColorMaskDisappeared,
             bgColorMaskBegin: baseScheme.bgColorMaskBegin,
-            bgColorAvatar: isLight ? themeLight2 : themeDark2,
+            bgColorAvatar: baseScheme.bgColorAvatar,
             strokeColorPrimary: baseScheme.strokeColorPrimary,
             strokeColorSecondary: baseScheme.strokeColorSecondary,
             strokeColorModule: baseScheme.strokeColorModule,
             shadowColor: baseScheme.shadowColor,
             listColorDefault: baseScheme.listColorDefault,
             listColorHover: baseScheme.listColorHover,
-            listColorFocused: isLight ? themeLight1 : themeDark2,
+            listColorFocused: baseScheme.listColorFocused,
             buttonColorPrimaryDefault: isLight ? themeLight6 : themeDark6,
             buttonColorPrimaryHover: isLight ? themeLight5 : themeDark5,
             buttonColorPrimaryActive: isLight ? themeLight7 : themeDark7,
@@ -385,29 +404,32 @@ public class ThemeState: ObservableObject {
             buttonColorOff: baseScheme.buttonColorOff,
             dropdownColorDefault: baseScheme.dropdownColorDefault,
             dropdownColorHover: baseScheme.dropdownColorHover,
-            dropdownColorActive: isLight ? themeLight1 : themeDark2,
+            dropdownColorActive: baseScheme.dropdownColorActive,
             scrollbarColorDefault: baseScheme.scrollbarColorDefault,
             scrollbarColorHover: baseScheme.scrollbarColorHover,
             floatingColorDefault: baseScheme.floatingColorDefault,
             floatingColorOperate: baseScheme.floatingColorOperate,
-            checkboxColorSelected: isLight ? themeLight6 : themeDark5,
+            checkboxColorSelected: isLight ? themeLight6 : themeDark6,
             toastColorWarning: baseScheme.toastColorWarning,
             toastColorSuccess: baseScheme.toastColorSuccess,
             toastColorError: baseScheme.toastColorError,
-            toastColorDefault: isLight ? themeLight1 : themeDark2,
+            toastColorDefault: baseScheme.toastColorDefault,
             tagColorLevel1: baseScheme.tagColorLevel1,
             tagColorLevel2: baseScheme.tagColorLevel2,
             tagColorLevel3: baseScheme.tagColorLevel3,
             tagColorLevel4: baseScheme.tagColorLevel4,
             switchColorOff: baseScheme.switchColorOff,
-            switchColorOn: isLight ? themeLight6 : themeDark5,
+            switchColorOn: isLight ? themeLight6 : themeDark6,
             switchColorButton: baseScheme.switchColorButton,
-            sliderColorFilled: isLight ? themeLight6 : themeDark5,
+            sliderColorFilled: isLight ? themeLight6 : themeDark6,
             sliderColorEmpty: baseScheme.sliderColorEmpty,
             sliderColorButton: baseScheme.sliderColorButton,
-            tabColorSelected: isLight ? themeLight2 : themeDark5,
+            tabColorSelected: isLight ? themeLight6 : themeDark6,
             tabColorUnselected: baseScheme.tabColorUnselected,
             tabColorOption: baseScheme.tabColorOption,
+            textColorSummary: baseScheme.textColorSummary,
+            textColorFloating: baseScheme.textColorFloating,
+            bgColorEmojiPanel: baseScheme.bgColorEmojiPanel,
             clearColor: baseScheme.clearColor
         )
     }
@@ -643,5 +665,45 @@ public extension UIColor {
         let g = Int(green * 255.0)
         let b = Int(blue * 255.0)
         return String(format: "#%02X%02X%02X", r, g, b)
+    }
+}
+
+public extension UIImage {
+    /// Recolors a duotone icon (brand-colored shape + white glyph): every non-white color becomes `color`,
+    /// white and the white part of anti-aliased edges are kept. Used for icons whose brand color must follow
+    /// a custom primary color but cannot be rendered as a single-color template.
+    func tintedKeepingWhite(_ color: UIColor) -> UIImage {
+        let pointSize = size
+        let pixelScale = scale
+        let width = Int((pointSize.width * pixelScale).rounded())
+        let height = Int((pointSize.height * pixelScale).rounded())
+        guard width > 0, height > 0,
+              let context = CGContext(
+                  data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                  space: CGColorSpaceCreateDeviceRGB(),
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              )
+        else { return self }
+        UIGraphicsPushContext(context)
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: pixelScale, y: -pixelScale)
+        withRenderingMode(.alwaysOriginal).draw(in: CGRect(origin: .zero, size: pointSize))
+        UIGraphicsPopContext()
+        guard let data = context.data else { return self }
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        color.resolvedColor(with: UITraitCollection.current).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        let target = [red, green, blue]
+        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
+        for index in stride(from: 0, to: width * height * 4, by: 4) {
+            let pixelAlpha = CGFloat(pixels[index + 3]) / 255
+            guard pixelAlpha > 0 else { continue }
+            let whiteness = max(0, min(1, CGFloat(min(pixels[index], pixels[index + 1], pixels[index + 2])) / 255 / pixelAlpha))
+            for channel in 0..<3 {
+                let value = target[channel] * (1 - whiteness) + whiteness
+                pixels[index + channel] = UInt8(max(0, min(255, (value * pixelAlpha * 255).rounded())))
+            }
+        }
+        guard let cgImage = context.makeImage() else { return self }
+        return UIImage(cgImage: cgImage, scale: pixelScale, orientation: .up).withRenderingMode(.alwaysOriginal)
     }
 }

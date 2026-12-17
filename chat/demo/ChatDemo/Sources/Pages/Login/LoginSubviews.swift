@@ -3,6 +3,20 @@ import TUIChatKit
 import SnapKit
 import UIKit
 
+enum LoginButtonPalette {
+    private static var isDark: Bool {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+        TUIChatKitTheme.colors.bgColorOperate.getRed(&red, green: &green, blue: &blue, alpha: nil)
+        return 0.299 * red + 0.587 * green + 0.114 * blue < 0.5
+    }
+
+    static var normal: UIColor { UIColor(hexValue: isDark ? 0xFF4086FF : 0xFF1C66E5) }
+
+    static var pressed: UIColor { UIColor(hexValue: isDark ? 0xFF5C9DFF : 0xFF0D49BF) }
+
+    static var disabled: UIColor { UIColor(hexValue: isDark ? 0xFF243047 : 0xFFCCE2FF) }
+}
+
 final class LocalLoginViewController: UIViewController {
     private static let iconSize: CGFloat = 60
     private static let fieldHeight: CGFloat = 48
@@ -16,7 +30,11 @@ final class LocalLoginViewController: UIViewController {
     private let errorLabel = UILabel()
     private let loginButton = UIButton(type: .custom)
     private let loadingIndicator = UIActivityIndicatorView(style: .medium)
-    private let closeButton = UIButton(type: .custom)
+    private let closeButton: ExpandedHitButton = {
+        let button = ExpandedHitButton(type: .custom)
+        button.hitAreaExpansion = 6
+        return button
+    }()
 
     private var isLoggingIn = false
 
@@ -82,15 +100,15 @@ final class LocalLoginViewController: UIViewController {
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
         logoImageView.image = UIImage(systemName: "bubble.left.and.bubble.right.fill")
-        logoImageView.tintColor = colors.buttonColorPrimaryDefault
+        logoImageView.tintColor = LoginButtonPalette.normal
         logoImageView.contentMode = .scaleAspectFit
-        titleLabel.text = LocalizedChatString("AppTitle")
+        titleLabel.text = LocalizedDemoString("AppTitle")
         titleLabel.font = .systemFont(ofSize: 34, weight: .bold)
         titleLabel.textColor = colors.textColorPrimary
-        subtitleLabel.text = LocalizedChatString("AppSubtitle")
+        subtitleLabel.text = LocalizedDemoString("AppSubtitle")
         subtitleLabel.font = .systemFont(ofSize: 15)
         subtitleLabel.textColor = colors.textColorTertiary
-        userIDField.placeholder = LocalizedChatString("EnterUserID")
+        userIDField.placeholder = LocalizedDemoString("EnterUserID")
         userIDField.textAlignment = LanguageHelper.isRTL ? .right : .left
         userIDField.backgroundColor = colors.buttonColorSecondaryDefault
         userIDField.textColor = colors.textColorPrimary
@@ -106,7 +124,7 @@ final class LocalLoginViewController: UIViewController {
         errorLabel.font = .systemFont(ofSize: 12)
         errorLabel.textColor = colors.textColorTertiary
         errorLabel.numberOfLines = 0
-        loginButton.setTitle(LocalizedChatString("login"), for: .normal)
+        loginButton.setTitle(LocalizedDemoString("login"), for: .normal)
         loginButton.setTitleColor(colors.textColorButton, for: .normal)
         loginButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
         loginButton.layer.cornerRadius = Self.fieldCornerRadius
@@ -130,7 +148,7 @@ final class LocalLoginViewController: UIViewController {
         let colors = TUIChatKitTheme.colors
         let enabled = !(userIDField.text ?? "").isEmpty && !isLoggingIn
         loginButton.isEnabled = enabled
-        loginButton.backgroundColor = enabled ? colors.buttonColorPrimaryDefault : colors.buttonColorPrimaryDisabled
+        loginButton.backgroundColor = enabled ? LoginButtonPalette.normal : LoginButtonPalette.disabled
     }
 
     @objc private func handleUserIDChanged() {
@@ -147,8 +165,8 @@ final class LocalLoginViewController: UIViewController {
     }
 
     @objc private func handleLoginTapped() {
-        guard let appID = Int32(SDKAPPID), appID > 0 else {
-            errorLabel.text = LocalizedChatString("InvalidSDKAppID")
+        guard let appID = Int32(exactly: SDKAPPID), appID > 0 else {
+            errorLabel.text = LocalizedDemoString("InvalidSDKAppID")
             showConfigGuideAlert(errorMessage: nil)
             return
         }
@@ -162,7 +180,7 @@ final class LocalLoginViewController: UIViewController {
             guard let self = self else { return }
             self.isLoggingIn = false
             self.loadingIndicator.stopAnimating()
-            self.loginButton.setTitle(LocalizedChatString("login"), for: .normal)
+            self.loginButton.setTitle(LocalizedDemoString("login"), for: .normal)
             if success {
                 UserDefaults.standard.set(userID, forKey: "LoginUser")
                 UserDefaults.standard.set("local", forKey: "LoginType")
@@ -176,19 +194,18 @@ final class LocalLoginViewController: UIViewController {
     }
 
     private func showConfigGuideAlert(errorMessage: String?) {
-        let message = (errorMessage ?? LocalizedChatString("LoginFailed"))
-            + "\n\n" + LocalizedChatString("LoginConfigGuide")
-        let alert = UIAlertController(
-            title: LocalizedChatString("LoginFailed"),
+        let message = (errorMessage ?? LocalizedDemoString("LoginFailed"))
+            + "\n\n" + LocalizedDemoString("LoginConfigGuide")
+        WindowAlertManager.shared.showAlert(
+            title: LocalizedDemoString("LoginFailed"),
             message: message,
-            preferredStyle: .alert
+            cancelText: LocalizedDemoString("Cancel"),
+            confirmText: LocalizedDemoString("ViewDocument"),
+            onConfirm: {
+                guard let url = URL(string: "https://cloud.tencent.com/document/product/269/68228") else { return }
+                UIApplication.shared.open(url)
+            }
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("ViewDocument"), style: .default) { _ in
-            guard let url = URL(string: "https://cloud.tencent.com/document/product/269/68228") else { return }
-            UIApplication.shared.open(url)
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        present(alert, animated: true)
     }
 }
 

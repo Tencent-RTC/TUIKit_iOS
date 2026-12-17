@@ -3,13 +3,10 @@
 "Confirm" = "تأكيد";
 "Cancel" = "إلغاء";
 "Send" = "إرسال";
-"Save" = "حفظ";
+
 "You" = "أنت";
 "you" = "أنت";
-"Male" = "ذكر";
-"Female" = "أنثى";
-"GenderSecret" = "سري";
-"ProfileNickname" = "الاسم المستعار";
+
 "File" = "ملف";
 "Download" = "تحميل";
 "Unsetted" = "غير مضبوط";
@@ -29,7 +26,7 @@
 "Copy" = "نسخ";
 "Delete" = "حذف";
 "Revoke" = "سحب";
-"Retry" = "إعادة المحاولة";
+
 "Re_send" = "إعادة الإرسال";
 "Make_a_call" = "إجراء مكالمة";
 "Done" = "تم";
@@ -42,7 +39,7 @@
 "None" = "لا شيء";
 "Alia" = "ملاحظة";
 "Group" = "مجموعة";
-"Accept" = "\U200Fموافق\U200F";
+
 "Decline" = "رفض";
 "send_success" = "تم الإرسال بنجاح";
 "add_success" = "تمت الإضافة بنجاح";
@@ -55,25 +52,17 @@
 "please_fill_in_verification_information" = "يرجى ملء معلومات التحقق";
 "please_fill_in_remarks_group_info" = "يرجى ملء معلومات الملاحظات والمجموعة";
 "no_set" = "غير مضبوط";
-"logout" = "تسجيل الخروج";
-"login" = "تسجيل الدخول";
+
 "Settings" = "إعداد";
 "PersonalInfo" = "المعلومات الشخصية";
-"SelectLanguage" = "اللغة";
-"SelectTheme" = "اختر المظهر";
-"SelectThemeColor" = "لون السمة";
-"SelectThemeColorTitle" = "اختر لون السمة";
-"SelectThemeMode" = "السمة";
-"SelectPrimaryColor" = "اللون الأساسي";
-"DefaultColor" = "افتراضي";
-"ClearCustomColor" = "مسح اللون المخصص";
+
 "ReadAll" = "تمت القراءة من الجميع";
 "Hide" = "إخفاء";
 "Delete" = "حذف";
 "ContactsJoinGroup" = "إضافة مجموعة";
 "ContactsAddFriends" = "إضافة صديق";
 "ChatsNewChatText" = "بدء دردشة";
-"ChatsNewGroupText" = "إنشاء مجموعة";
+"ChatsNewGroupText" = "إنشاء دردشة جماعية";
 "ChatsSelectContact" = "اختيار جهة الاتصال";
 "GroupJoin" = "إضافة مجموعة";
 "GroupRequestJoinGroupFormat" = "%@ يطلب الانضمام إلى المحادثة الجماعية";
@@ -101,7 +90,7 @@
 "ChatBackgroundCustom" = "مخصص";
 "CallStart" = "بدء الاتصال";
 "CallAccept" = "تمت الإجابة";
-"CallDurationFormat" = "%@ المدة";
+"CallDurationFormat" = "المدة %@";
 "CallInvalidCommand" = "أمر اتصال غير صالح";
 "CallSwitchToAudio" = "التبديل إلى مكالمة صوتية";
 "CallSwitchToAudioAccept" = "تأكيد التحويل من الفيديو إلى الصوت";
@@ -120,8 +109,7 @@
 "CallGroupAcceptFormat" = "أجاب %@";
 "CallGroupSwitchToAudioFormat" = "حوّل %@ إلى مكالمة صوتية";
 "CallGroupConfirmSwitchToAudioFormat" = "أكد %@ التحويل إلى مكالمة صوتية";
-"ProfileDetails" = "التفاصيل";
-"ProfileStatus" = "الحالة";
+
 "NotFriendYet" = "لستم أصدقاء بعد";
 "AddFriend" = "إضافة صديق";
 "ContactListAddContact" = "إضافة جهة اتصال";
@@ -137,15 +125,14 @@
 "ProfileSetBackgroundImage" = "تعيين صورة خلفية للمحادثة الحالية";
 "ProfilePhoto" = "الصورة الرمزية";
 "ProfileName" = "الاسم المستعار";
-"ProfileAccount" = "الحساب";
+
 "ProfileSignature" = "\U200Fالتوقيع\U200F";
-"ProfileGender" = "النوع";
-"ProfileEditName" = "تعديل الاسم المستعار";
+
 "ProfileEditNameDesc" = "الصينية فقط والحروف والأرقام والشرطات السفلية";
-"ProfileEditSignture" = "تعديل التوقيع الشخصي";
+
 "ProfileEditGender" = "تعديل الجنس";
 "ProfileEdit" = "تعديل";
-"ProfileBirthday" = "تاريخ الميلاد";
+
 "FriendRequestFormat" = "أنا %@";
 "FriendRequestFillInfo" = "إضافة صديق";
 "FriendOneWay" = "صديق في اتجاه واحد";
@@ -155,32 +142,12 @@
 "FriendAddResultForbid" = "الطرف الآخر ممنوع إضافته";
 "FriendAddResultSuccess" = "تمت الإضافة إلى قائمة الأصدقاء";
 "FriendAddResultExists" = "الطرف الآخر هو بالفعل صديق لك";
-"MeFriendRequest" = "عند إضافتي كصديق";
-"MeFriendRequestMethodAgreeAll" = "الموافقة على أي شخص يرغب في إضافتي كصديق";
-"MeFriendRequestMethodNeedConfirm" = "تتطلب التحقق";
-"MeFriendRequestMethodDenyAll" = "رفض أي شخص يرغب في إضافتي كصديق";
-"MeMessageReadStatus" = "إيصالات قراءة الرسائل";
-"MeMessageReadStatusOpenDesc" = "عند الإغلاق، لن تظهر حالة قراءة الرسائل في الرسائل التي تستلمها أو ترسلها، ولن تتمكن من معرفة ما إذا قرأ الطرف الآخر الرسالة أم لا، وبالمثل، الطرف الآخر لن يتمكن من معرفة ما إذا قرأت الرسالة أم لا.";
-"MeMessageReadStatusCloseDesc" = "عند الفتح، ستظهر حالة قراءة الرسائل في الرسائل التي تستلمها أو ترسلها في المحادثات الجماعية، ويمكنك رؤية ما إذا قرأ الطرف الآخر الرسالة أم لا. إذا قام أصدقاؤك في المحادثات الفردية بتفعيل حالة قراءة الرسائل، ستظهر حالة قراءة الرسائل في المحادثات الفردية التي تتبادلها معهم.";
-"ShowOnlineStatus" = "عرض حالة الاتصال";
-"ShowOnlineStatusOpenDesc" = "عند الإغلاق، لن ترى حالة الاتصال (متصل/غير متصل) لأصدقائك في قائمة المحادثات وقائمة الأصدقاء.";
-"ShowOnlineStatusCloseDesc" = "عند الفتح، سترى حالة الاتصال (متصل/غير متصل) لأصدقائك في قائمة المحادثات وقائمة الأصدقاء.";
+
 "ShowPackageToast" = "هذه الميزة متاحة في الإصدار الفاخر";
-"ShowCallsRecord" = "عرض سجل المكالمات";
+
 "Classic" = "التصميم الكلاسيكي";
 "Minimalist" = "التصميم البسيط";
-"ThemeColorBrightness" = "السطوع";
-"ThemeColorHue" = "تدرج اللون";
-"ThemeColorReset" = "إعادة تعيين";
-"ThemeColorSaturation" = "التشبع";
-"ThemeNameSystemFollowTitle" = "متابعة نظام الجهاز";
-"ThemeNameSystemFollowSubTitle" = "عند الفتح، سيتم عرض التصميم الافتراضي (الخفيف/الداكن) فقط، ولا يمكن تغيير تصميم التطبيق إلى أي تصميم آخر.";
-"ThemeNameSerious" = "جدي";
-"ThemeNameLight" = "فاتح";
-"ThemeNameLivey" = "حيوي";
-"ThemeNameDark" = "داكن";
-"ThemeNameSystem" = "اتباع النظام";
-"Welcome" = "مرحبًا بك في عائلة Tencent Cloud IM!";
+
 "MicCamerAuthTips" = "يرجى تمكين إذن الوصول إلى الميكروفون والكاميرا";
 "MicAuth" = "يرجى تمكين إذن الوصول إلى الميكروفون";
 "TipsConfirmResendMessage" = "هل ترغب في إعادة إرسال هذه الرسالة؟";
@@ -316,7 +283,7 @@
 "MessageReadC2CRead" = "مقروء";
 "MessageReadC2CUnRead" = "غير مقروء";
 "MessageReadC2CUnReadDetail" = "لم يتم القراءة بعد";
-"MessageReadDetail" = "إيصال القراءة";
+"MessageReadDetail" = "إيصالات القراءة";
 "MessageReadNoMoreData" = "لا توجد بيانات أخرى";
 "MessageReadGetReadMembersFail" = "فشل في الحصول على قائمة المستخدمين الذين قرأوا الرسالة";
 "MessageReadGetUnreadMembersFail" = "فشل في الحصول على قائمة المستخدمين الذين لم يقروا الرسالة";
@@ -383,16 +350,13 @@
 "GroupJoinForbidden" = "غير مسموح بالانضمام لهذه المجموعة";
 "GroupJoinRequestFailed" = "فشل في إرسال طلب الانضمام للمجموعة";
 "OfflinePushCallTips" = "لديك طلب مكالمة";
-"ChatTap2Remove" = "انقر للإزالة";
 "ChatPendencyTitle" = "انقر للمعالجة";
 "ChatPendencyRequestToJoinGroupFormat" = "%d طلبات الانضمام إلى المجموعة";
 "ChatTipsAtMe" = "أشار إليك شخص";
 "ChatBackToLatestLocation" = "العودة إلى الأحدث";
 "ChatBackToQuoteLocation" = "العودة إلى موضع الاقتباس";
 "ChatNewMessages" = "%@ رسالة جديدة";
-"AllowTypeAcceptOne" = "السماح للجميع";
-"AllowTypeNeedConfirm" = "تتطلب التحقق";
-"AllowTypeDeclineAll" = "رفض الجميع";
+
 "Multiple" = "تحديد متعدد";
 "Forward" = "إعادة توجيه";
 "Resend" = "إعادة إرسال";
@@ -417,6 +381,7 @@
 "RelayErrorForwardFormat" = "@فشل إعادة التوجيه، code:%d, desc:%@";
 "RelayTargetCreateNewChat" = "إنشاء دردشة جديدة";
 "RelayTargetCreateNewGroup" = "إنشاء مجموعة جديدة";
+"RelayTargetSelectConversation" = "اختر محادثة";
 "RelayTargetSelectFromContacts" = "اختيار من جهات الاتصال";
 "RelayTargetCrateGroupError" = "فشل إنشاء المجموعة";
 "RelayTargetNoneTips" = "يرجى تحديد جهة اتصال أو محادثة";
@@ -450,8 +415,7 @@
 "AddGroup" = "إضافة مجموعة";
 "SearchUserID" = "البحث عن معرف المستخدم";
 "SearchGroupID" = "البحث عن معرف المجموعة";
-"NoSelfSignature" = "لا يوجد توقيع شخصي حاليًا";
-"MeSignaturePrefix" = "الحالة";
+
 "SelfSignatureFormat" = "توقيع شخصي: %@";
 "GroupProfileManage" = "إدارة المجموعة";
 "GroupManageShutupAllTips" = "عند التفعيل، يُسمح فقط لمالك المجموعة والمشرفين بالتحدث.";
@@ -504,6 +468,8 @@
 "InputRecordTipsTitle" = "قم بتحرير الإصدار لإرساله، اسحب لليسار للإلغاء";
 "InputRecordCancelTipsTitle" = "تم إلغاء الإصدار";
 "InputRecordRejectedInCall" = "جاري المكالمة الصوتية أو الفيديو، يرجى المحاولة لاحقًا";
+"MessageInputGroupCallInProgress" = "توجد مكالمة جارية بالفعل في هذه المجموعة";
+"GroupVideoCallAlreadyExists" = "توجد مكالمة فيديو جارية في هذه المجموعة. لا يمكنك بدء مكالمة أخرى.";
 "InputRecordRejectedIsRecording" = "جاري التسجيل الصوتي، يرجى الانتظار حتى ينتهي";
 "StickyonTop" = "تثبيت";
 "CancelStickonTop" = "إلغاء التثبيت";
@@ -524,8 +490,9 @@
 "Reference" = "اقتباس";
 "NotSupportThisMessage" = "[لا يتم دعم عرض هذه الرسالة مؤقتًا]";
 "RepliesOriginMessageRevoke" = "تم إبطال محتوى الرد";
-"ReferenceOriginMessageRevoke" = "تم إبطال المحتوى المقتبس";
-"ReferenceOriginMessageDeleted" = "تم حذف المحتوى المقتبس";
+"ReferenceOriginMessageRevoke" = "تم سحب الرسالة الأصلية";
+"ReferenceOriginMessageDeleted" = "تم حذف الرسالة الأصلية";
+"ReferenceOriginMessageNotFound" = "المحتوى المقتبس غير متوفر";
 "QuoteSenderFormat" = "%@:";
 "AudioPlaybackStyleLoudspeaker" = "مكبر الصوت";
 "AudioPlaybackStyleHandset" = "سماعة الهاتف";
@@ -540,7 +507,7 @@
 "TranslateDefaultTips" = "الترجمة مقدمة من Tencent Cloud IM";
 "TranslateFailed" = "تعذرت الترجمة";
 "Hide" = "إخفاء";
-"TranslateMessage" = "الترجمة إلى";
+
 "TranslateLanguageNotSupport" = "اللغة المستهدفة غير مدعومة، يرجى تغيير اللغة";
 "ConvertToText" = "إلى نص";
 "ConvertToTextFailed" = "تعذر التحويل";
@@ -584,10 +551,10 @@
 "CreatGroupType_Public" = "مجموعة تواصل مع غرباء (Public)";
 "CreatGroupType_Meeting" = "مجموعة اجتماع مؤقتة (Meeting)";
 "CreatGroupType_Community" = "\U200Fمجتمع (Community)\U200F";
-"CreatGroupType_Work_Desc" = "\U200Fمجموعة عمل الأصدقاء (Work): تشبه محادثات WeChat العادية، بعد الإنشاء، يمكن للأصدقاء الموجودين في المجموعة دعوة أصدقائهم للانضمام دون الحاجة إلى موافقة المضافين أو الموافقة من قبل مالك المجموعة.\U200F";
-"CreatGroupType_Public_Desc" = "\U200Fمجموعة تواصل الغرباء (Public): تشبه مجموعات QQ، بعد الإنشاء، يمكن لمالك المجموعة تعيين مشرفين للمجموعة، عندما يبحث المستخدمون عن معرف المجموعة ويطلبون الانضمام، يجب عليهم الحصول على موافقة من مالك المجموعة أو المشرفين قبل الانضمام إلى المجموعة.\U200F";
-"CreatGroupType_Meeting_Desc" = "\U200Fمجموعة اجتماعات مؤقتة (Meeting): بعد الإنشاء، يمكن للمستخدمين الانضمام والخروج من المجموعة بحرية، ويمكنهم عرض الرسائل قبل الانضمام إلى المجموعة.\U200F";
-"CreatGroupType_Community_Desc" = "\U200Fالمجتمع (Community): بعد الإنشاء يمكن الدخول والخروج بحرية، يدعم حتى 100000 شخص، يدعم تخزين الرسائل السابقة، بعد البحث عن معرف المجموعة وإرسال طلب الانضمام، يمكن الانضمام إلى المجموعة دون حاجة لموافقة المشرف.\U200F";
+"CreatGroupType_Work_Desc" = "\U200Fتشبه محادثات WeChat العادية، بعد الإنشاء، يمكن للأصدقاء الموجودين في المجموعة دعوة أصدقائهم للانضمام دون الحاجة إلى موافقة المضافين أو الموافقة من قبل مالك المجموعة.\U200F";
+"CreatGroupType_Public_Desc" = "\U200Fتشبه مجموعات QQ، بعد الإنشاء، يمكن لمالك المجموعة تعيين مشرفين للمجموعة، عندما يبحث المستخدمون عن معرف المجموعة ويطلبون الانضمام، يجب عليهم الحصول على موافقة من مالك المجموعة أو المشرفين قبل الانضمام إلى المجموعة.\U200F";
+"CreatGroupType_Meeting_Desc" = "\U200Fبعد الإنشاء، يمكن للمستخدمين الانضمام والخروج من المجموعة بحرية، ويمكنهم عرض الرسائل قبل الانضمام إلى المجموعة.\U200F";
+"CreatGroupType_Community_Desc" = "\U200Fبعد الإنشاء يمكن الدخول والخروج بحرية، يدعم حتى 100000 شخص، يدعم تخزين الرسائل السابقة، بعد البحث عن معرف المجموعة وإرسال طلب الانضمام، يمكن الانضمام إلى المجموعة دون حاجة لموافقة المشرف.\U200F";
 "CreatGroupType_See_Doc" = "انظر الوثائق المنتج";
 "CreatGroupType_Desc_Highlight" = "وثائق المنتج";
 "CreatGroupType_See_Doc_Simple" = "عرض وثائق المنتج";
@@ -803,7 +770,7 @@
 "PleaseEnterVerificationInfo" = "يرجى إدخال معلومات التحقق";
 "FriendRemarkSetting" = "إعداد ملاحظة الصديق";
 "PleaseEnterRemarkName" = "يرجى إدخال اسم الملاحظة";
-"Sending" = "جاري الإرسال...";
+
 "ApplyJoinGroup" = "طلب الانضمام إلى المجموعة";
 "Joining" = "جاري الانضمام...";
 "GroupID" = "معرف المجموعة";
@@ -827,7 +794,7 @@
 "SendMessage" = "رسالة أو اضغط...";
 "SendMessageTextOnly" = "أرسل رسالة...";
 "EmptyContent" = "لا يوجد محتوى";
-"ClearAllUnreadSuccess" = "تم مسح كل الرسائل غير المقروءة";
+
 "AudioDownloadFailed" = "فشل تحميل الرسالة الصوتية";
 "UnknownFile" = "ملف غير معروف";
 "FileDownloadFailed" = "فشل تحميل الملف";
@@ -837,31 +804,11 @@
 "VideoMessageBodyEmpty" = "جسم رسالة الفيديو فارغ";
 "MessageListLoadFailed" = "فشل في الحصول على قائمة الرسائل";
 "TabChats" = "الرسائل";
-"TabCalls" = "المكالمات";
-"TabContacts" = "جهات الاتصال";
-"TabSettings" = "أنا";
-"AppTitle" = "الدردشة";
-"AppSubtitle" = "ابدأ رحلة الدردشة بسهولة";
-"EnterUserID" = "أدخل معرف المستخدم";
-"LoginFailed" = "فشل تسجيل الدخول";
-"InvalidSDKAppID" = "معرف SDK غير صالح";
-"LoginConfigGuide" = "يرجى التحقق من تكوين SDKAPPID و SECRETKEY في GenerateTestUserSig.swift بشكل صحيح. راجع: Tencent Cloud Documentation > Instant Messaging > Demo Zone > Quick Start > Mobile > iOS (UIKit).";
-"ViewDocument" = "عرض الوثائق";
-"ColorRed" = "أحمر";
-"ColorOrange" = "برتقالي";
-"ColorYellow" = "أصفر";
-"ColorGreen" = "أخضر";
-"ColorBlue" = "أزرق";
-"ColorPurple" = "بنفسجي";
-"CustomTheme" = "مخصص";
+
 "GetC2CSettingInfoFailed" = "فشل في الحصول على معلومات إعدادات الدردثة الفردية";
 "GetGroupSettingInfoFailed" = "فشل في الحصول على معلومات إعدادات المجموعة";
 "VoiceSendMessageDesc" = "مرر لأعلى للإلغاء أو حرّر للإرسال";
 "VoiceSendMessageCancelDesc" = "حرّر للإلغاء";
-"MessageReadReceipt" = "إيصالات قراءة الرسائل";
-"MessageReadReceiptEnabledDesc" = "عند الإغلاق، لن تظهر حالة قراءة الرسائل في الرسائل التي تستلمها أو ترسلها، ولن تتمكن من معرفة ما إذا قرأ الطرف الآخر الرسالة أم لا، وبالمثل، الطرف الآخر لن يتمكن من معرفة ما إذا قرأت الرسالة أم لا.";
-"MessageReadReceiptDisabledDesc" = "عند الفتح، ستظهر حالة قراءة الرسائل في الرسائل التي تستلمها أو ترسلها في المحادثات الجماعية، ويمكنك رؤية ما إذا قرأ الطرف الآخر الرسالة أم لا. إذا قام أصدقاؤك في المحادثات الفردية بتفعيل حالة قراءة الرسائل، ستظهر حالة قراءة الرسائل في المحادثات الفردية التي تتبادلها معهم.";
-"Style" = "مظهر";
 
 "MentionSelectMember" = "اختر عضوًا في المجموعة";
 "MentionAll" = "الجميع";
@@ -873,32 +820,7 @@
 "voice_message_voice_xiaomei" = "Xiaomei (Female)";
 "voice_message_voice_xiaoxin" = "Xiaoxin (Female)";
 "voice_message_voice_xiaoyue" = "Xiaoyue (Female)";
-"VoiceMessageSettings" = "إعدادات الرسائل الصوتية";
-"VoiceClone" = "استنساخ الصوت";
-"VoiceSelect" = "اختيار الصوت";
-"VoiceCloneTip" = "سجّل مقطعًا صوتيًا مدته 10-18 ثانية لاستنساخ صوتك الخاص";
-"VoiceCloneReadingTitle" = "يُنصح بقراءة النص التالي:";
-"VoiceCloneSample" = "مرحبًا بالجميع، أنا مساعدك الصوتي الخاص، يسعدني خدمتك. الطقس جميل حقًا اليوم، أتمنى أن تكون في مزاج رائع.";
-"VoiceCloneAuthTip" = "يتطلب إنشاء صوت الحصول على تسجيل صوتك. تُستخدم هذه المعلومات الحساسة فقط لهذه الميزة. إذا لم توافق على التفويض، فقد لا تتمكن من استخدام استنساخ الصوت. التسجيل يعني الموافقة على التفويض.";
-"VoiceCloneNameHint" = "أدخل اسم الصوت (اختياري)";
-"VoiceCloneDefaultName" = "صوتي";
-"VoiceCloneSubmit" = "إرسال الاستنساخ";
-"VoiceCloneStart" = "اضغط لبدء التسجيل";
-"VoiceCloneStop" = "اضغط لإيقاف التسجيل";
-"VoiceCloneDone" = "اكتمل التسجيل";
-"VoiceCloneTooShortMessage" = "يرجى التسجيل لمدة 3 ثوانٍ على الأقل";
-"VoiceClonePermissionDenied" = "إذن الميكروفون مطلوب للتسجيل.";
-"VoiceCloneRecordFailed" = "فشل التسجيل";
-"VoiceCloneEmptyRecord" = "يرجى تسجيل مقطع صوتي أولاً";
-"VoiceCloneSuccessTitle" = "نجح الاستنساخ";
-"VoiceCloneSuccessMessage" = "تم إنشاء صوتك الخاص بنجاح!";
-"VoiceCloneFailed" = "فشل استنساخ الصوت";
-"VoiceDefaultGroup" = "الأصوات الافتراضية";
-"VoiceCustomGroup" = "الأصوات المخصصة";
-"VoiceCustomEmpty" = "لا توجد أصوات مخصصة بعد";
-"VoiceCustomBadge" = "مخصص";
-"VoiceDelete" = "حذف";
-"VoiceDeleteFailed" = "فشل الحذف";
+
 "VoiceListenFromHere" = "الاستماع من هنا";
 "VoiceListenSelfSpeaker" = "أنا";
 "VoiceListenSaysFormat" = "\"%1$@ قال: \"";
@@ -908,6 +830,7 @@
 "VoiceListenSentMergedFormat" = "%@ أرسل: %@";
 "message_input_cancel" = "إلغاء";
 "message_input_transcribe_to_text" = "إلى نص";
+"message_input_transcribe_glyph" = "نص";
 "message_input_realtime_transcribing" = "جارٍ الاستماع…";
 "message_input_release_send_hint" = "حرر للإرسال";
 "message_input_slide_transcribe_hint" = "اسحب للتحويل إلى نص";
@@ -919,22 +842,6 @@
 "GroupChatInfoTitle" = "معلومات المجموعة";
 "CreateGroupTitle" = "إنشاء مجموعة";
 "ConfirmSelectionFormat" = "تأكيد(%zd)";
-"AboutTencentIM" = "حول Tencent Cloud IM";
-"AboutSDKVersion" = "إصدار SDK";
-"AboutContactUs" = "اتصل بنا";
-"AboutPrivacyRegulations" = "سياسة الخصوصية";
-"AboutUserAgreement" = "اتفاقية المستخدم";
-"AboutDisclaimer" = "إخلاء المسؤولية";
-"AboutPersonalInformationCollectionList" = "قائمة المعلومات الشخصية المجمّعة";
-"About3PartySharingList" = "قائمة المعلومات المشتركة مع أطراف ثالثة";
-"AboutCloseAccount" = "إلغاء الحساب";
-"AboutCloseAccountDescribe" = "بعد إلغاء هذا الحساب، لن تتمكن من استخدامه، وسيتم حذف البيانات ذات الصلة بشكل دائم. الحساب الحالي: %@";
-"AboutCloseAccountAlterMsg" = "هل أنت متأكد أنك تريد إلغاء هذا الحساب؟";
-"AboutCloseAccountAlterAction" = "تأكيد";
-"AboutCloseAccountNoToken" = "فشل إلغاء الحساب. لم يتم اكتشاف رمز أو رقم هاتف محمول مرتبط بالحساب الحالي. يرجى تسجيل الدخول باستخدام رقم هاتفك.";
-"AboutCloseAccountSuccessful" = "تم إلغاء الحساب بنجاح";
-"AboutCloseAccountFailedWithError" = "فشل إلغاء الحساب\nerrorCode: %ld, errorMsg: %@";
-"AboutDisclaimerText" = "تطبيق Tencent Cloud Chat (\"هذا المنتج\") هو منتج تجريبي مقدّم من Tencent Cloud، وتملك Tencent Cloud حقوق النشر والملكية لهذا المنتج. يُستخدم هذا المنتج فقط لتجربة الوظائف ولا يجوز استخدامه لأي أغراض تجارية. وامتثالاً للمتطلبات التنظيمية للجهات المعنية، يُمنع منعاً باتاً نشر أي محتوى إباحي أو مسيء أو عنيف أو سياسي مخالف للقانون أثناء الاستخدام.";
 
 "ConfigGroupNameLabel" = "اسم المجموعة";
 "ConfigGroupIDLabel" = "معرف المجموعة";
@@ -953,68 +860,32 @@
 "voice_message_translate_failed" = "تعذرت الترجمة";
 "voice_message_undo_translate" = "إلغاء الترجمة";
 
-"ChatSecurityWarning" = "لا تصدق بسهولة في التحويلات المصرفية والفوز بالجوائز وغيرها من المعلومات. كن حذرا عند التعامل مع مكالمات هاتفية غير معروفة لتجنب الوقوع في الخداع. يرجى الإبلاغ عن أي حالات مشبوهة في الوقت المناسب.";
-"ChatSecurityWarningReport" = "الإبلاغ عن ذلك هنا";
-
-"DemoChatCustomMessageMenuTitle" = "رسالة مخصصة";
-"DemoChatCustomMessageContent" = "مرحبًا بانضمامك إلى عائلة Cloud Communication IM!";
-"DemoChatCustomMessageViewDetails" = "عرض التفاصيل";
-
 "Reaction" = "تفاعل";
 "ReactionRecentUsed" = "المستخدمة مؤخرًا";
 "ReactionAllEmojis" = "الكل";
-"LoginHeroTitle" = "Tencent Cloud Chat";
-"LoginHeroSubtitle" = "مرحبًا بك في استخدام هذا التطبيق لتجربة منتجات Tencent Cloud Chat";
-"LoginCountryOrRegionLabel" = "الدولة/المنطقة";
-"LoginChineseMainland" = "الصين الرئيسية";
-"LoginPhoneNumberLabel" = "رقم الهاتف";
-"LoginInputPhoneHint" = "أدخل رقم الهاتف";
-"LoginVerificationCodeLabel" = "رمز التحقق";
-"LoginInputVerificationHint" = "أدخل الرمز";
-"LoginGetVerificationCode" = "الحصول على الرمز";
-"LoginResendSeconds" = "%d ث";
-"LoginInputPhone" = "يرجى إدخال رقم الهاتف";
-"LoginInputPhoneCode" = "يرجى إدخال رقم الهاتف والرمز";
-"LoginSendVerifyCode" = "تم إرسال رمز التحقق";
-"LoginSwitchLocal" = "دخول المطوّر";
-"LoginOfficialWebsite" = "زيارة الموقع الرسمي";
-"LoginNetworkError" = "خطأ في الشبكة، يرجى المحاولة مرة أخرى";
-"LoginFailedWithDesc" = "فشل تسجيل الدخول: %@";
-"LoginOpenBrowserFailed" = "لا يوجد تطبيق لفتح الرابط";
-"LoginPrivacyAgree" = "موافق ومتابعة";
-"LoginPrivacyRefuse" = "لا أوافق، الخروج";
-"LoginUserAgreement" = "\"اتفاقية المستخدم\"";
-"LoginPrivacyPolicySummary" = "\"ملخص سياسة الخصوصية\"";
-"LoginPrivacyPolicy" = "\"سياسة الخصوصية\"";
-"LoginSelfInfoCollection" = "\"قائمة جمع المعلومات الشخصية\"";
-"LoginThirdPartShared" = "\"قائمة مشاركة المعلومات مع الأطراف الثالثة\"";
-"LoginPrivacyDialogTips" = "مرحبًا بك في تطبيق تينسنت للتواصل الفوري Chat، ولحماية سلامة معلوماتك الشخصية، قمنا بتحديث \"سياسة الخصوصية\"، وذلك لتحسين محتوى جمع المعلومات الخاصة بالمستخدمين وأغراضها، وزيادة استخدام SDK الخاص بالأطراف الثالثة وغيرها من المحتويات.\n\nيرجى النقر على \"اتفاقية المستخدم\" و\"ملخص سياسة الخصوصية\" و\"سياسة الخصوصية\" و\"قائمة جمع المعلومات الشخصية\" و\"قائمة مشاركة المعلومات مع الأطراف الثالثة\" وقراءتها بعناية. إذا كنت توافق على هذه المحتويات، فيرجى النقر على \"موافق ومتابعة\" لبدء استخدام منتجاتنا وخدماتنا!";
+
 "ConversationDeleteChatConfirmTitle" = "حذف هذه المحادثة؟";
-"LoginVerificationCodeError" = "رمز التحقق غير صحيح، يرجى المحاولة مرة أخرى";
-"TabCalls" = "سجل المكالمات";
-"SettingsShowCalls" = "عرض سجل المكالمات";
-"DemoWelcomeMessage" = "مرحبًا بك في Chat Demo! يمكنك أولاً إرسال رسالة لتجربة الدردشة الأساسية.\nلإضافة أصدقاء، انتقل إلى صفحة جهات الاتصال واضغط على زر الإضافة في الصفحة الرئيسية.\nلتجربة مكالمات الصوت والفيديو، اضغط على زر الإضافة أدناه -> مكالمة صوتية/مكالمة فيديو.";
-"DemoCustomerServiceSummary" = "[خدمة العملاء الذكية]";
+
 "VideoTranscoding" = "جاري ضغط الفيديو...";
-"DemoTabAI" = "AI";
-"DemoAIPageTitle" = "مساعد الذكاء الاصطناعي";
-"DemoAISelectAgent" = "اختيار المساعد";
-"DemoAIAgentsEmpty" = "لا يوجد مساعدون متاحون";
-"DemoAICallButton" = "مكالمة صوتية";
-"DemoAICallModeFree" = "محادثة حرة";
-"DemoAICallListening" = "يستمع...";
-"DemoAICallThinking" = "يفكر...";
-"DemoAICallSpeaking" = "يمكنك الاستمرار في التحدث";
-"DemoAICallMuted" = "تم كتم الصوت";
-"DemoAICallDisclaimer" = "المحتوى تم إنشاؤه بواسطة الذكاء الاصطناعي";
-"DemoAICallPermissionDenied" = "يتطلب الدردشة الصوتية إذن الميكروفون";
-"DemoAICallStartFailed" = "فشل بدء التعرف على الصوت، يرجى المحاولة مرة أخرى";
-"DemoAICallStartFailedRetry" = "فشل الاتصال، اضغط على الميكروفون لإعادة المحاولة";
-"DemoAICallSendFailed" = "فشل الإرسال، يرجى المحاولة مرة أخرى";
-"DemoAICallReplyTimeout" = "لم يرد المساعد، يرجى المحاولة مرة أخرى";
-"DemoAICallAudioUnavailable" = "الميكروفون غير متوفر";
-"DemoAICallPlaybackUnavailable" = "تشغيل الصوت غير متاح، وسيتم عرض الردود كنص";
-"DemoAICallHangup" = "إنهاء المكالمة";
+
+"AIPageTitle" = "مساعد الذكاء الاصطناعي";
+"AISelectAgent" = "اختيار المساعد";
+"AIAgentsEmpty" = "لا يوجد مساعدون متاحون";
+"AICallButton" = "مكالمة صوتية";
+"AICallModeFree" = "محادثة حرة";
+"AICallListening" = "يستمع...";
+"AICallThinking" = "يفكر...";
+"AICallSpeaking" = "يمكنك الاستمرار في التحدث";
+"AICallMuted" = "تم كتم الصوت";
+"AICallDisclaimer" = "المحتوى تم إنشاؤه بواسطة الذكاء الاصطناعي";
+"AICallPermissionDenied" = "يتطلب الدردشة الصوتية إذن الميكروفون";
+"AICallStartFailed" = "فشل بدء التعرف على الصوت، يرجى المحاولة مرة أخرى";
+"AICallStartFailedRetry" = "فشل الاتصال، اضغط على الميكروفون لإعادة المحاولة";
+"AICallSendFailed" = "فشل الإرسال، يرجى المحاولة مرة أخرى";
+"AICallReplyTimeout" = "لم يرد المساعد، يرجى المحاولة مرة أخرى";
+"AICallAudioUnavailable" = "الميكروفون غير متوفر";
+"AICallPlaybackUnavailable" = "تشغيل الصوت غير متاح، وسيتم عرض الردود كنص";
+"AICallHangup" = "إنهاء المكالمة";
 
 // Video recorder
 "aspect" = "جوانب";
@@ -1024,3 +895,65 @@
 "record_mode_photo_tip" = "انقر على الصورة";
 "record_mode_video_tip" = "اضغط مطولاً لتسجيل";
 "send" = "أرسل";
+"AICallVoiceprintEnrolled" = "لقد حفظت صوتك، ومن الآن سأستجيب لصوتك فقط";
+"AICallAsrUnavailableTitle" = "التعرف على الكلام غير متاح";
+"AICallAsrUnavailableContent" = "نفدت حزمة التعرف على الكلام لهذا التطبيق أو لم يتم تفعيلها، لذا فإن المكالمات الصوتية غير متاحة مؤقتًا.";
+"AICallAsrUnavailableExit" = "إنهاء المكالمة";
+
+"AITransferToHuman" = "التحويل إلى موظف";
+"AICallTrySaying" = "جرّب أن تقول: \"%@\"";
+"AICallDuration" = "في مكالمة %@";
+"AICallConnecting" = "جارٍ الاتصال…";
+"AICallLabelMute" = "كتم";
+"AICallLabelUnmute" = "إلغاء الكتم";
+"AICallLabelSubtitle" = "الترجمة";
+
+"MessageReadCountFormat" = "قرأها %d";
+
+"ChatMeetingBusy" = "توجد مكالمة أو اجتماع جارٍ. أنهه قبل بدء آخر.";
+"ChatMeetingChecking" = "جارٍ التحقق من الاجتماع…";
+"ChatMeetingConfirmDescription" = "ستُرسل أيضًا دعوة للاجتماع إلى هذه الدردشة";
+"ChatMeetingStarting" = "جارٍ البدء…";
+"ChatMeetingStartFailed" = "تعذر إنشاء الاجتماع. يرجى البدء مجددًا.";
+"ChatMeetingCountFormat" = "%d في الاجتماع";
+"ChatMeetingCountUnavailable" = "عدد المشاركين غير متاح حاليًا";
+"ChatMeetingEnded" = "انتهى الاجتماع";
+"ChatMeetingEndedFormat" = "انتهى %@";
+"ChatMeetingInvalid" = "دعوة اجتماع غير صالحة";
+"ChatMeetingInvitationFailed" = "تعذر إرسال الدعوة";
+"ChatMeetingInvite" = "دعوة";
+"ChatMeetingJoin" = "دخول الاجتماع";
+"ChatMeetingCallIncoming" = "لديك دعوة إلى اجتماع";
+"ChatMeetingCallInviterFormat" = "دعاك %@ للانضمام إلى اجتماع";
+"ChatMeetingCallHostFormat" = "المضيف: %@";
+"ChatMeetingCallSlide" = "اسحب للانضمام";
+"ChatMeetingCallDecline" = "ليس الآن";
+"ChatMeetingJoined" = "تم الانضمام";
+"ChatMeetingJoining" = "جارٍ الانضمام…";
+"ChatMeetingLimitFormat" = "يمكن دعوة %d أشخاص في كل مرة، ثم دعوة المزيد لاحقًا.";
+"ChatMeetingLoadMore" = "تحميل المزيد / إعادة المحاولة";
+"ChatMeetingLoginRequired" = "سجّل الدخول لاستخدام الاجتماعات";
+"ChatMeetingLoginInfoLoading" = "جارٍ تحميل بيانات تسجيل الدخول. يرجى المحاولة بعد قليل.";
+"ChatMeetingMeeting" = "اجتماع";
+"ChatMeetingMeetingCreated" = "لم يبدأ الاجتماع بعد. أعد إرسال الدعوة أو ألغِ البدء.";
+"ChatMeetingPartialFailureFormat" = "فشل إرسال %d دعوات. أعد المحاولة.";
+"ChatMeetingQueryFailed" = "تعذر التحقق من الحالة. أعد المحاولة.";
+"ChatMeetingQuickStart" = "اجتماع سريع";
+"ChatMeetingRetry" = "إعادة المحاولة";
+"ChatMeetingReturn" = "العودة إلى الاجتماع";
+"ChatMeetingRunning" = "جارٍ";
+"ChatMeetingSearchLoaded" = "البحث في الأعضاء أو جهات الاتصال المحمّلة";
+"ChatMeetingSelectParticipants" = "اختيار المشاركين";
+"ChatMeetingGroupPeople" = "أعضاء المجموعة";
+"ChatMeetingOtherContacts" = "جهات اتصال أخرى";
+"ChatMeetingSearchParticipants" = "البحث عن المشاركين";
+"ChatMeetingRecentContacts" = "جهات الاتصال الأخيرة";
+"ChatMeetingSelectAllFormat" = "تحديد الكل (%d)";
+"ChatMeetingSelectAllLoadedFormat" = "تحديد المحمّلين (%d)";
+"ChatMeetingConfirmSelectionFormat" = "تأكيد (%d)";
+"ChatMeetingEmptyParticipants" = "لا يوجد أعضاء أو جهات اتصال لعرضها";
+"ChatMeetingSending" = "جارٍ الإرسال";
+"ChatMeetingStart" = "بدء اجتماع سريع";
+"ChatMeetingStillInMeeting" = "ما زلت في الاجتماع. ارجع وحاول المغادرة مجددًا.";
+"ChatMeetingTitleFormat" = "اجتماع سريع لـ %@";
+"ChatMeetingWaiting" = "بانتظار المشاركين";

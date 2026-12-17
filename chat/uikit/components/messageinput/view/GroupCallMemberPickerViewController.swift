@@ -20,6 +20,7 @@ final class GroupCallMemberPickerViewController: UIViewController {
     private let memberStore: GroupMemberStore
 
     private var members: [GroupMember] = []
+    private var loadedMemberCount = 0
 
     private var selectedMemberIDs: Set<String> = []
 
@@ -168,10 +169,13 @@ final class GroupCallMemberPickerViewController: UIViewController {
 
     private func refreshMembersFromState() {
         let newMembers = memberStore.state.value.memberList
-        if newMembers.count == members.count {
+        if newMembers.count == loadedMemberCount {
             hasMoreData = false
         }
-        members = newMembers
+        loadedMemberCount = newMembers.count
+        let selfUserID = LoginStore.shared.state.value.loginUserInfo?.userID ?? ""
+        members = newMembers.filter { !$0.userID.isEmpty && $0.userID != selfUserID }
+        selectedMemberIDs.formIntersection(Set(members.map { $0.userID }))
         pickerView.configure(
             userList: members.map {
                 UserPickerItem(
@@ -182,6 +186,8 @@ final class GroupCallMemberPickerViewController: UIViewController {
             },
             maxCount: Self.maxSelectableCount
         )
+        pickerView.setInitialSelectedIDs(selectedMemberIDs)
+        updateConfirmButtonState()
     }
 
     @objc private func handleCancel() {
@@ -189,8 +195,9 @@ final class GroupCallMemberPickerViewController: UIViewController {
     }
 
     @objc private func handleConfirm() {
+        let selfUserID = LoginStore.shared.state.value.loginUserInfo?.userID ?? ""
         let userIDs = members
-            .filter { selectedMemberIDs.contains($0.userID) }
+            .filter { !$0.userID.isEmpty && $0.userID != selfUserID && selectedMemberIDs.contains($0.userID) }
             .map { $0.userID }
         guard !userIDs.isEmpty else { return }
         onConfirm(userIDs)

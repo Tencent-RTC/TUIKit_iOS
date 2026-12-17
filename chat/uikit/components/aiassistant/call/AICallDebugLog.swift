@@ -3,6 +3,11 @@ import Foundation
 func AICallLog(_ message: String) {
     NSLog("%@", message)
     AICallDebugLog.shared.append(message)
+    #if DEBUG
+    DispatchQueue.main.async {
+        NotificationCenter.default.post(name: AICallDecorations.logNotification, object: message)
+    }
+    #endif
 }
 
 final class AICallDebugLog {

@@ -170,7 +170,8 @@ final class RealtimeASRImpl: NSObject {
         let ids = [session.sessionID, session.drainSessionID].compactMap { $0 }
         guard !response.sessionID.isEmpty, ids.contains(response.sessionID) else { return }
         let currentGeneration = generation
-        if !response.text.isEmpty {
+        let stable = response.isSentenceStable
+        if !response.text.isEmpty || stable {
             let index: Int
             if let existing = segmentIndices[response.chunkIndex] {
                 index = existing
@@ -180,9 +181,18 @@ final class RealtimeASRImpl: NSObject {
                 nextSegmentIndex = max(nextSegmentIndex, index + 1)
                 segmentIndices[response.chunkIndex] = index
             }
-            if segmentTexts[index] != response.text {
-                segmentTexts[index] = response.text
-                listener?.onReceiveTranscriberMessage(ChatRealtimeASRMessage(segmentIndex: index, sourceText: response.text, isCompleted: false))
+            let text = response.text.isEmpty ? (segmentTexts[index] ?? "") : response.text
+            let changed = segmentTexts[index] != text
+            if !text.isEmpty {
+                segmentTexts[index] = text
+            }
+            if changed || stable {
+                listener?.onReceiveTranscriberMessage(ChatRealtimeASRMessage(
+                    segmentIndex: index,
+                    sourceText: text,
+                    isCompleted: false,
+                    isSentenceStable: stable
+                ))
             }
         }
         guard active, generation == currentGeneration, response.isFinished else { return }
@@ -277,4 +287,11 @@ extension RealtimeASRImpl: VoiceAIAudioEngineDelegate {
     }
 
     func voiceAIAudioEngine(_ engine: VoiceAIAudioEngine, didFail message: String) {}
+
+    func voiceAIAudioEngineDidActivateVoiceprint(_ engine: VoiceAIAudioEngine) {
+        performOnMain {
+            guard $0.engine === engine else { return }
+            $0.listener?.onVoiceprintEnrolled()
+        }
+    }
 }

@@ -22,9 +22,9 @@ final class JoinGroupDetailViewController: CustomNavigationBarViewController {
 
     private static let inputCardMinHeight: CGFloat = 120
 
-    private static let sectionSpacerHeight: CGFloat = 10
+    private static let sectionSpacerHeight: CGFloat = MetricsScheme.groupGap
 
-    private static let actionRowHeight: CGFloat = 52
+    private static let actionRowHeight: CGFloat = MetricsScheme.settingCellH
 
     private static let toastDuration: TimeInterval = 2
 
@@ -145,11 +145,11 @@ final class JoinGroupDetailViewController: CustomNavigationBarViewController {
         contentStack.spacing = 0
         contentStack.alignment = .fill
 
-        infoCard.backgroundColor = colors.bgColorOperate
+        infoCard.backgroundColor = colors.listColorDefault
         let name = ContactDisplayFormatter.name(for: groupInfo)
         avatar.configure(avatarURL: groupInfo.avatarURL, fallbackName: name)
         nameLabel.text = name
-        nameLabel.font = FontScheme.caption1Bold
+        nameLabel.font = FontScheme.headline3Semibold
         nameLabel.textColor = colors.textColorPrimary
         idLabel.text = String(
             format: LocalizedChatString("ContactLabelValueFormat"),
@@ -163,7 +163,7 @@ final class JoinGroupDetailViewController: CustomNavigationBarViewController {
         sectionTitleLabel.font = FontScheme.caption2Regular
         sectionTitleLabel.textColor = colors.textColorSecondary
 
-        inputCard.backgroundColor = colors.bgColorOperate
+        inputCard.backgroundColor = colors.listColorDefault
         wordingTextView.backgroundColor = .clear
         wordingTextView.font = FontScheme.caption1Regular
         wordingTextView.textAlignment = LanguageHelper.isRTL ? .right : .left
@@ -175,8 +175,8 @@ final class JoinGroupDetailViewController: CustomNavigationBarViewController {
 
         sendButton.setTitle(LocalizedChatString("Send"), for: .normal)
         sendButton.setTitleColor(colors.textColorLink, for: .normal)
-        sendButton.titleLabel?.font = FontScheme.caption1Regular
-        sendButton.backgroundColor = colors.bgColorOperate
+        sendButton.titleLabel?.font = FontScheme.fontBody
+        sendButton.backgroundColor = colors.listColorDefault
     }
 
     private func bindInteraction() {

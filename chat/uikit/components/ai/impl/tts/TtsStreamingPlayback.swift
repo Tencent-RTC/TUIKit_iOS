@@ -4,12 +4,11 @@ import ImSDK_Plus
 
 final class TtsStreamingPlayback {
     private static let maximumPendingAudioBytes = 4 * 1024 * 1024
-    private static let maximumBufferedMilliseconds = 300000
-    private var playerToken = UUID()
+    private var waitForStartAcknowledgement = true
+    private var receivedEndOfStream = false
     private var pendingResponses: [V2TIMTTSResponse] = []
     private var pendingAudioBytes = 0
-    private var player: TtsAudioPlayback?
-    private var decoder: TtsOpusDecoder?
+    private var audioWorker: TtsStreamAudioWorker?
     private var elem: V2TIMStreamElem?
     private var messageID: String?
     private var generation = 0
@@ -30,29 +29,36 @@ final class TtsStreamingPlayback {
         guard let messageID else { return nil }
         return TtsPlaybackProgress(
             messageID: messageID,
-            playedMilliseconds: player?.playedMilliseconds ?? 0,
+            playedMilliseconds: audioWorker?.playedMilliseconds ?? 0,
             synthesizedMilliseconds: synthesizedSamples * 1000 / Int(TtsAudioConstants.sampleRate),
             isSynthesisFinished: synthesisFinished,
-            audioLevel: player?.currentLevel ?? 0
+            audioLevel: audioWorker?.currentLevel ?? 0
         )
     }
 
-    private func prepare() -> Bool {
-        if decoder == nil { decoder = TtsOpusDecoder() }
-        if player == nil {
-            let token = UUID()
-            playerToken = token
-            player = TtsAudioPlayback { [weak self] in
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.playerToken == token else { return }
-                    self.finishPlayback()
-                }
+    private func prepare(generation: Int) {
+        audioWorker = TtsStreamAudioWorker(onDecoded: { [weak self] samples, finished in
+            DispatchQueue.main.async {
+                guard let self, self.generation == generation, self.onCompletePending else { return }
+                self.synthesizedSamples = samples
+                self.synthesisFinished = finished
+                self.publishProgress()
             }
-        }
-        return decoder != nil && player?.start() == true
+        }, onFinished: { [weak self] in
+            DispatchQueue.main.async {
+                guard let self, self.generation == generation else { return }
+                self.finishPlayback()
+            }
+        }, onError: { [weak self] code, message in
+            DispatchQueue.main.async {
+                guard let self, self.generation == generation, self.onCompletePending else { return }
+                self.fail(code: code, message: message)
+            }
+        })
     }
 
     func playStreamMessage(message: V2TIMMessage, voiceId: String, speed: Float,
+                           waitForStartAcknowledgement: Bool,
                            onStart: (() -> Void)?, onProgress: ((TtsPlaybackProgress) -> Void)?,
                            onComplete: (() -> Void)?, onError: ((Int32, String) -> Void)?) {
         let id = message.msgID ?? ""
@@ -72,13 +78,10 @@ final class TtsStreamingPlayback {
             onError?(-2002, error.localizedDescription)
             return
         }
-        guard prepare() else {
-            stop(notifyCompletion: false)
-            onError?(-2002, "streaming audio playback is unavailable")
-            return
-        }
         generation += 1
         let currentGeneration = generation
+        prepare(generation: currentGeneration)
+        self.waitForStartAcknowledgement = waitForStartAcknowledgement
         messageID = id
         self.elem = elem
         self.onStart = onStart
@@ -147,11 +150,10 @@ final class TtsStreamingPlayback {
         synthesizedSamples = 0
         pendingResponses.removeAll()
         pendingAudioBytes = 0
-        playerToken = UUID()
+        receivedEndOfStream = false
         previousElem?.stopTTS(succ: nil, fail: nil)
-        player?.stop()
-        player = nil
-        decoder = nil
+        audioWorker?.cancel()
+        audioWorker = nil
         callback?()
     }
 
@@ -160,9 +162,9 @@ final class TtsStreamingPlayback {
     }
 
     private func receive(_ response: V2TIMTTSResponse) {
-        guard onCompletePending, response.msgID == messageID, !synthesisFinished,
-              let decoder, let player else { return }
-        if startPending {
+        guard onCompletePending, response.msgID == messageID, !receivedEndOfStream,
+              let audioWorker else { return }
+        if startPending && waitForStartAcknowledgement {
             let bytes = (response.audioDataList ?? []).reduce(0) { $0 + $1.count }
             guard bytes <= Self.maximumPendingAudioBytes - pendingAudioBytes, pendingResponses.count < 1024 else {
                 fail(code: -2004, message: "streaming audio pending queue exceeded limit")
@@ -174,42 +176,14 @@ final class TtsStreamingPlayback {
         }
         let responseGeneration = generation
         receivedAudioResponse = true
-        for packet in response.audioDataList ?? [] {
-            guard !packet.isEmpty else { continue }
-            guard let pcm = decoder.decode(packet: packet) else {
-                fail(code: -2003, message: "streaming Opus decode failed")
-                return
-            }
-            guard enqueue(pcm, player: player) else { return }
-        }
-        if response.isFinished {
-            if let tail = decoder.finish() {
-                guard enqueue(tail, player: player) else { return }
-            } else {
-                fail(code: -2003, message: "streaming Opus tail decode failed")
-                return
-            }
-            synthesisFinished = true
+        receivedEndOfStream = response.isFinished
+        guard audioWorker.decode(packets: response.audioDataList ?? [], isFinished: response.isFinished) else {
+            fail(code: -2004, message: "streaming audio decode queue exceeded limit")
+            return
         }
         publishProgress()
         guard generation == responseGeneration, onCompletePending else { return }
         startProgressTimer()
-        if synthesisFinished { player.markEndOfStream() }
-    }
-
-    private func enqueue(_ pcm: [Int16], player: TtsAudioPlayback) -> Bool {
-        let pendingSamples = synthesizedSamples - player.playedMilliseconds * Int(TtsAudioConstants.sampleRate) / 1000
-        let limit = Self.maximumBufferedMilliseconds * Int(TtsAudioConstants.sampleRate) / 1000
-        guard pcm.count <= limit - max(0, pendingSamples) else {
-            fail(code: -2004, message: "streaming audio playback queue exceeded limit")
-            return false
-        }
-        guard player.enqueue(pcm) else {
-            fail(code: -2002, message: "streaming audio buffer could not be scheduled")
-            return false
-        }
-        synthesizedSamples += pcm.count
-        return true
     }
 
     private func startProgressTimer() {

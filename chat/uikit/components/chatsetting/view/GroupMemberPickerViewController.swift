@@ -108,19 +108,19 @@ final class GroupMemberPickerViewController: CustomNavigationBarViewController {
     }
 
     private func setupViewStyle() {
-        view.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        view.backgroundColor = TUIChatKitTheme.colors.listColorDefault
     }
 
     private func setupNavActions() {
         let colors = TUIChatKitTheme.colors
         setNavBackHidden(true)
         cancelButton.setTitle(LocalizedChatString("Cancel"), for: .normal)
-        cancelButton.titleLabel?.font = FontScheme.caption1Regular
-        cancelButton.setTitleColor(colors.textColorLink, for: .normal)
+        cancelButton.titleLabel?.font = FontScheme.fontBody
+        cancelButton.setTitleColor(colors.textColorPrimary, for: .normal)
         cancelButton.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
         setNavLeadingView(cancelButton)
         confirmButton.setTitle(LocalizedChatString("Confirm"), for: .normal)
-        confirmButton.titleLabel?.font = FontScheme.caption1Regular
+        confirmButton.titleLabel?.font = FontScheme.body6Medium
         confirmButton.addTarget(self, action: #selector(handleConfirm), for: .touchUpInside)
         setNavTrailingView(confirmButton)
     }
@@ -240,7 +240,7 @@ final class GroupMemberPickerViewController: CustomNavigationBarViewController {
         guard usesNavConfirm else { return }
         let colors = TUIChatKitTheme.colors
         let hasSelection = !currentSelection.isEmpty
-        confirmButton.setTitleColor(hasSelection ? colors.textColorLink : colors.textColorDisable, for: .normal)
+        confirmButton.setTitleColor(hasSelection ? colors.buttonColorPrimaryDefault : colors.textColorDisable, for: .normal)
     }
 
     @objc private func handleCancel() {
@@ -275,17 +275,16 @@ final class GroupMemberPickerViewController: CustomNavigationBarViewController {
     }
 
     private func presentTransferOwnerConfirmation(groupID: String, groupStore: GroupStore, newOwnerID: String) {
-        let alert = UIAlertController(
-            title: LocalizedChatString("GroupTransferOwnerConfirmTips"),
-            message: nil,
-            preferredStyle: .alert
+        WindowAlertManager.shared.showAlert(
+            message: LocalizedChatString("GroupTransferOwnerConfirmTips"),
+            cancelText: LocalizedChatString("Cancel"),
+            confirmText: LocalizedChatString("Confirm"),
+            isDestructive: true,
+            onConfirm: { [weak self] in
+                groupStore.changeOwner(groupID: groupID, newOwnerID: newOwnerID, completion: nil)
+                self?.closePage()
+            }
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Confirm"), style: .destructive) { [weak self] _ in
-            groupStore.changeOwner(groupID: groupID, newOwnerID: newOwnerID, completion: nil)
-            self?.closePage()
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        present(alert, animated: true)
     }
 
     private func closePage() {

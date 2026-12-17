@@ -6,19 +6,19 @@ import Kingfisher
 final class AZOrderedListCell: UITableViewCell {
     static let reuseIdentifier = "AZOrderedListCell"
 
-    var titleFontSize: CGFloat = 14 {
+    var titleFontSize: CGFloat = 17 {
         didSet { titleLabel.font = .systemFont(ofSize: titleFontSize) }
     }
 
     private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let avatarSize: CGFloat = 40
+    private static let avatarSize: CGFloat = MetricsScheme.contactAvatar
 
-    private static let avatarCornerRadius: CGFloat = CGFloat(RadiusScheme.tipsRadius)
+    private static let avatarCornerRadius: CGFloat = MetricsScheme.avatarRadius
 
     private static let avatarTextSpacing: CGFloat = 12
 
-    private static let dividerHeight: CGFloat = 0.5
+    private static let dividerHeight: CGFloat = MetricsScheme.hairline
 
     private static let dividerLeadingInset: CGFloat = 68
 
@@ -99,8 +99,8 @@ final class AZOrderedListCell: UITableViewCell {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        contentView.backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.listColorDefault
+        contentView.backgroundColor = colors.listColorDefault
 
         avatarContainer.backgroundColor = colors.bgColorAvatar
         avatarContainer.layer.cornerRadius = Self.avatarCornerRadius
