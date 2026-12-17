@@ -51,7 +51,7 @@ enum RoomScheduleUtil {
         }.joined(separator: " ")
     }
 
-    static func invitationText(_ roomInfo: RoomInfo, roomID: String) -> String {
+    @MainActor static func invitationText(_ roomInfo: RoomInfo, roomID: String) -> String {
         let separator = RoomKitResources.localizedString("roomkit.schedule_label_separator")
         var lines = [
             "\(RoomKitResources.localizedString("roomkit.pre_room_meeting_name"))\(separator)\(roomInfo.roomName)",
@@ -60,6 +60,10 @@ enum RoomScheduleUtil {
         ]
         if let password = roomInfo.password, !password.isEmpty {
             lines.append("\(RoomKitResources.localizedString("roomkit.schedule_password"))\(separator)\(password)")
+        }
+        if let shareLink = RoomKitManagerImpl.instance?.shareLinkFor(roomID: roomInfo.roomID.isEmpty ? roomID : roomInfo.roomID),
+           !shareLink.isEmpty {
+            lines.append("\(RoomKitResources.localizedString("roomkit.invitation_link"))\(separator)\(shareLink)")
         }
         return lines.joined(separator: "\n")
     }

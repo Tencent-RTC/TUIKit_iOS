@@ -30,6 +30,11 @@ final class RoomInfoPopup: UIView {
     private let passwordValueLabel = UILabel()
     private let passwordCopyButton = UIButton(type: .custom)
 
+    private let linkRow = UIView()
+    private let linkLabel = UILabel()
+    private let linkValueLabel = UILabel()
+    private let linkCopyButton = UIButton(type: .custom)
+
     private let bodyStack = UIStackView()
     private let inviteButton = UIButton(type: .custom)
 
@@ -93,12 +98,14 @@ final class RoomInfoPopup: UIView {
         buildRow(hostRow, label: hostLabel, value: hostValueLabel, copyButton: nil)
         buildRow(idRow, label: idLabel, value: idValueLabel, copyButton: idCopyButton)
         buildRow(passwordRow, label: passwordLabel, value: passwordValueLabel, copyButton: passwordCopyButton)
+        buildRow(linkRow, label: linkLabel, value: linkValueLabel, copyButton: linkCopyButton)
 
         bodyStack.axis = .vertical
         bodyStack.spacing = 0
         bodyStack.alignment = .fill
         passwordRow.isHidden = true
-        [hostRow, idRow, passwordRow].forEach { bodyStack.addArrangedSubview($0) }
+        linkRow.isHidden = true
+        [hostRow, idRow, passwordRow, linkRow].forEach { bodyStack.addArrangedSubview($0) }
     }
 
     private func setupConstraints() {
@@ -132,11 +139,11 @@ final class RoomInfoPopup: UIView {
         nameLabel.textAlignment = .center
         nameLabel.lineBreakMode = .byTruncatingTail
 
-        for label in [hostLabel, idLabel, passwordLabel] {
+        for label in [hostLabel, idLabel, passwordLabel, linkLabel] {
             label.font = .systemFont(ofSize: 15)
             label.textColor = UIColor.roomKitFgSecondary
         }
-        for label in [hostValueLabel, idValueLabel, passwordValueLabel] {
+        for label in [hostValueLabel, idValueLabel, passwordValueLabel, linkValueLabel] {
             label.font = .systemFont(ofSize: 15)
             label.textColor = UIColor.roomKitFgPrimary
             label.lineBreakMode = .byTruncatingTail
@@ -145,9 +152,11 @@ final class RoomInfoPopup: UIView {
         hostLabel.text = .roomViewOwner
         idLabel.text = .roomInfoRoomId
         passwordLabel.text = .roomInfoPassword
+        linkLabel.text = .invitationLink
 
         configureCopyButton(idCopyButton, action: #selector(handleIdCopyTap))
         configureCopyButton(passwordCopyButton, action: #selector(handlePasswordCopyTap))
+        configureCopyButton(linkCopyButton, action: #selector(handleLinkCopyTap))
 
         inviteButton.layer.cornerRadius = 8
         inviteButton.setTitle(.roomInfoInvitation, for: .normal)
@@ -176,6 +185,9 @@ final class RoomInfoPopup: UIView {
         let password = room.password ?? ""
         passwordRow.isHidden = password.isEmpty
         passwordValueLabel.text = password
+        let shareLink = RoomKitManagerImpl.instance?.shareLinkFor(roomID: roomID) ?? ""
+        linkRow.isHidden = shareLink.isEmpty
+        linkValueLabel.text = shareLink
         invalidateIntrinsicContentSize()
         invitationText = buildInvitation(room: room)
     }
@@ -185,6 +197,9 @@ final class RoomInfoPopup: UIView {
         let password = room.password ?? ""
         if !password.isEmpty {
             lines.append(String(format: .roomInfoInvitationPassword, password))
+        }
+        if let shareLink = RoomKitManagerImpl.instance?.shareLinkFor(roomID: room.roomID), !shareLink.isEmpty {
+            lines.append(String(format: .roomInfoInvitationLink, shareLink))
         }
         return lines.joined(separator: "\n")
     }
@@ -249,6 +264,10 @@ final class RoomInfoPopup: UIView {
 
     @objc private func handlePasswordCopyTap() {
         copy(passwordValueLabel.text ?? "", from: passwordCopyButton)
+    }
+
+    @objc private func handleLinkCopyTap() {
+        copy(linkValueLabel.text ?? "", from: linkCopyButton)
     }
 
     @objc private func handleInviteTap() {
@@ -328,6 +347,8 @@ private extension String {
     static var roomViewOwner: String { RoomKitResources.localizedString("roomkit.common.host") }
     static var roomInfoRoomId: String { RoomKitResources.localizedString("roomkit.room_info.room_id") }
     static var roomInfoPassword: String { RoomKitResources.localizedString("roomkit.room_info.password") }
+    static var invitationLink: String { RoomKitResources.localizedString("roomkit.invitation_link") }
+    static var roomInfoInvitationLink: String { RoomKitResources.localizedString("roomkit.room_info.invitation_link") }
     static var roomInfoInvitation: String { RoomKitResources.localizedString("roomkit.room_info.invitation") }
     static var roomInfoInvitationRoomId: String { RoomKitResources.localizedString("roomkit.room_info.invitation_room_id") }
     static var roomInfoInvitationPassword: String { RoomKitResources.localizedString("roomkit.room_info.invitation_password") }

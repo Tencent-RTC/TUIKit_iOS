@@ -297,7 +297,7 @@ final class RoomChatPopup: UIView {
     }
 
     private func presentImagePreview(_ payload: ImageMessagePayload) {
-        guard let presenter = routerContext as? UIViewController else { return }
+        guard let presenter = routerContext?.presenter else { return }
         endEditing(true)
         let previewView = RoomChatImagePreviewView(payload: payload)
         let screenHeight = window?.bounds.height ?? UIScreen.main.bounds.height
@@ -338,7 +338,7 @@ final class RoomChatPopup: UIView {
     }
 
     private func confirmResend(_ message: MessageInfo) {
-        guard let presenter = routerContext as? UIViewController else { return }
+        guard let presenter = routerContext?.presenter else { return }
         RoomDialog.Builder(in: presenter).message(.chatResendConfirm).primaryAction(.chatRetry) { [weak self] in
             self?.resend(message)
         }.secondaryAction(RoomKitResources.localizedString("roomkit.common.cancel")).show()

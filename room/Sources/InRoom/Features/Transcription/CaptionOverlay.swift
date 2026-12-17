@@ -3,7 +3,7 @@ import SnapKit
 import Combine
 import AtomicXCore
 
-final class CaptionOverlay: UIView {
+public final class CaptionOverlay: UIView {
 
     var onShowTranscriptList: (() -> Void)?
 
@@ -15,7 +15,7 @@ final class CaptionOverlay: UIView {
     private let roomID: String
     private var isTranscriptionRunning = false
 
-    init(roomID: String) {
+    public init(roomID: String) {
         self.roomID = roomID
         super.init(frame: .zero)
         setupViews()
@@ -29,12 +29,12 @@ final class CaptionOverlay: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func didMoveToWindow() {
+    public override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil { applyTheme() }
     }
 
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
         applyTheme()
@@ -45,7 +45,7 @@ final class CaptionOverlay: UIView {
         rowViews.forEach { $0.hide() }
     }
 
-    override func layoutSubviews() {
+    public override func layoutSubviews() {
         super.layoutSubviews()
         cardView.layer.shadowPath = UIBezierPath(roundedRect: cardView.bounds, cornerRadius: 12).cgPath
     }

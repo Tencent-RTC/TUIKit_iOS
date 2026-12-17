@@ -1,19 +1,19 @@
 import AtomicXCore
-import Combine
-import SnapKit
 import UIKit
 
 public final class RoomScheduleViewController: UIViewController, RouterContext {
 
     private let roomID: String
     private let isEditMode: Bool
+    private let defaultRoomName: String?
     public var onCreated: ((String) -> Void)?
     public var isShowDetailPage = true
-    private lazy var rootView = RoomScheduleView(roomID: roomID, isEditMode: isEditMode)
+    private lazy var rootView = RoomScheduleView(roomID: roomID, isEditMode: isEditMode, presetRoomName: defaultRoomName)
 
-    public init(roomID: String = "", isEditMode: Bool = false) {
+    public init(roomID: String = "", isEditMode: Bool = false, defaultRoomName: String? = nil) {
         self.roomID = roomID
         self.isEditMode = isEditMode
+        self.defaultRoomName = defaultRoomName
         super.init(nibName: nil, bundle: nil)
     }
 

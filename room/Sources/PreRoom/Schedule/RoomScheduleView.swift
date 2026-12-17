@@ -9,6 +9,7 @@ final class RoomScheduleView: UIView {
     var onCreated: ((String) -> Void)?
     private let roomID: String
     private let isEditMode: Bool
+    private let presetRoomName: String?
     var isShowDetailPage = true
     private let navigation = RoomNavigationBar()
     private let scrollView = UIScrollView()
@@ -39,20 +40,20 @@ final class RoomScheduleView: UIView {
     private var timeZoneValue = "UTC+08:00"
     private var attendees: [RoomUser] = []
     private var originalAttendeeIDs = Set<String>()
-    private var isSubmitting = false
     private var isLoadingRoomInfo = false
     private var isLoadingAttendees = false
-    private var loadGeneration = 0
 
-    init(roomID: String, isEditMode: Bool) {
+    init(roomID: String, isEditMode: Bool, presetRoomName: String? = nil) {
         self.roomID = roomID
         self.isEditMode = isEditMode
+        self.presetRoomName = presetRoomName
         super.init(frame: .zero)
         setupViews()
         setupConstraints()
         setupStyles()
         setupBindings()
         resetForm()
+        setupStoreBindings()
         if isEditMode { loadRoomInfo() }
     }
 
@@ -63,10 +64,6 @@ final class RoomScheduleView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        loadGeneration += 1
-        isLoadingRoomInfo = false
-        isLoadingAttendees = false
-        cancellableSet.removeAll()
         guard window != nil else {
             RoomKitThemeController.unregister(self)
             wheelPicker.dismiss()
@@ -164,7 +161,7 @@ final class RoomScheduleView: UIView {
         navigation.backButton.addTarget(self, action: #selector(back), for: .touchUpInside)
         passwordSwitch.addTarget(self, action: #selector(handlePasswordSwitch), for: .valueChanged)
         userPicker.onConfirm = { [weak self] users in
-            guard let self, !self.isLoadingAttendees else { return }
+            guard let self else { return }
             let localID = self.localUserID()
             self.attendees = users.filter { $0.userID != localID }
             self.updateMembers()
@@ -208,20 +205,19 @@ final class RoomScheduleView: UIView {
     }
 
     private func setupStoreBindings() {
-        RoomStore.shared.roomEventPublisher.receive(on: RunLoop.main).sink { [weak self] event in
-            guard let self, !self.roomID.isEmpty else { return }
+        RoomStore.shared.roomEventPublisher.sink { [weak self] event in
+            guard let self else { return }
             switch event {
-            case .onScheduledRoomCancelled(let info, _), .onRemovedFromScheduledRoom(let info, _):
-                guard info.roomID == self.roomID else { return }
+            case .onScheduledRoomCancelled, .onRemovedFromScheduledRoom:
                 RoomToast.show(RoomKitResources.localizedString("roomkit.schedule_meeting_cancelled"))
-                (self.routerContext as? UIViewController)?.navigationController?.popToRootViewController(animated: true)
+                self.routerContext?.navigationController?.popToRootViewController(animated: true)
             default:
                 break
             }
         }.store(in: &cancellableSet)
         RoomStore.shared.state.subscribe(
             StatePublisherSelector(keyPath: \RoomState.scheduledRoomList)
-        ).receive(on: RunLoop.main).sink { [weak self] list in
+        ).sink { [weak self] list in
             guard let self, self.editingRoomInfo == nil, self.isEditMode,
                   let info = list.first(where: { $0.roomID == self.roomID }) else { return }
             self.fillFromRoomInfo(info)
@@ -329,20 +325,12 @@ final class RoomScheduleView: UIView {
 
     private func resetForm() {
         startTime = RoomScheduleUtil.defaultStartTime()
-        durationMinutes = 60
         timeZoneValue = RoomScheduleUtil.currentTimeZoneValue()
-        attendees = []
-        originalAttendeeIDs = []
         nameInput.text = defaultRoomName()
-        passwordSwitch.isOn = false
-        passwordInput.text = ""
         passwordRow.isHidden = true
         passwordRow.snp.updateConstraints { $0.height.equalTo(0) }
-        microphoneSwitch.isOn = false
-        cameraSwitch.isOn = false
         securityCard.isHidden = isEditMode
         deviceOptionsCard.isHidden = isEditMode
-        membersControl.isEnabled = true
         submitButton.isEnabled = !isEditMode
         updateForm()
     }
@@ -350,14 +338,12 @@ final class RoomScheduleView: UIView {
     private func loadRoomInfo() {
         guard !isLoadingRoomInfo else { return }
         isLoadingRoomInfo = true
-        let generation = loadGeneration
         RoomStore.shared.getRoomInfo(roomID: roomID) { [weak self] result in
-            DispatchQueue.main.async {
-                if case .failure(let error) = result { ErrorLocalized.showError(code: error.code, message: error.message) }
-                guard let self, generation == self.loadGeneration else { return }
-                self.isLoadingRoomInfo = false
-                guard self.window != nil, case .success(let info) = result else { return }
-                self.fillFromRoomInfo(info)
+            guard let self else { return }
+            self.isLoadingRoomInfo = false
+            switch result {
+            case .success(let info): self.fillFromRoomInfo(info)
+            case .failure(let error): ErrorLocalized.showError(code: error.code, message: error.message)
             }
         }
     }
@@ -365,7 +351,7 @@ final class RoomScheduleView: UIView {
     private func fillFromRoomInfo(_ info: RoomInfo) {
         guard editingRoomInfo == nil else { return }
         editingRoomInfo = info
-        nameInput.text = info.roomName
+        nameInput.text = String(info.roomName.prefix(15))
         startTime = Date(timeIntervalSince1970: TimeInterval(info.scheduledStartTime))
         durationMinutes = RoomScheduleUtil.durationMinutes(startSeconds: info.scheduledStartTime, endSeconds: info.scheduledEndTime)
         timeZoneValue = RoomScheduleUtil.currentTimeZoneValue(date: startTime)
@@ -374,27 +360,22 @@ final class RoomScheduleView: UIView {
         isLoadingAttendees = true
         membersControl.isEnabled = false
         submitButton.isEnabled = false
-        securityCard.isHidden = true
-        deviceOptionsCard.isHidden = true
         updateForm()
         loadAttendees()
     }
 
     private func loadAttendees() {
-        let generation = loadGeneration
         RoomStore.shared.getScheduledAttendees(roomID: roomID, cursor: nil) { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self, self.window != nil, generation == self.loadGeneration else { return }
-                switch result {
-                case .success((let users, _)):
-                    self.attendees = users.filter { $0.userID != self.localUserID() }
-                    self.originalAttendeeIDs = Set(users.map { $0.userID })
-                    self.finishAttendeesLoading()
-                    self.updateMembers()
-                case .failure(let error):
-                    self.finishAttendeesLoading()
-                    ErrorLocalized.showError(code: error.code, message: error.message)
-                }
+            guard let self else { return }
+            switch result {
+            case .success((let users, _)):
+                self.attendees = users.filter { $0.userID != self.localUserID() }
+                self.originalAttendeeIDs = Set(users.map { $0.userID })
+                self.finishAttendeesLoading()
+                self.updateMembers()
+            case .failure(let error):
+                self.finishAttendeesLoading()
+                ErrorLocalized.showError(code: error.code, message: error.message)
             }
         }
     }
@@ -418,7 +399,7 @@ final class RoomScheduleView: UIView {
         memberAvatarStack.isHidden = !hasAttendees
         membersCountLabel.isHidden = !hasAttendees
         guard hasAttendees else { return }
-        let allMembers = [localRoomUser()] + attendees
+        let allMembers = [LoginStore.shared.state.value.loginUserInfo?.roomUser ?? RoomUser()] + attendees
         memberAvatarStack.setAvatars(Array(allMembers.prefix(3)), size: 24)
         let key = allMembers.count > 3 ? "roomkit.schedule_members_more" : "roomkit.schedule_members_count"
         membersCountLabel.text = RoomKitResources.localizedFormat(key, String(allMembers.count))
@@ -495,8 +476,9 @@ final class RoomScheduleView: UIView {
     @objc private func handleSwitchChanged() { endEditing(true) }
 
     @objc private func handleNameChanged() {
-        guard let text = nameInput.text, text.count > 15 else { return }
-        nameInput.text = String(text.prefix(15))
+        guard let text = nameInput.text else { return }
+        let filtered = String(text.filter { !$0.isWhitespace }.prefix(15))
+        if text != filtered { nameInput.text = filtered }
     }
 
     @objc private func handlePasswordChanged() {
@@ -505,15 +487,10 @@ final class RoomScheduleView: UIView {
     }
 
     @objc private func submit() {
-        guard !isSubmitting, !isLoadingAttendees else { return }
         let roomName = nameInput.text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
             ? nameInput.text!.trimmingCharacters(in: .whitespacesAndNewlines) : defaultRoomName()
-        guard roomName.count <= 15 else {
-            RoomToast.show(RoomKitResources.localizedFormat("roomkit.schedule_error_topic", "1", "15"))
-            return
-        }
         let password = passwordSwitch.isOn ? passwordInput.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
-        if !isEditMode && passwordSwitch.isOn && !(password.count == 6 && password.allSatisfy { $0.isNumber }) {
+        if passwordSwitch.isOn && password.count != 6 {
             RoomToast.show(RoomKitResources.localizedString("roomkit.schedule_password_hint"))
             return
         }
@@ -531,36 +508,37 @@ final class RoomScheduleView: UIView {
     }
 
     private func createRoom(roomName: String, password: String) {
-        isSubmitting = true
         submitButton.isEnabled = false
-        let createdRoomID = String(Int.random(in: 100_000...999_999))
         let options = buildOptions(roomName: roomName, password: password)
+        generateRoomID { [weak self] createdRoomID in
+            self?.scheduleRoom(createdRoomID: createdRoomID, options: options)
+        }
+    }
+
+    private func scheduleRoom(createdRoomID: String, options: ScheduleRoomOptions) {
         RoomStore.shared.scheduleRoom(roomID: createdRoomID, options: options) { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self, self.window != nil else { return }
-                switch result {
-                case .success:
-                    if self.isShowDetailPage {
-                        let detail = RoomScheduleDetailViewController(
-                            roomID: createdRoomID, roomInfo: self.createdRoomInfo(options: options))
-                        if let navigation = (self.routerContext as? UIViewController)?.navigationController {
-                            navigation.popViewController(animated: false)
-                            navigation.pushViewController(detail, animated: true)
-                        } else {
-                            self.routerContext?.push(detail, animated: true)
-                        }
+            guard let self else { return }
+            switch result {
+            case .success:
+                if self.isShowDetailPage {
+                    let detail = RoomScheduleDetailViewController(
+                        roomID: createdRoomID, roomInfo: self.createdRoomInfo(options: options))
+                    if let navigation = self.routerContext?.navigationController {
+                        navigation.popViewController(animated: false)
+                        navigation.pushViewController(detail, animated: true)
                     } else {
-                        self.onCreated?(createdRoomID)
-                        self.routerContext?.pop(animated: true)
+                        self.routerContext?.push(detail, animated: true)
                     }
-                case .failure(let error): self.handleSubmitFailure(error)
+                } else {
+                    self.onCreated?(createdRoomID)
+                    self.routerContext?.pop(animated: true)
                 }
+            case .failure(let error): self.handleSubmitFailure(error)
             }
         }
     }
 
     private func updateRoom(roomName: String, original: RoomInfo) {
-        isSubmitting = true
         submitButton.isEnabled = false
         let options = buildOptions(roomName: roomName, password: "")
         let flags = RoomScheduleUtil.modifyFlags(
@@ -570,7 +548,6 @@ final class RoomScheduleView: UIView {
         let toAdd = Array(updatedIDs.subtracting(originalAttendeeIDs))
         let toRemove = Array(originalAttendeeIDs.subtracting(updatedIDs).subtracting([localUserID()]))
         if flags.isEmpty && toAdd.isEmpty && toRemove.isEmpty {
-            isSubmitting = false
             routerContext?.pop(animated: true)
             return
         }
@@ -583,11 +560,9 @@ final class RoomScheduleView: UIView {
             return
         }
         RoomStore.shared.updateScheduledRoom(roomID: roomID, options: options, modifyFlag: flags) { [weak self] result in
-            DispatchQueue.main.async {
-                switch result {
-                case .success: self?.submitAddAttendees(toAdd: toAdd, toRemove: toRemove)
-                case .failure(let error): self?.handleSubmitFailure(error)
-                }
+            switch result {
+            case .success: self?.submitAddAttendees(toAdd: toAdd, toRemove: toRemove)
+            case .failure(let error): self?.handleSubmitFailure(error)
             }
         }
     }
@@ -598,11 +573,9 @@ final class RoomScheduleView: UIView {
             return
         }
         RoomStore.shared.addScheduledAttendees(roomID: roomID, userIDList: toAdd) { [weak self] result in
-            DispatchQueue.main.async {
-                switch result {
-                case .success: self?.submitRemoveAttendees(toRemove: toRemove)
-                case .failure(let error): self?.handleSubmitFailure(error)
-                }
+            switch result {
+            case .success: self?.submitRemoveAttendees(toRemove: toRemove)
+            case .failure(let error): self?.handleSubmitFailure(error)
             }
         }
     }
@@ -613,24 +586,19 @@ final class RoomScheduleView: UIView {
             return
         }
         RoomStore.shared.removeScheduledAttendees(roomID: roomID, userIDList: toRemove) { [weak self] result in
-            DispatchQueue.main.async {
-                switch result {
-                case .success: self?.finishUpdate()
-                case .failure(let error): self?.handleSubmitFailure(error)
-                }
+            switch result {
+            case .success: self?.finishUpdate()
+            case .failure(let error): self?.handleSubmitFailure(error)
             }
         }
     }
 
     private func finishUpdate() {
-        guard window != nil else { return }
-        isSubmitting = false
         RoomToast.show(RoomKitResources.localizedString("roomkit.pre_room_edit_meeting_success"))
         routerContext?.pop(animated: true)
     }
 
     private func handleSubmitFailure(_ error: ErrorInfo) {
-        isSubmitting = false
         submitButton.isEnabled = true
         ErrorLocalized.showError(code: error.code, message: error.message)
     }
@@ -638,7 +606,7 @@ final class RoomScheduleView: UIView {
     private func createdRoomInfo(options: ScheduleRoomOptions) -> RoomInfo {
         var info = RoomInfo()
         info.roomName = options.roomName
-        info.roomOwner = localRoomUser()
+        info.roomOwner = LoginStore.shared.state.value.loginUserInfo?.roomUser ?? RoomUser()
         info.scheduledStartTime = options.scheduleStartTime
         info.scheduledEndTime = options.scheduleEndTime
         info.password = options.password.isEmpty ? nil : options.password
@@ -662,20 +630,12 @@ final class RoomScheduleView: UIView {
     }
 
     private func defaultRoomName() -> String {
+        if let presetRoomName, !presetRoomName.isEmpty { return presetRoomName }
         let name = RoomKitResources.localizedFormat("roomkit.schedule_default_topic", LoginStore.shared.state.value.loginUserInfo?.displayName ?? "")
         return String(name.prefix(15))
     }
 
     private func localUserID() -> String { LoginStore.shared.state.value.loginUserInfo?.userID ?? "" }
-
-    private func localRoomUser() -> RoomUser {
-        let profile = LoginStore.shared.state.value.loginUserInfo
-        var user = RoomUser()
-        user.userID = profile?.userID ?? ""
-        user.userName = profile?.displayName ?? ""
-        user.avatarURL = profile?.avatarURL ?? ""
-        return user
-    }
 
     @objc private func handleBackgroundTap() { endEditing(true) }
 
