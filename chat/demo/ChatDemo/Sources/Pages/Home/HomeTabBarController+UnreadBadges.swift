@@ -7,8 +7,6 @@ extension HomeTabBarController {
     private static let badgeClearDragThreshold: CGFloat = 48
     private static let badgeTapMaxDistance: CGFloat = 20
     private static let badgeVerticalOffset: CGFloat = 4
-    private static let tabBarContentTopInset: CGFloat = 8
-    private static let tabIconSizeTolerance: CGFloat = 8
     private static let badgePressScale: CGFloat = 1.08
     private static let badgeDragMaxScaleGain: CGFloat = 0.2
     private static let badgeClearEndScale: CGFloat = 0.6
@@ -18,9 +16,9 @@ extension HomeTabBarController {
     private static let maximumDisplayedUnreadCount = 99
 
     internal func configureUnreadBadges() {
-        tabBar.clipsToBounds = false
+        customTabBar.clipsToBounds = false
         messageUnreadBadge.isHidden = true
-        tabBar.addSubview(messageUnreadBadge)
+        customTabBar.addSubview(messageUnreadBadge)
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handleMessageBadgePan(_:)))
         pan.delegate = self
         messageUnreadBadge.addGestureRecognizer(pan)
@@ -31,14 +29,22 @@ extension HomeTabBarController {
         messageUnreadBadge.addGestureRecognizer(tap)
         contactsUnreadBadge.isHidden = true
         contactsUnreadBadge.isUserInteractionEnabled = false
-        tabBar.addSubview(contactsUnreadBadge)
+        customTabBar.addSubview(contactsUnreadBadge)
     }
 
     internal func observeMessageUnreadCount() {
+        var isAwaitingFirstRealValue = displayedMessageUnreadCount > 0
+        if isAwaitingFirstRealValue {
+            updateMessageUnreadBadge(unreadCount: displayedMessageUnreadCount)
+        }
         conversationListStore.state
             .subscribe(StatePublisherSelector(keyPath: \ConversationListState.totalUnreadCount))
             .receive(on: DispatchQueue.main)
             .sink { [weak self] unreadCount in
+                if isAwaitingFirstRealValue {
+                    isAwaitingFirstRealValue = false
+                    if unreadCount <= 0 { return }
+                }
                 self?.updateMessageUnreadBadge(unreadCount: Int(unreadCount))
             }
             .store(in: &cancellables)
@@ -73,10 +79,10 @@ extension HomeTabBarController {
     }
 
     internal func refreshUnreadBadgesAfterTabLayout() {
-        tabBar.setNeedsLayout()
+        customTabBar.setNeedsLayout()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isViewLoaded else { return }
-            self.tabBar.layoutIfNeeded()
+            self.customTabBar.layoutIfNeeded()
             self.updateUnreadBadgePositions()
         }
     }
@@ -84,9 +90,11 @@ extension HomeTabBarController {
     private func updateMessageUnreadBadge(unreadCount: Int) {
         if unreadCount <= 0 {
             guard !isDraggingMessageBadge else { return }
+            displayedMessageUnreadCount = 0
             UIView.performWithoutAnimation { messageUnreadBadge.clearContent() }
             return
         }
+        displayedMessageUnreadCount = unreadCount
         guard !isDraggingMessageBadge, !isClearingMessageBadge else { return }
         UIView.performWithoutAnimation {
             messageUnreadBadge.setText(Self.unreadBadgeText(unreadCount))
@@ -122,134 +130,42 @@ extension HomeTabBarController {
     }
 
     private var isTabBarVisible: Bool {
-        guard !tabBar.isHidden, tabBar.alpha > 0, tabBar.window != nil else { return false }
-        return view.bounds.intersects(tabBar.convert(tabBar.bounds, to: view))
+        guard !customTabBar.isHidden, customTabBar.alpha > 0, customTabBar.window != nil else { return false }
+        return view.bounds.intersects(customTabBar.convert(customTabBar.bounds, to: view))
     }
 
     private func positionBadge(_ badge: TabUnreadBadgeView, tabIndex: Int) {
-        guard badge.hasContent, tabBar.bounds.width > 0, tabBar.bounds.height > 0,
-              let items = tabBar.items, items.indices.contains(tabIndex) else {
+        guard badge.hasContent, customTabBar.bounds.width > 0, customTabBar.bounds.height > 0 else {
             badge.isHidden = true
             return
         }
         guard isTabBarVisible else { return }
-        let isRTL = tabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft
-        let anchoredFrame = anchoredIconFrame(tabIndex: tabIndex, itemCount: items.count, isRTL: isRTL)
-        if anchoredFrame == nil, badge.hasAnchoredPosition { return }
-        let anchorFrame = anchoredFrame ?? geometricIconFrame(tabIndex: tabIndex, itemCount: items.count, isRTL: isRTL)
-        if anchoredFrame != nil { badge.hasAnchoredPosition = true }
+        guard let anchorFrame = customTabBar.iconFrame(at: tabIndex, in: customTabBar) else {
+            badge.isHidden = true
+            return
+        }
+        let isRTL = customTabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft
         let badgeCenterX = isRTL ? anchorFrame.minX : anchorFrame.maxX
         let centerY = anchorFrame.minY + Self.badgeVerticalOffset
         let contentSize = badge.contentSize
         let halfWidth = max(contentSize.width / 2, 1)
         let halfHeight = max(contentSize.height / 2, 1)
-        let bounds = tabBar.bounds
+        let bounds = customTabBar.bounds
         let center = CGPoint(
             x: min(max(badgeCenterX, halfWidth), max(bounds.maxX - halfWidth, halfWidth)),
             y: min(max(centerY, halfHeight), max(bounds.maxY - halfHeight, halfHeight))
         )
         UIView.performWithoutAnimation {
             badge.isHidden = false
-            tabBar.bringSubviewToFront(badge)
+            customTabBar.bringSubviewToFront(badge)
             badge.center = center
         }
-    }
-
-    private func anchoredIconFrame(tabIndex: Int, itemCount: Int, isRTL: Bool) -> CGRect? {
-        guard tabBar.bounds.width > 0, itemCount > 0 else { return nil }
-        // 优先按真实 tab 按钮定位：等分栏宽的假设在悬浮 tab bar 上会整体偏移
-        if let button = tabItemButton(tabIndex: tabIndex, itemCount: itemCount, isRTL: isRTL) {
-            if let iconFrame = iconFrame(in: button) { return iconFrame }
-            let buttonFrame = button.convert(button.bounds, to: tabBar)
-            return CGRect(
-                x: buttonFrame.midX - Self.tabIconSize / 2,
-                y: buttonFrame.minY + Self.tabBarContentTopInset,
-                width: Self.tabIconSize,
-                height: Self.tabIconSize
-            )
-        }
-        var iconFrames: [CGRect] = []
-        appendTabIconFrames(in: tabBar, into: &iconFrames)
-        let tabWidth = tabBar.bounds.width / CGFloat(itemCount)
-        let segmentMinX = isRTL
-            ? tabBar.bounds.width - CGFloat(tabIndex + 1) * tabWidth
-            : CGFloat(tabIndex) * tabWidth
-        let segment = CGRect(x: segmentMinX, y: 0, width: tabWidth, height: tabBar.bounds.height)
-        return iconFrames
-            .filter { segment.contains(CGPoint(x: $0.midX, y: $0.midY)) }
-            .min { abs($0.midX - segment.midX) < abs($1.midX - segment.midX) }
-    }
-
-    private func tabItemButton(tabIndex: Int, itemCount: Int, isRTL: Bool) -> UIView? {
-        var buttons: [UIView] = []
-        for subview in tabBar.subviews
-        where subview is UIControl && !subview.isHidden && subview.alpha > 0
-            && subview.bounds.width > 0 && subview.bounds.height > 0 {
-            buttons.append(subview)
-        }
-        guard buttons.count == itemCount else { return nil }
-        buttons.sort { isRTL ? $0.frame.minX > $1.frame.minX : $0.frame.minX < $1.frame.minX }
-        guard buttons.indices.contains(tabIndex) else { return nil }
-        return buttons[tabIndex]
-    }
-
-    private func iconFrame(in button: UIView) -> CGRect? {
-        var best: (frame: CGRect, area: CGFloat)?
-        collectIconFrame(in: button, depth: 0) { candidate in
-            let area = candidate.width * candidate.height
-            if let current = best, current.area >= area { return }
-            best = (candidate, area)
-        }
-        return best?.frame
-    }
-
-    private func collectIconFrame(in view: UIView, depth: Int, handle: (CGRect) -> Void) {
-        guard depth < 3 else { return }
-        for subview in view.subviews where !subview.isHidden && subview.alpha > 0
-            && subview.bounds.width > 0 && subview.bounds.height > 0 {
-            if let imageView = subview as? UIImageView, imageView.image != nil {
-                handle(imageView.convert(imageView.bounds, to: tabBar))
-            }
-            collectIconFrame(in: subview, depth: depth + 1, handle: handle)
-        }
-    }
-
-    private func geometricIconFrame(tabIndex: Int, itemCount: Int, isRTL: Bool) -> CGRect {
-        let tabWidth = tabBar.bounds.width / CGFloat(itemCount)
-        let itemCenterX = isRTL
-            ? tabBar.bounds.width - (CGFloat(tabIndex) + 0.5) * tabWidth
-            : (CGFloat(tabIndex) + 0.5) * tabWidth
-        return CGRect(
-            x: itemCenterX - Self.tabIconSize / 2,
-            y: Self.tabBarContentTopInset,
-            width: Self.tabIconSize,
-            height: Self.tabIconSize
-        )
-    }
-
-    private func appendTabIconFrames(in view: UIView, into frames: inout [CGRect]) {
-        guard !(view is TabUnreadBadgeView), !view.isHidden, view.alpha > 0,
-              view.bounds.width > 0, view.bounds.height > 0 else { return }
-        for subview in view.subviews {
-            guard !(subview is TabUnreadBadgeView), !subview.isHidden, subview.alpha > 0 else { continue }
-            if isTabIconView(subview) {
-                frames.append(subview.convert(subview.bounds, to: tabBar))
-            }
-            appendTabIconFrames(in: subview, into: &frames)
-        }
-    }
-
-    private func isTabIconView(_ view: UIView) -> Bool {
-        guard let imageView = view as? UIImageView, imageView.image != nil else { return false }
-        let size = view.bounds.size
-        guard size.width > 0, size.height > 0 else { return false }
-        return abs(size.width - Self.tabIconSize) <= Self.tabIconSizeTolerance
-            && abs(size.height - Self.tabIconSize) <= Self.tabIconSizeTolerance
     }
 
     @objc private func handleMessageBadgeTap(_ gesture: UITapGestureRecognizer) {
         guard gesture.state == .ended else { return }
         selectedIndex = Self.chatsTabIndex
+        customTabBar.setSelectedIndex(selectedIndex)
     }
 
     @objc private func handleMessageBadgePan(_ gesture: UIPanGestureRecognizer) {
@@ -261,9 +177,9 @@ extension HomeTabBarController {
                 self.messageUnreadBadge.transform = CGAffineTransform(scaleX: Self.badgePressScale, y: Self.badgePressScale)
             }
         case .changed:
-            updateMessageBadgeDrag(translation: gesture.translation(in: tabBar))
+            updateMessageBadgeDrag(translation: gesture.translation(in: customTabBar))
         case .ended:
-            finishMessageBadgeDrag(translation: gesture.translation(in: tabBar))
+            finishMessageBadgeDrag(translation: gesture.translation(in: customTabBar))
         case .cancelled, .failed:
             isDraggingMessageBadge = false
             resetMessageBadgeDrag()
@@ -288,6 +204,7 @@ extension HomeTabBarController {
                   abs(translation.y) < Self.badgeTapMaxDistance {
             resetMessageBadgeDrag()
             selectedIndex = Self.chatsTabIndex
+            customTabBar.setSelectedIndex(selectedIndex)
         } else {
             resetMessageBadgeDrag()
         }
@@ -314,14 +231,14 @@ extension HomeTabBarController {
             self.messageUnreadBadge.transform = .identity
             self.messageUnreadBadge.alpha = 1
         }
-        conversationListStore.clearConversationUnreadCount(conversationID: "") { [weak self] result in
+        ConversationUnreadClearer.clearAllUnread(store: conversationListStore) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self else { return }
                 switch result {
                 case .success:
                     self.messageUnreadBadge.clearContent()
                     self.isClearingMessageBadge = false
-                    WindowToastManager.shared.success(LocalizedChatString("ClearAllUnreadSuccess"))
+                    WindowToastManager.shared.success(LocalizedDemoString("ClearAllUnreadSuccess"))
                 case .failure:
                     self.messageUnreadBadge.isHidden = false
                     self.resetMessageBadgeDrag()

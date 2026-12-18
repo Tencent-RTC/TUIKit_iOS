@@ -9,7 +9,7 @@ final class MessageImageContentView: UIView, MessageContentView {
 
     private static let minSize: CGFloat = 80
 
-    private static let cornerRadius = CGFloat(RadiusScheme.alertRadius)
+    private static let cornerRadius = MetricsScheme.chatBubbleRadius
 
     private static let placeholderIconSize: CGFloat = 40
 

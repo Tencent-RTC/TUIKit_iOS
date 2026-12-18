@@ -10,17 +10,17 @@ final class ReactionEmojiPickerViewController: UIViewController {
 
     private static let maxHeight: CGFloat = 520
 
-    private static let topCornerRadius = CGFloat(RadiusScheme.superLargeRadius)
+    private static let topCornerRadius = MetricsScheme.sheetRadius
 
-    private static let horizontalPadding = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let horizontalPadding = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let bottomPadding = CGFloat(SpacingScheme.normalSpacing)
 
     private static let dragHandleAreaHeight: CGFloat = 32
 
-    private static let dragHandleWidth: CGFloat = 40
+    private static let dragHandleWidth: CGFloat = 36
 
-    private static let dragHandleHeight: CGFloat = 16
+    private static let dragHandleHeight: CGFloat = 4
 
     private static let dismissDragThresholdRatio: CGFloat = 0.15
 
@@ -28,11 +28,9 @@ final class ReactionEmojiPickerViewController: UIViewController {
 
     private static let presentAnimationDuration: TimeInterval = 0.25
 
-    private static let backdropDimAlpha: CGFloat = 0.32
+    private static let columns: CGFloat = 7
 
-    private static let columns: CGFloat = 8
-
-    private static let cellHeight: CGFloat = 44
+    private static let cellHeight: CGFloat = 48
 
     private static let emojiGlyphSize: CGFloat = 32
 
@@ -115,11 +113,9 @@ final class ReactionEmojiPickerViewController: UIViewController {
         view.addSubview(sheetView)
         sheetView.addSubview(dragHandleArea)
 
-        let handleIcon = UIImageView()
-        handleIcon.contentMode = .scaleAspectFit
-        handleIcon.tintColor = TUIChatKitTheme.colors.strokeColorPrimary
-        handleIcon.image = AtomicXChatResources.image(named: "message_chevron_down")?.withRenderingMode(.alwaysTemplate)
-            ?? UIImage(systemName: "chevron.down")
+        let handleIcon = UIView()
+        handleIcon.backgroundColor = TUIChatKitTheme.colors.switchColorOff
+        handleIcon.layer.cornerRadius = Self.dragHandleHeight / 2
         handleIcon.isUserInteractionEnabled = false
         dragHandleArea.addSubview(handleIcon)
         handleIcon.snp.makeConstraints { make in
@@ -153,7 +149,7 @@ final class ReactionEmojiPickerViewController: UIViewController {
     }
 
     private func setupViewStyle() {
-        backdropView.backgroundColor = UIColor.black.withAlphaComponent(Self.backdropDimAlpha)
+        backdropView.backgroundColor = TUIChatKitTheme.colors.bgColorElementMask
         backdropView.alpha = 0
         sheetView.backgroundColor = TUIChatKitTheme.colors.bgColorDialog
         sheetView.layer.cornerRadius = Self.topCornerRadius
@@ -178,7 +174,9 @@ final class ReactionEmojiPickerViewController: UIViewController {
         super.viewDidLayoutSubviews()
         let windowHeight = view.bounds.height
         guard windowHeight > 0 else { return }
-        let target = min(max(windowHeight * Self.heightScreenRatio, Self.minHeight), Self.maxHeight)
+        let preferred = min(max(windowHeight * Self.heightScreenRatio, Self.minHeight), Self.maxHeight)
+        // Never taller than the area below the status bar (short windows, e.g. landscape / split view).
+        let target = min(preferred, windowHeight - view.safeAreaInsets.top)
         if sheetHeight != target {
             sheetHeight = target
             if sheetView.frame == .zero {
@@ -384,7 +382,7 @@ private final class ReactionPickerHeaderView: UICollectionReusableView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        titleLabel.font = FontScheme.caption3Regular
+        titleLabel.font = FontScheme.fontSummary
         titleLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         addSubview(titleLabel)
         titleLabel.snp.makeConstraints { make in

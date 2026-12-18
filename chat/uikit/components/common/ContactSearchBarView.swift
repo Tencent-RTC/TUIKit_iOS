@@ -2,24 +2,24 @@ import Foundation
 import UIKit
 import SnapKit
 
-final internal class ContactSearchBarView: UIView {
-    var onQueryChange: ((String) -> Void)?
+public final class ContactSearchBarView: UIView {
+    public var onQueryChange: ((String) -> Void)?
 
-    var onSubmit: (() -> Void)?
+    public var onSubmit: (() -> Void)?
 
-    var currentText: String {
+    public var currentText: String {
         return textField.text ?? ""
     }
 
-    var placeholder: String = LocalizedChatString("Search") {
+    public var placeholder: String = LocalizedChatString("Search") {
         didSet { applyPlaceholder() }
     }
 
-    var containerInsets = UIEdgeInsets(
-        top: CGFloat(SpacingScheme.bubbleSpacing),
-        left: CGFloat(SpacingScheme.bubbleSpacing),
-        bottom: CGFloat(SpacingScheme.bubbleSpacing),
-        right: CGFloat(SpacingScheme.bubbleSpacing)
+    public var containerInsets = UIEdgeInsets(
+        top: CGFloat(SpacingScheme.smallSpacing),
+        left: CGFloat(SpacingScheme.smallSpacing),
+        bottom: CGFloat(SpacingScheme.smallSpacing),
+        right: CGFloat(SpacingScheme.smallSpacing)
     ) {
         didSet {
             inputContainer.snp.remakeConstraints { make in
@@ -29,13 +29,13 @@ final internal class ContactSearchBarView: UIView {
         }
     }
 
-    private static let inputHeight: CGFloat = 36
+    private static let inputHeight: CGFloat = MetricsScheme.searchBarH
 
-    private static let inputCornerRadius: CGFloat = 10
+    private static let inputCornerRadius: CGFloat = MetricsScheme.searchBarRadius
 
-    private static let searchIconSize: CGFloat = 15
+    private static let searchIconSize: CGFloat = 18
 
-    private static let searchIconLeading: CGFloat = CGFloat(SpacingScheme.smallSpacing)
+    private static let searchIconLeading: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let textHorizontalPadding: CGFloat = 36
 
@@ -45,19 +45,22 @@ final internal class ContactSearchBarView: UIView {
 
     private static let debounceInterval: TimeInterval = 0.3
 
-    private let inputContainer = UIView()
+    private let inputContainer = TouchTargetContainerView()
 
     private let searchIconView = UIImageView()
 
     private let textField = UITextField()
 
-    private let clearButton = UIButton(type: .custom)
+    private let clearButton: ExpandedHitButton = {
+        let button = ExpandedHitButton(type: .custom)
+        button.hitAreaExpansion = 0
+        button.minimumHitSize = TouchTargetContainerView.minimumTargetSize
+        return button
+    }()
 
     private var debounceWorkItem: DispatchWorkItem?
 
-    private static let searchIconAspect: CGFloat = 29.6484 / 27.889
-
-    override init(frame: CGRect) {
+    public override init(frame: CGRect) {
         super.init(frame: frame)
         constructViewHierarchy()
         activateConstraints()
@@ -65,12 +68,20 @@ final internal class ContactSearchBarView: UIView {
         setupViewStyle()
     }
 
-    required init?(coder: NSCoder) {
+    public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func hideKeyboard() {
+    public func hideKeyboard() {
         textField.resignFirstResponder()
+    }
+
+    public func showKeyboard() {
+        textField.becomeFirstResponder()
+    }
+
+    public func clearQuery() {
+        handleClearTapped()
     }
 
     private func constructViewHierarchy() {
@@ -78,6 +89,7 @@ final internal class ContactSearchBarView: UIView {
         inputContainer.addSubview(searchIconView)
         inputContainer.addSubview(textField)
         inputContainer.addSubview(clearButton)
+        inputContainer.controls = [clearButton]
     }
 
     private func activateConstraints() {
@@ -89,7 +101,7 @@ final internal class ContactSearchBarView: UIView {
             make.leading.equalToSuperview().offset(Self.searchIconLeading)
             make.centerY.equalToSuperview()
             make.width.equalTo(Self.searchIconSize)
-            make.height.equalTo(Self.searchIconSize * Self.searchIconAspect)
+            make.height.equalTo(Self.searchIconSize)
         }
         textField.snp.makeConstraints { make in
             make.edges.equalToSuperview().inset(UIEdgeInsets(
@@ -114,7 +126,7 @@ final internal class ContactSearchBarView: UIView {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.bgColorDefault
         inputContainer.backgroundColor = colors.bgColorInput
         inputContainer.layer.cornerRadius = Self.inputCornerRadius
 
@@ -122,7 +134,7 @@ final internal class ContactSearchBarView: UIView {
         searchIconView.tintColor = colors.textColorTertiary
         searchIconView.contentMode = .scaleAspectFit
 
-        textField.font = FontScheme.caption2Regular
+        textField.font = FontScheme.fontSubBody
         textField.textColor = colors.textColorPrimary
         textField.textAlignment = LanguageHelper.isRTL ? .right : .left
         applyPlaceholder()
@@ -162,7 +174,7 @@ final internal class ContactSearchBarView: UIView {
 
 extension ContactSearchBarView: UITextFieldDelegate {
 
-    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+    public func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         textField.resignFirstResponder()
         onSubmit?()
         return true

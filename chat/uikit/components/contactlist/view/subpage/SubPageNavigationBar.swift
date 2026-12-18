@@ -50,8 +50,8 @@ final class SubPageNavigationBar: UIView {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        titleLabel.font = FontScheme.caption1Medium
+        backgroundColor = colors.bgColorTopBar
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         let image = AtomicXChatResources.image(named: "contact_info_back")?
             .withRenderingMode(.alwaysTemplate)

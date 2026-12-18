@@ -11,13 +11,11 @@ final class ForwardConversationCell: UITableViewCell {
 
     private static let checkboxSize: CGFloat = 22
 
-    private static let avatarCornerRadius = CGFloat(RadiusScheme.superLargeRadius)
+    private static let avatarCornerRadius = MetricsScheme.avatarRadius
 
     private static let horizontalSpacing = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let avatarSize: CGFloat = 40
-
-    private static let checkboxIconPointSize: CGFloat = 20
 
     private let checkboxView = UIImageView()
 
@@ -37,7 +35,7 @@ final class ForwardConversationCell: UITableViewCell {
 
     func configure(conversation: ConversationInfo, isSelected: Bool) {
         let colors = TUIChatKitTheme.colors
-        contentView.backgroundColor = colors.bgColorOperate
+        contentView.backgroundColor = colors.listColorDefault
         titleLabel.textColor = colors.textColorPrimary
 
         let title = conversation.title?.isEmpty == false ? conversation.title! : conversation.conversationID
@@ -49,7 +47,7 @@ final class ForwardConversationCell: UITableViewCell {
 
     private func setupUI() {
         let colors = TUIChatKitTheme.colors
-        contentView.backgroundColor = colors.bgColorOperate
+        contentView.backgroundColor = colors.listColorDefault
 
         contentView.addSubview(checkboxView)
         contentView.addSubview(avatarView)
@@ -71,7 +69,7 @@ final class ForwardConversationCell: UITableViewCell {
             make.width.height.equalTo(Self.avatarSize)
         }
 
-        titleLabel.font = FontScheme.caption1Regular
+        titleLabel.font = FontScheme.fontBody
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.snp.makeConstraints { make in
             make.leading.equalTo(avatarView.snp.trailing).offset(Self.horizontalSpacing)
@@ -91,15 +89,10 @@ final class ForwardConversationCell: UITableViewCell {
     private func updateCheckbox(isSelected: Bool) {
         let colors = TUIChatKitTheme.colors
         if isSelected {
-            let config = UIImage.SymbolConfiguration(pointSize: Self.checkboxIconPointSize, weight: .regular)
-            let image = UIImage(systemName: "checkmark.circle.fill", withConfiguration: config)
-            checkboxView.image = image
-            checkboxView.tintColor = colors.textColorLink
+            checkboxView.image = AtomicXChatResources.image(named: "message_select_on")?.tintedKeepingWhite(colors.checkboxColorSelected)
         } else {
-            let config = UIImage.SymbolConfiguration(pointSize: Self.checkboxIconPointSize, weight: .regular)
-            let image = UIImage(systemName: "circle", withConfiguration: config)
-            checkboxView.image = image
-            checkboxView.tintColor = colors.textColorTertiary
+            checkboxView.image = AtomicXChatResources.image(named: "message_select_off")?.withRenderingMode(.alwaysTemplate)
+            checkboxView.tintColor = colors.textColorDisable
         }
     }
 

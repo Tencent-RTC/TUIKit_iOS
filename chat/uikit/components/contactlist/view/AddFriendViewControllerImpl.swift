@@ -78,7 +78,7 @@ final class AddFriendViewControllerImpl: RTCBaseView {
 
     public override func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.bgColorDefault
         searchBar.placeholder = LocalizedChatString("ProfileUserID")
         myIDLabel.font = FontScheme.caption2Regular
         myIDLabel.textColor = colors.textColorSecondary

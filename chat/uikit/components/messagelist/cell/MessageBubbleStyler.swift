@@ -73,6 +73,42 @@ final class MessageBubbleContainerView: UIView {
     }
 }
 
+final class MessageBubbleTailView: UIView {
+    var pointsLeft = true {
+        didSet {
+            if pointsLeft != oldValue { setNeedsLayout() }
+        }
+    }
+
+    var fillColor: UIColor = .clear {
+        didSet { shapeLayer.fillColor = fillColor.resolvedColor(with: traitCollection).cgColor }
+    }
+
+    private let shapeLayer = CAShapeLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        layer.addSublayer(shapeLayer)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        shapeLayer.frame = bounds
+        shapeLayer.path = MessageBubbleStyler.tailPath(in: bounds.size, pointsLeft: pointsLeft).cgPath
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        shapeLayer.fillColor = fillColor.resolvedColor(with: traitCollection).cgColor
+    }
+}
+
 struct BubbleHighlightSpec {
     let color: UIColor
     let maxAlpha: CGFloat
@@ -80,9 +116,36 @@ struct BubbleHighlightSpec {
 
 enum MessageBubbleStyler {
 
-    static let cornerRadius: CGFloat = 10
+    static let cornerRadius: CGFloat = MetricsScheme.chatBubbleRadius
 
-    static let avatarSideTopCornerRadius: CGFloat = 2
+    static let avatarSideTopCornerRadius: CGFloat = MetricsScheme.chatBubbleRadius
+
+    // Design tail: 5.7x11 vector, 12.5pt below the bubble top, overlapping the bubble edge by 1pt.
+    static let tailSize = CGSize(width: MetricsScheme.chatBubbleTailW, height: 11)
+
+    static let tailTopOffset: CGFloat = 12.5
+
+    static let tailOverlap: CGFloat = 1
+
+    static func tailPath(in size: CGSize, pointsLeft: Bool) -> UIBezierPath {
+        let tipInset: CGFloat = 0.6
+        let path = UIBezierPath()
+        let midY = size.height / 2
+        if pointsLeft {
+            path.move(to: CGPoint(x: size.width, y: 0))
+            path.addLine(to: CGPoint(x: tipInset * 2, y: midY - 1.2))
+            path.addQuadCurve(to: CGPoint(x: tipInset * 2, y: midY + 1.2), controlPoint: CGPoint(x: 0, y: midY))
+            path.addLine(to: CGPoint(x: size.width, y: size.height))
+        } else {
+            path.move(to: CGPoint(x: 0, y: 0))
+            path.addLine(to: CGPoint(x: size.width - tipInset * 2, y: midY - 1.2))
+            path.addQuadCurve(to: CGPoint(x: size.width - tipInset * 2, y: midY + 1.2),
+                              controlPoint: CGPoint(x: size.width, y: midY))
+            path.addLine(to: CGPoint(x: 0, y: size.height))
+        }
+        path.close()
+        return path
+    }
 
     static let highlightMaxAlpha: CGFloat = 72 / 255
 

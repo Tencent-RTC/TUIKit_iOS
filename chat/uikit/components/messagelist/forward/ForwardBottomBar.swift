@@ -10,7 +10,7 @@ struct ForwardBottomBarItem {
 }
 
 final class ForwardBottomBar: UIView {
-    private static let avatarCornerRadius = CGFloat(RadiusScheme.largeRadius)
+    private static let avatarCornerRadius = MetricsScheme.avatarRadius
 
     private static let avatarSize: CGFloat = 32
 
@@ -20,7 +20,7 @@ final class ForwardBottomBar: UIView {
 
     private static let scrollViewVerticalInset: CGFloat = 10
 
-    private static let confirmButtonCornerRadius: CGFloat = 6
+    private static let confirmButtonCornerRadius = MetricsScheme.smallButtonRadius
 
     private static let confirmButtonContentInsets = UIEdgeInsets(
         top: CGFloat(SpacingScheme.smallSpacing),
@@ -76,7 +76,7 @@ final class ForwardBottomBar: UIView {
 
     private func setupUI() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.bgColorBottomBar
 
         addSubview(scrollView)
         addSubview(confirmButton)
@@ -100,7 +100,7 @@ final class ForwardBottomBar: UIView {
             make.height.equalToSuperview()
         }
 
-        confirmButton.titleLabel?.font = FontScheme.caption2Bold
+        confirmButton.titleLabel?.font = FontScheme.fontAction
         confirmButton.layer.cornerRadius = Self.confirmButtonCornerRadius
         confirmButton.clipsToBounds = true
         confirmButton.contentEdgeInsets = Self.confirmButtonContentInsets

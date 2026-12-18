@@ -1,14 +1,14 @@
 import Foundation
 import UIKit
 
-final class AtomicIndexBarView: UIView {
-    var onLetterSelected: ((String) -> Void)?
+public final class AtomicIndexBarView: UIView {
+    public var onLetterSelected: ((String) -> Void)?
 
     var onDragStart: (() -> Void)?
 
     var onDragEnd: (() -> Void)?
 
-    override var intrinsicContentSize: CGSize {
+    public override var intrinsicContentSize: CGSize {
         if letters.isEmpty {
             return CGSize(width: Self.barWidth, height: 0)
         }
@@ -34,17 +34,17 @@ final class AtomicIndexBarView: UIView {
 
     private var draggedLetter: String?
 
-    override init(frame: CGRect) {
+    public override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
         isUserInteractionEnabled = true
     }
 
-    required init?(coder: NSCoder) {
+    public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func setLetters(_ letters: [String]) {
+    public func setLetters(_ letters: [String]) {
         self.letters = letters
         invalidateIntrinsicContentSize()
         setNeedsDisplay()
@@ -57,32 +57,46 @@ final class AtomicIndexBarView: UIView {
         }
     }
 
-    override func draw(_ rect: CGRect) {
+    private var letterStep: CGFloat {
+        guard !letters.isEmpty else { return 0 }
+        let available = max(0, bounds.height - Self.verticalPadding * 2 + Self.letterSpacing)
+        return min(Self.letterSlotHeight + Self.letterSpacing, available / CGFloat(letters.count))
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        setNeedsDisplay()
+    }
+
+    public override func draw(_ rect: CGRect) {
         guard !letters.isEmpty, let context = UIGraphicsGetCurrentContext() else { return }
         let colors = TUIChatKitTheme.colors
         let centerX = bounds.width / 2
 
+        let step = letterStep
+        let slotHeight = max(0, step - Self.letterSpacing)
+        let diameter = min(Self.highlightedDiameter, step + Self.verticalPadding * 2)
         for (index, letter) in letters.enumerated() {
-            let slotTop = Self.verticalPadding + CGFloat(index) * (Self.letterSlotHeight + Self.letterSpacing)
-            let centerY = slotTop + Self.letterSlotHeight / 2
+            let slotTop = Self.verticalPadding + CGFloat(index) * step
+            let centerY = slotTop + slotHeight / 2
             let isDragged = draggedLetter == letter
             let isCurrent = draggedLetter == nil && currentLetter == letter
             let isHighlighted = isDragged || isCurrent
 
-            let textColor = isHighlighted ? colors.textColorButton : colors.textColorLink
+            let textColor = isHighlighted ? colors.textColorButton : colors.textColorSecondary
             if isHighlighted {
-                context.setFillColor(colors.textColorLink.cgColor)
+                context.setFillColor(colors.buttonColorPrimaryDefault.cgColor)
                 let circleRect = CGRect(
-                    x: centerX - Self.highlightedDiameter / 2,
-                    y: centerY - Self.highlightedDiameter / 2,
-                    width: Self.highlightedDiameter,
-                    height: Self.highlightedDiameter
+                    x: centerX - diameter / 2,
+                    y: centerY - diameter / 2,
+                    width: diameter,
+                    height: diameter
                 )
                 context.fillEllipse(in: circleRect)
             }
 
             let attributes: [NSAttributedString.Key: Any] = [
-                .font: FontScheme.caption3Regular,
+                .font: FontScheme.fontTab,
                 .foregroundColor: textColor,
             ]
             let textSize = (letter as NSString).size(withAttributes: attributes)
@@ -96,24 +110,24 @@ final class AtomicIndexBarView: UIView {
         }
     }
 
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+    public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = touches.first else { return }
         onDragStart?()
         updateDraggedLetter(at: touch.location(in: self).y, notify: true)
     }
 
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+    public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = touches.first else { return }
         updateDraggedLetter(at: touch.location(in: self).y, notify: true)
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+    public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         draggedLetter = nil
         setNeedsDisplay()
         onDragEnd?()
     }
 
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+    public override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         draggedLetter = nil
         setNeedsDisplay()
         onDragEnd?()
@@ -132,7 +146,8 @@ final class AtomicIndexBarView: UIView {
 
     private func letter(at y: CGFloat) -> String? {
         guard !letters.isEmpty else { return nil }
-        let step = Self.letterSlotHeight + Self.letterSpacing
+        let step = letterStep
+        guard step > 0 else { return nil }
         let relativeY = y - Self.verticalPadding
         if relativeY <= 0 {
             return letters.first

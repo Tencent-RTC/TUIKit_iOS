@@ -1,7 +1,8 @@
 import UIKit
 
 final class AICallTranscriptView: UITableView {
-    private static let pinThreshold: CGFloat = 40
+    internal var plainTranscript = false
+    private static let bottomInset: CGFloat = 8
 
     private static let progressKeyPrefix = "aicall_"
 
@@ -10,8 +11,11 @@ final class AICallTranscriptView: UITableView {
     private var contentSizeObservation: NSKeyValueObservation?
     private var isPinnedToBottom = true
     private var isUserDragging = false
+    private static let speechRefreshInterval: TimeInterval = 0.05
+    private var speechTimer: Timer?
 
     deinit {
+        speechTimer?.invalidate()
         for key in pacedMessageKeys {
             StreamingMarkdownView.discardProgress(msgID: key)
         }
@@ -25,7 +29,7 @@ final class AICallTranscriptView: UITableView {
         showsHorizontalScrollIndicator = false
         alwaysBounceHorizontal = false
         isDirectionalLockEnabled = true
-        contentInset = UIEdgeInsets(top: 8, left: 0, bottom: 24, right: 0)
+        contentInset = UIEdgeInsets(top: Self.bottomInset, left: 0, bottom: Self.bottomInset, right: 0)
         register(AICallTranscriptCell.self, forCellReuseIdentifier: AICallTranscriptCell.reuseID)
         dataSource = self
         delegate = self
@@ -44,6 +48,7 @@ final class AICallTranscriptView: UITableView {
     }
 
     func submit(_ newEntries: [AICallTranscriptEntry]) {
+        isPinnedToBottom = true
         entries = newEntries
         for entry in newEntries where !entry.isUser {
             if let key = Self.progressKey(of: entry) {
@@ -52,15 +57,41 @@ final class AICallTranscriptView: UITableView {
         }
         reloadData()
         layoutIfNeeded()
-        pinToBottom()
+        updateSpeechTimer()
+        pinToBottom(force: true)
         DispatchQueue.main.async { [weak self] in
-            self?.pinToBottom()
+            self?.pinToBottom(force: true)
         }
     }
 
-    private func pinToBottom() {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateSpeechTimer()
+    }
+
+    private func updateSpeechTimer() {
+        let needsTimer = plainTranscript && window != nil && entries.contains { $0.speechProgress?.isSettled == false }
+        if !needsTimer { speechTimer?.invalidate(); speechTimer = nil; return }
+        guard speechTimer == nil else { return }
+        speechTimer = Timer.scheduledTimer(withTimeInterval: Self.speechRefreshInterval, repeats: true) { [weak self] _ in
+            self?.refreshSpeechText()
+        }
+    }
+
+    private func refreshSpeechText() {
+        for indexPath in indexPathsForVisibleRows ?? [] {
+            guard entries.indices.contains(indexPath.row),
+                  let cell = cellForRow(at: indexPath) as? AICallTranscriptCell else { continue }
+            cell.configure(entries[indexPath.row], availableWidth: bounds.width, plainTranscript: true, onHeightChange: {})
+        }
+        refreshRowHeights()
+        pinToBottom(force: true)
+        updateSpeechTimer()
+    }
+
+    private func pinToBottom(force: Bool = false) {
         guard !entries.isEmpty, bounds.height > 0 else { return }
-        guard isPinnedToBottom, !isUserDragging, !isDecelerating else { return }
+        guard force || (isPinnedToBottom && !isUserDragging && !isDecelerating) else { return }
         let maxOffsetY = contentSize.height - bounds.height + adjustedContentInset.bottom
         guard maxOffsetY > -adjustedContentInset.top else { return }
         if contentOffset.y != maxOffsetY {
@@ -81,8 +112,7 @@ final class AICallTranscriptView: UITableView {
     }
 
     private func updatePinState() {
-        let distanceFromBottom = contentSize.height - (contentOffset.y + bounds.height)
-        isPinnedToBottom = distanceFromBottom <= Self.pinThreshold
+        if isUserDragging || isDecelerating { isPinnedToBottom = false }
     }
 }
 
@@ -93,7 +123,7 @@ extension AICallTranscriptView: UITableViewDataSource {
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: AICallTranscriptCell.reuseID, for: indexPath) as! AICallTranscriptCell
-        cell.configure(entries[indexPath.row], availableWidth: tableView.bounds.width) { [weak self] in
+        cell.configure(entries[indexPath.row], availableWidth: tableView.bounds.width, plainTranscript: plainTranscript) { [weak self] in
             self?.refreshRowHeights()
         }
         return cell
@@ -130,6 +160,7 @@ private final class AICallTranscriptCell: UITableViewCell {
     private static let verticalPadding: CGFloat = 6
     private static let horizontalPadding: CGFloat = 24
     private static let fontSize: CGFloat = 16
+    private static let lineSpacing: CGFloat = 4
     private static let layoutKey = "aicall_transcript"
 
     private let contentLabel = UILabel()
@@ -141,10 +172,10 @@ private final class AICallTranscriptCell: UITableViewCell {
         selectionStyle = .none
         contentLabel.font = .systemFont(ofSize: Self.fontSize)
         contentLabel.numberOfLines = 0
-        contentView.addSubview(contentLabel)
-        contentView.addSubview(markdownView)
-        pin(contentLabel)
-        pin(markdownView)
+        let stack = UIStackView(arrangedSubviews: [contentLabel, markdownView])
+        stack.axis = .vertical
+        contentView.addSubview(stack)
+        pin(stack)
     }
 
     required init?(coder: NSCoder) {
@@ -157,15 +188,22 @@ private final class AICallTranscriptCell: UITableViewCell {
         markdownView.onDisplayedHeightChange = nil
     }
 
-    func configure(_ entry: AICallTranscriptEntry, availableWidth: CGFloat, onHeightChange: @escaping () -> Void) {
-        let showsMarkdown = !entry.isUser && !entry.isFailed
+    func configure(_ entry: AICallTranscriptEntry, availableWidth: CGFloat, plainTranscript: Bool,
+                   onHeightChange: @escaping () -> Void) {
+        let showsMarkdown = !plainTranscript && !entry.isUser && !entry.isFailed
         contentLabel.isHidden = showsMarkdown
         markdownView.isHidden = !showsMarkdown
         guard showsMarkdown else {
             markdownView.recycle()
-            contentLabel.attributedText = nil
-            contentLabel.text = entry.text
-            contentLabel.textColor = entry.isFailed ? Self.failedTextColor : Self.userTextColor
+            let fullText = plainTranscript && !entry.isUser ? AICallSpokenText.from(entry.text) : entry.text
+            let text = plainTranscript && !entry.isUser && !entry.isFailed
+                ? Self.revealedText(fullText, progress: entry.speechProgress) : fullText
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineSpacing = Self.lineSpacing
+            paragraph.alignment = .natural
+            contentLabel.attributedText = NSAttributedString(string: text, attributes: [.paragraphStyle: paragraph])
+            contentLabel.textColor = entry.isFailed ? Self.failedTextColor
+                : (entry.isUser ? Self.userTextColor : Self.assistantTextColor)
             return
         }
         contentLabel.text = nil
@@ -180,6 +218,16 @@ private final class AICallTranscriptCell: UITableViewCell {
             layoutKey: Self.layoutKey,
             revealLimiter: entry.speechProgress
         )
+    }
+
+    private static func revealedText(_ text: String, progress: AICallSpeechProgress?) -> String {
+        guard let progress else { return text }
+        var length = progress.revealLimit(forTotalLength: text.utf16.count)
+        while length > 0 {
+            if let range = Range(NSRange(location: 0, length: length), in: text) { return String(text[range]) }
+            length -= 1
+        }
+        return ""
     }
 
     private func pin(_ view: UIView) {

@@ -4,55 +4,50 @@ import RTCRoomEngine
 import TUICallKit_Swift
 import UIKit
 
+private var hasValidConfiguration: Bool {
+    GenerateTestUserSig.sdkAppID > 0
+        && !GenerateTestUserSig.secretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+}
+
+private func requireConfiguration(from host: UIViewController) -> Bool {
+    guard !hasValidConfiguration else { return true }
+    guard host.presentedViewController == nil
+              && host.navigationController?.presentedViewController == nil else { return false }
+    let alert = UIAlertController(
+        title: LocalizedDemoString("ConfigurationRequired"),
+        message: LocalizedDemoString("ConfigurationGuide"),
+        preferredStyle: .alert
+    )
+    alert.addAction(UIAlertAction(title: LocalizedDemoString("OK"), style: .default))
+    host.present(alert, animated: true)
+    return false
+}
+
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-
-    // 以下三个变量分别是：登录用户 ID、单聊测试对象 ID（对方用户）、群聊测试群 ID，可替换为你自己的。
-    // 注意：单聊对象必须与登录用户互为好友，测试群必须真实存在且登录用户已在群内，否则发送消息、音视频通话都会失败。
-    // 建议先跑通功能完整的 ChatDemo(用相同的sdkappid)，在其中添加好友、创建群聊后，再将对应的 ID 填写到这里。
-    // 也可以直接使用本 Demo：在通讯录中即可添加好友、创建群聊，但是只有在本应用下(相同的sdkappid)登录过的账号才可以被添加为好友。
     private static let userID = "test1"
-    private static let c2cChatUserID = "test2"
-    private static let chatGroupID = "testGroup"
 
     private static var userSig: String {
         GenerateTestUserSig.genTestUserSig(identifier: userID)
     }
 
-    private let navigationController = HiddenBarNavigationController()
+    private var hasStartedLogin = false
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        window = UIWindow(frame: UIScreen.main.bounds)
-        showHome()
-        login()
-        window?.makeKeyAndVisible()
         CustomLinkMessageRegistrar.register()
         return true
     }
 
-    private var hasValidConfiguration: Bool {
-        GenerateTestUserSig.sdkAppID > 0
-            && !GenerateTestUserSig.secretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = SceneDelegate.self
+        return configuration
     }
 
-    private func requireConfiguration() -> Bool {
-        guard hasValidConfiguration else {
-            guard navigationController.presentedViewController == nil else { return false }
-            let alert = UIAlertController(
-                title: NSLocalizedString("ConfigurationRequired", comment: ""),
-                message: NSLocalizedString("ConfigurationGuide", comment: ""),
-                preferredStyle: .alert
-            )
-            alert.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: ""), style: .default))
-            navigationController.present(alert, animated: true)
-            return false
-        }
-        return true
-    }
-
-    private func login() {
+    fileprivate func loginIfNeeded() {
         guard hasValidConfiguration else { return }
+        guard !hasStartedLogin else { return }
+        hasStartedLogin = true
         LoginStore.shared.login(sdkAppID: GenerateTestUserSig.sdkAppID, userID: Self.userID, userSig: Self.userSig) { [weak self] result in
             DispatchQueue.main.async {
                 switch result {
@@ -63,6 +58,35 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                 }
             }
         }
+    }
+
+    private func initCallEngine() {
+        TUICallEngine.createInstance().`init`(GenerateTestUserSig.sdkAppID, userId: Self.userID, userSig: Self.userSig) {
+            TUICallEngine.createInstance().enableMultiDeviceAbility(enable: true) {
+            } fail: { code, message in
+                print("enableMultiDeviceAbility failed: \(code), \(message ?? "")")
+            }
+            TUICallKit.createInstance().enableIncomingBanner(enable: true)
+        } fail: { code, message in
+            print("initCallEngine failed: \(code), \(message ?? "")")
+        }
+    }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    private static let c2cChatUserID = "test2"
+    private static let chatGroupID = "testGroup"
+    private let navigationController = HiddenBarNavigationController()
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: windowScene)
+        self.window = window
+        showHome()
+        window.makeKeyAndVisible()
+        (UIApplication.shared.delegate as? AppDelegate)?.loginIfNeeded()
     }
 
     private func showHome() {
@@ -78,7 +102,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     private func showConversationList() {
-        guard requireConfiguration() else { return }
         let conversationsPage = ConversationsPage(onConversationClick: { [weak self] info in
             self?.showChat(info.conversation)
         })
@@ -86,17 +109,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     private func showC2CChat() {
-        guard requireConfiguration() else { return }
-        showChat(Self.makeC2CConversation(userID: Self.c2cChatUserID, title: String(format: NSLocalizedString("C2CChatTitle", comment: ""), Self.c2cChatUserID)))
+        showChat(Self.makeC2CConversation(userID: Self.c2cChatUserID, title: "与 \(Self.c2cChatUserID) 聊天"))
     }
 
     private func showGroupChat() {
-        guard requireConfiguration() else { return }
-        showChat(Self.makeGroupConversation(groupID: Self.chatGroupID, title: String(format: NSLocalizedString("GroupChatTitle", comment: ""), Self.chatGroupID)))
+        showChat(Self.makeGroupConversation(groupID: Self.chatGroupID, title: "测试群：\(Self.chatGroupID)"))
     }
 
     private func showContacts() {
-        guard requireConfiguration() else { return }
         let contactsPage = ContactsPage(
             onContactClick: { [weak self] item in
                 self?.showChat(Self.makeC2CConversation(userID: item.userID,
@@ -145,30 +165,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     private static func makeCustomLinkInputAction(conversationID: String) -> MessageInputMenuAction {
         MessageInputMenuAction(
             ID: "chatDemoMini.customLink",
-            title: LocalizedChatString("DemoChatCustomMessageMenuTitle"),
-            iconName: "",
-            icon: UIImage(systemName: "paperplane.fill")?
-                .withTintColor(TUIChatKitTheme.colors.textColorSecondary, renderingMode: .alwaysOriginal),
+            title: LocalizedDemoString("DemoChatCustomMessageMenuTitle"),
+            iconName: "more_custom_message",
             onClick: {
                 sendCustomLinkMessage(conversationID: conversationID)
             }
         )
     }
 
-    private func initCallEngine() {
-        TUICallEngine.createInstance().`init`(GenerateTestUserSig.sdkAppID, userId: Self.userID, userSig: Self.userSig) {
-            TUICallEngine.createInstance().enableMultiDeviceAbility(enable: true) {
-            } fail: { code, message in
-                print("enableMultiDeviceAbility failed: \(code), \(message ?? "")")
-            }
-            TUICallKit.createInstance().enableIncomingBanner(enable: true)
-        } fail: { code, message in
-            print("initCallEngine failed: \(code), \(message ?? "")")
-        }
-    }
-
     private func startVideoCall() {
-        guard requireConfiguration() else { return }
         TUICallKit.createInstance().calls(userIdList: [Self.c2cChatUserID], mediaType: .video, params: nil, completion: nil)
     }
 }
@@ -189,7 +194,10 @@ private final class HomeViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         let buttons = entries.map { entry in
-            let button = UIButton(type: .system, primaryAction: UIAction(title: NSLocalizedString(entry.key, comment: "")) { _ in entry.handler() })
+            let button = UIButton(type: .system, primaryAction: UIAction(title: LocalizedDemoString(entry.key)) { [weak self] _ in
+                guard let self, requireConfiguration(from: self) else { return }
+                entry.handler()
+            })
             button.accessibilityIdentifier = entry.key
             return button
         }

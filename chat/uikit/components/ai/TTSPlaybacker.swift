@@ -49,11 +49,13 @@ public final class TtsPlaybacker {
     public func playStreamMessage(message: V2TIMMessage,
                                   voiceId: String = "",
                                   speed: Float = 1.0,
+                                  waitForStartAcknowledgement: Bool = true,
                                   onStart: (() -> Void)? = nil,
                                   onProgress: ((TtsPlaybackProgress) -> Void)? = nil,
                                   onComplete: (() -> Void)? = nil,
                                   onError: ((Int32, String) -> Void)? = nil) {
         implementation.playStreamMessage(message: message, voiceId: voiceId, speed: speed,
+                                         waitForStartAcknowledgement: waitForStartAcknowledgement,
                                          onStart: onStart, onProgress: onProgress, onComplete: onComplete, onError: onError)
     }
 

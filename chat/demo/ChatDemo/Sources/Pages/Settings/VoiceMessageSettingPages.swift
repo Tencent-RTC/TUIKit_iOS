@@ -20,13 +20,12 @@ private final class SettingSubPageHeaderView: UIView {
         self.onBack = onBack
         super.init(frame: .zero)
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.bgColorTopBar
         titleLabel.text = title
-        titleLabel.font = .systemFont(ofSize: 17, weight: .bold)
+        titleLabel.font = TUIChatKitTheme.fonts.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
-        let backImage = AtomicXChatResources.image(named: "contact_info_back")?.withRenderingMode(.alwaysTemplate)
-            ?? UIImage(systemName: "chevron.left")?.withRenderingMode(.alwaysTemplate)
+        let backImage = AtomicXChatResources.image(named: "chat_nav_back")?.withRenderingMode(.alwaysTemplate)
         backButton.setImage(backImage, for: .normal)
         backButton.tintColor = colors.textColorPrimary
         backButton.addTarget(self, action: #selector(handleBack), for: .touchUpInside)
@@ -53,6 +52,19 @@ private final class SettingSubPageHeaderView: UIView {
     }
 }
 
+private extension SettingSubPageHeaderView {
+    /// 状态栏（安全区以上）区域铺与标题栏相同的 bgColorTopBar，避免露出页面底色
+    func installStatusBarBackdrop(in container: UIView) {
+        let backdrop = UIView()
+        backdrop.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
+        container.insertSubview(backdrop, belowSubview: self)
+        backdrop.snp.makeConstraints { make in
+            make.top.leading.trailing.equalToSuperview()
+            make.bottom.equalTo(self.snp.top)
+        }
+    }
+}
+
 private final class SettingEntryRowView: UIControl {
     private static let horizontalPadding: CGFloat = 16
 
@@ -69,12 +81,12 @@ private final class SettingEntryRowView: UIControl {
     init(title: String) {
         super.init(frame: .zero)
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
+        backgroundColor = colors.listColorDefault
         titleLabel.text = title
-        titleLabel.font = .systemFont(ofSize: 16)
-        titleLabel.textColor = colors.textColorSecondary
-        valueLabel.font = .systemFont(ofSize: 16)
-        valueLabel.textColor = colors.textColorPrimary
+        titleLabel.font = TUIChatKitTheme.fonts.fontBody
+        titleLabel.textColor = colors.textColorPrimary
+        valueLabel.font = TUIChatKitTheme.fonts.fontSubBody
+        valueLabel.textColor = colors.textColorSecondary
         valueLabel.lineBreakMode = .byTruncatingTail
         arrowImageView.image = AtomicXChatResources.image(named: "contact_info_arrow_right")?.withRenderingMode(.alwaysTemplate)
         arrowImageView.tintColor = colors.textColorTertiary
@@ -112,22 +124,23 @@ private final class SettingEntryRowView: UIControl {
 // MARK: - 语音消息设置
 
 final class VoiceMessageSettingViewController: UIViewController {
-    private static let groupSpacerHeight: CGFloat = 10
+    private static let groupSpacerHeight: CGFloat = TUIChatKitTheme.metrics.groupGap
 
-    private lazy var cloneRow = SettingEntryRowView(title: LocalizedChatString("VoiceClone"))
+    private lazy var cloneRow = SettingEntryRowView(title: LocalizedDemoString("VoiceClone"))
 
-    private lazy var selectRow = SettingEntryRowView(title: LocalizedChatString("VoiceSelect"))
+    private lazy var selectRow = SettingEntryRowView(title: LocalizedDemoString("VoiceSelect"))
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
-        let header = SettingSubPageHeaderView(title: LocalizedChatString("VoiceMessageSettings")) { [weak self] in
+        view.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
+        let header = SettingSubPageHeaderView(title: LocalizedDemoString("VoiceMessageSettings")) { [weak self] in
             self?.navigationController?.popViewController(animated: true)
         }
+        header.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
         let divider = UIView()
         divider.backgroundColor = TUIChatKitTheme.colors.strokeColorPrimary
         let spacer = UIView()
-        spacer.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
+        spacer.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
         view.addSubview(header)
         view.addSubview(spacer)
         view.addSubview(cloneRow)
@@ -162,7 +175,7 @@ final class VoiceMessageSettingViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         let name = VoiceMessageConfig.shared.getSelectedVoiceName()
-        selectRow.setValue(name.isEmpty ? LocalizedChatString("voice_message_voice_default") : name)
+        selectRow.setValue(name.isEmpty ? LocalizedDemoString("voice_message_voice_default") : name)
     }
 
     @objc private func handleCloneTapped() {
@@ -194,7 +207,7 @@ final class VoiceSelectViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
-        let header = SettingSubPageHeaderView(title: LocalizedChatString("VoiceSelect")) { [weak self] in
+        let header = SettingSubPageHeaderView(title: LocalizedDemoString("VoiceSelect")) { [weak self] in
             self?.navigationController?.popViewController(animated: true)
         }
         view.addSubview(header)
@@ -203,6 +216,7 @@ final class VoiceSelectViewController: UIViewController {
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
         }
+        header.installStatusBarBackdrop(in: view)
         tableView.snp.makeConstraints { make in
             make.top.equalTo(header.snp.bottom)
             make.leading.trailing.bottom.equalToSuperview()
@@ -245,9 +259,10 @@ final class VoiceSelectViewController: UIViewController {
             }
             self.tableView.reloadData()
         }, onFailure: { [weak self] _, _ in
-            let alert = UIAlertController(title: LocalizedChatString("VoiceDeleteFailed"), message: nil, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: LocalizedChatString("AlertConfirm"), style: .default))
-            self?.present(alert, animated: true)
+            WindowAlertManager.shared.showAlert(
+                message: LocalizedDemoString("VoiceDeleteFailed"),
+                confirmText: LocalizedDemoString("AlertConfirm")
+            )
         })
     }
 }
@@ -266,7 +281,30 @@ extension VoiceSelectViewController: UITableViewDataSource, UITableViewDelegate 
     }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        return section == 0 ? LocalizedChatString("VoiceDefaultGroup") : LocalizedChatString("VoiceCustomGroup")
+        return section == 0 ? LocalizedDemoString("VoiceDefaultGroup") : LocalizedDemoString("VoiceCustomGroup")
+    }
+
+    func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        let colors = TUIChatKitTheme.colors
+        let container = UIView()
+        container.backgroundColor = colors.bgColorDefault
+        let label = UILabel()
+        label.text = self.tableView(tableView, titleForHeaderInSection: section)
+        label.font = .systemFont(ofSize: 13)
+        label.textColor = colors.textColorSecondary
+        label.textAlignment = LanguageHelper.isRTL ? .right : .left
+        container.addSubview(label)
+        label.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(16)
+            make.trailing.equalToSuperview().offset(-16)
+            make.top.equalToSuperview().offset(12)
+            make.bottom.equalToSuperview().offset(-12)
+        }
+        return container
+    }
+
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        return 40
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -277,8 +315,8 @@ extension VoiceSelectViewController: UITableViewDataSource, UITableViewDelegate 
         cell.contentView.subviews.forEach { $0.removeFromSuperview() }
         if indexPath.section == 1 && customVoices.isEmpty && !isLoading {
             let emptyLabel = UILabel()
-            emptyLabel.text = LocalizedChatString("VoiceCustomEmpty")
-            emptyLabel.font = .systemFont(ofSize: 14)
+            emptyLabel.text = LocalizedDemoString("VoiceCustomEmpty")
+            emptyLabel.font = TUIChatKitTheme.fonts.fontSummary
             emptyLabel.textColor = colors.textColorTertiary
             cell.contentView.addSubview(emptyLabel)
             emptyLabel.snp.makeConstraints { make in
@@ -290,7 +328,7 @@ extension VoiceSelectViewController: UITableViewDataSource, UITableViewDelegate 
         let voice = indexPath.section == 0 ? defaultVoices[indexPath.row] : customVoices[indexPath.row]
         let nameLabel = UILabel()
         nameLabel.text = voice.name
-        nameLabel.font = .systemFont(ofSize: 16)
+        nameLabel.font = TUIChatKitTheme.fonts.fontBody
         nameLabel.textColor = colors.textColorPrimary
         nameLabel.lineBreakMode = .byTruncatingTail
         cell.contentView.addSubview(nameLabel)
@@ -303,7 +341,7 @@ extension VoiceSelectViewController: UITableViewDataSource, UITableViewDelegate 
         var trailingView: UIView = nameLabel
         if indexPath.section == 1 {
             let badgeLabel = UILabel()
-            badgeLabel.text = LocalizedChatString("VoiceCustomBadge")
+            badgeLabel.text = LocalizedDemoString("VoiceCustomBadge")
             badgeLabel.font = .systemFont(ofSize: Self.badgeFontSize)
             badgeLabel.textColor = colors.textColorButton
             badgeLabel.backgroundColor = colors.buttonColorPrimaryDefault
@@ -311,7 +349,7 @@ extension VoiceSelectViewController: UITableViewDataSource, UITableViewDelegate 
             badgeLabel.layer.masksToBounds = true
             let idLabel = UILabel()
             idLabel.text = voice.voiceId
-            idLabel.font = .systemFont(ofSize: 12)
+            idLabel.font = TUIChatKitTheme.fonts.fontCaption
             idLabel.textColor = colors.textColorTertiary
             idLabel.lineBreakMode = .byTruncatingTail
             cell.contentView.addSubview(badgeLabel)
@@ -327,8 +365,8 @@ extension VoiceSelectViewController: UITableViewDataSource, UITableViewDelegate 
             trailingView = idLabel
         }
         if voice.voiceId == selectedId {
-            let checkmark = UIImageView(image: UIImage(systemName: "checkmark"))
-            checkmark.tintColor = colors.textColorLink
+            let checkmark = UIImageView(image: UIImage(named: "demo_ic_voice_check")?.withRenderingMode(.alwaysTemplate))
+            checkmark.tintColor = colors.buttonColorPrimaryDefault
             cell.contentView.addSubview(checkmark)
             checkmark.snp.makeConstraints { make in
                 make.trailing.equalToSuperview().offset(-16)
@@ -350,7 +388,7 @@ extension VoiceSelectViewController: UITableViewDataSource, UITableViewDelegate 
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
         guard indexPath.section == 1, !customVoices.isEmpty else { return nil }
         let voice = customVoices[indexPath.row]
-        let deleteAction = UIContextualAction(style: .destructive, title: LocalizedChatString("VoiceDelete")) { [weak self] _, _, completion in
+        let deleteAction = UIContextualAction(style: .destructive, title: LocalizedDemoString("VoiceDelete")) { [weak self] _, _, completion in
             self?.deleteVoice(voice)
             completion(true)
         }
@@ -478,7 +516,7 @@ final class VoiceCloneViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
-        let header = SettingSubPageHeaderView(title: LocalizedChatString("VoiceClone")) { [weak self] in
+        let header = SettingSubPageHeaderView(title: LocalizedDemoString("VoiceClone")) { [weak self] in
             self?.cancelRecordingIfNeeded()
             self?.navigationController?.popViewController(animated: true)
         }
@@ -488,6 +526,7 @@ final class VoiceCloneViewController: UIViewController {
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
         }
+        header.installStatusBarBackdrop(in: view)
         scrollView.snp.makeConstraints { make in
             make.top.equalTo(header.snp.bottom)
             make.leading.trailing.bottom.equalToSuperview()
@@ -509,17 +548,17 @@ final class VoiceCloneViewController: UIViewController {
 
     private func buildContent() {
         let colors = TUIChatKitTheme.colors
-        tipLabel.text = LocalizedChatString("VoiceCloneTip")
-        tipLabel.font = .systemFont(ofSize: 14)
+        tipLabel.text = LocalizedDemoString("VoiceCloneTip")
+        tipLabel.font = TUIChatKitTheme.fonts.fontSummary
         tipLabel.textColor = colors.textColorSecondary
         tipLabel.numberOfLines = 0
-        readingTitleLabel.text = LocalizedChatString("VoiceCloneReadingTitle")
-        readingTitleLabel.font = .systemFont(ofSize: 16)
+        readingTitleLabel.text = LocalizedDemoString("VoiceCloneReadingTitle")
+        readingTitleLabel.font = TUIChatKitTheme.fonts.fontSubBody
         readingTitleLabel.textColor = colors.textColorPrimary
         readingTitleLabel.textAlignment = .center
         readingTitleLabel.numberOfLines = 0
-        sampleLabel.text = "“\(LocalizedChatString("VoiceCloneSample"))”"
-        sampleLabel.font = .systemFont(ofSize: 16)
+        sampleLabel.text = "“\(LocalizedDemoString("VoiceCloneSample"))”"
+        sampleLabel.font = TUIChatKitTheme.fonts.fontSubBody
         sampleLabel.textColor = colors.textColorPrimary
         sampleLabel.textAlignment = .center
         sampleLabel.numberOfLines = 0
@@ -531,7 +570,7 @@ final class VoiceCloneViewController: UIViewController {
         timeLabel.font = .monospacedDigitSystemFont(ofSize: 16, weight: .medium)
         timeLabel.textColor = colors.textColorPrimary
         timeLabel.textAlignment = .center
-        recordButton.setImage(UIImage(systemName: "mic.fill"), for: .normal)
+        recordButton.setImage(UIImage(named: "demo_ic_voice_mic")?.withRenderingMode(.alwaysTemplate), for: .normal)
         recordButton.tintColor = colors.textColorButton
         recordButton.backgroundColor = colors.buttonColorPrimaryDefault
         recordButton.layer.cornerRadius = Self.recordButtonSize / 2
@@ -545,16 +584,16 @@ final class VoiceCloneViewController: UIViewController {
             make.center.equalToSuperview()
             make.top.bottom.equalToSuperview()
         }
-        statusLabel.font = .systemFont(ofSize: 13)
+        statusLabel.font = TUIChatKitTheme.fonts.fontTip
         statusLabel.textColor = colors.textColorSecondary
         statusLabel.textAlignment = .center
-        statusLabel.text = LocalizedChatString(statusKey)
-        authTipLabel.text = LocalizedChatString("VoiceCloneAuthTip")
-        authTipLabel.font = .systemFont(ofSize: 12)
+        statusLabel.text = LocalizedDemoString(statusKey)
+        authTipLabel.text = LocalizedDemoString("VoiceCloneAuthTip")
+        authTipLabel.font = TUIChatKitTheme.fonts.fontCaption
         authTipLabel.textColor = colors.textColorTertiary
         authTipLabel.numberOfLines = 0
-        nameField.placeholder = LocalizedChatString("VoiceCloneNameHint")
-        nameField.font = .systemFont(ofSize: 16)
+        nameField.placeholder = LocalizedDemoString("VoiceCloneNameHint")
+        nameField.font = TUIChatKitTheme.fonts.fontSubBody
         nameField.textAlignment = LanguageHelper.isRTL ? .right : .left
         nameField.textColor = colors.textColorPrimary
         nameField.backgroundColor = colors.bgColorInput
@@ -568,9 +607,9 @@ final class VoiceCloneViewController: UIViewController {
         nameField.snp.makeConstraints { make in
             make.height.equalTo(44)
         }
-        submitButton.setTitle(LocalizedChatString("VoiceCloneSubmit"), for: .normal)
+        submitButton.setTitle(LocalizedDemoString("VoiceCloneSubmit"), for: .normal)
         submitButton.setTitleColor(colors.textColorButton, for: .normal)
-        submitButton.titleLabel?.font = .systemFont(ofSize: 16)
+        submitButton.titleLabel?.font = TUIChatKitTheme.fonts.fontSubBody
         submitButton.layer.cornerRadius = 8
         submitButton.snp.makeConstraints { make in
             make.height.equalTo(44)
@@ -608,7 +647,11 @@ final class VoiceCloneViewController: UIViewController {
 
     private func refreshRecordButton() {
         let colors = TUIChatKitTheme.colors
-        recordButton.setImage(UIImage(systemName: isRecording ? "stop.fill" : "mic.fill"), for: .normal)
+        // 06-10 only defines the idle mic glyph; the recording (stop) state keeps the system stop symbol.
+        let recordImage = isRecording
+            ? UIImage(systemName: "stop.fill")
+            : UIImage(named: "demo_ic_voice_mic")?.withRenderingMode(.alwaysTemplate)
+        recordButton.setImage(recordImage, for: .normal)
         recordButton.backgroundColor = isRecording ? colors.textColorError : colors.buttonColorPrimaryDefault
     }
 
@@ -656,7 +699,7 @@ final class VoiceCloneViewController: UIViewController {
         isRecording = true
         refreshRecordButton()
         statusKey = "VoiceCloneStop"
-        statusLabel.text = LocalizedChatString(statusKey)
+        statusLabel.text = LocalizedDemoString(statusKey)
         startWaveformTimer()
         recorder.startRecord(minDurationMs: Self.minCloneSeconds * 1000, maxDurationMs: Self.maxCloneMs)
     }
@@ -701,21 +744,21 @@ final class VoiceCloneViewController: UIViewController {
                 statusKey = "VoiceCloneDone"
             } else {
                 resetRecordingState()
-                showAlert(LocalizedChatString("VoiceCloneTooShortMessage"))
+                showAlert(LocalizedDemoString("VoiceCloneTooShortMessage"))
             }
         case .errorLessThanMinDuration:
             resetRecordingState()
-            showAlert(LocalizedChatString("VoiceCloneTooShortMessage"))
+            showAlert(LocalizedDemoString("VoiceCloneTooShortMessage"))
         case .errorRecordPermissionDenied:
             resetRecordingState()
-            showAlert(LocalizedChatString("VoiceClonePermissionDenied"))
+            showAlert(LocalizedDemoString("VoiceClonePermissionDenied"))
         case .errorCancel:
             resetRecordingState()
         default:
             resetRecordingState()
-            showAlert(LocalizedChatString("VoiceCloneRecordFailed"))
+            showAlert(LocalizedDemoString("VoiceCloneRecordFailed"))
         }
-        statusLabel.text = LocalizedChatString(statusKey)
+        statusLabel.text = LocalizedDemoString(statusKey)
         updateTimeLabel()
         refreshSubmitButton()
     }
@@ -736,12 +779,12 @@ final class VoiceCloneViewController: UIViewController {
 
     @objc private func submit() {
         guard let path = recordedPath, !path.isEmpty else {
-            showAlert(LocalizedChatString("VoiceCloneEmptyRecord"))
+            showAlert(LocalizedDemoString("VoiceCloneEmptyRecord"))
             return
         }
         guard !isSubmitting else { return }
         let trimmedName = (nameField.text ?? "").trimmingCharacters(in: .whitespaces)
-        let name = trimmedName.isEmpty ? LocalizedChatString("VoiceCloneDefaultName") : trimmedName
+        let name = trimmedName.isEmpty ? LocalizedDemoString("VoiceCloneDefaultName") : trimmedName
         isSubmitting = true
         submitButton.setTitle(nil, for: .normal)
         submitIndicator.startAnimating()
@@ -750,32 +793,33 @@ final class VoiceCloneViewController: UIViewController {
             guard let self = self else { return }
             self.isSubmitting = false
             self.submitIndicator.stopAnimating()
-            self.submitButton.setTitle(LocalizedChatString("VoiceCloneSubmit"), for: .normal)
+            self.submitButton.setTitle(LocalizedDemoString("VoiceCloneSubmit"), for: .normal)
             self.refreshSubmitButton()
             VoiceMessageConfig.shared.setSelectedVoice(id: voiceId, name: name)
-            let alert = UIAlertController(
-                title: LocalizedChatString("VoiceCloneSuccessTitle"),
-                message: LocalizedChatString("VoiceCloneSuccessMessage"),
-                preferredStyle: .alert
+            WindowAlertManager.shared.showAlert(
+                title: LocalizedDemoString("VoiceCloneSuccessTitle"),
+                message: LocalizedDemoString("VoiceCloneSuccessMessage"),
+                confirmText: LocalizedDemoString("AlertConfirm"),
+                isMaskDismissible: false,
+                onConfirm: {
+                    self.navigationController?.popViewController(animated: true)
+                }
             )
-            alert.addAction(UIAlertAction(title: LocalizedChatString("AlertConfirm"), style: .default) { _ in
-                self.navigationController?.popViewController(animated: true)
-            })
-            self.present(alert, animated: true)
         }, onFailure: { [weak self] _, _ in
             guard let self = self else { return }
             self.isSubmitting = false
             self.submitIndicator.stopAnimating()
-            self.submitButton.setTitle(LocalizedChatString("VoiceCloneSubmit"), for: .normal)
+            self.submitButton.setTitle(LocalizedDemoString("VoiceCloneSubmit"), for: .normal)
             self.refreshSubmitButton()
-            self.showAlert(LocalizedChatString("VoiceCloneFailed"))
+            self.showAlert(LocalizedDemoString("VoiceCloneFailed"))
         })
     }
 
     private func showAlert(_ message: String) {
-        let alert = UIAlertController(title: message, message: nil, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: LocalizedChatString("AlertConfirm"), style: .default))
-        present(alert, animated: true)
+        WindowAlertManager.shared.showAlert(
+            message: message,
+            confirmText: LocalizedDemoString("AlertConfirm")
+        )
     }
 }
 

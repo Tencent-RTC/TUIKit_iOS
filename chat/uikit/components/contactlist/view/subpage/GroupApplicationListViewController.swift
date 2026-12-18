@@ -75,8 +75,8 @@ final class GroupApplicationListViewController: UIViewController {
     }
 
     private func setupStyle() {
-        view.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
-        tableView.backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        view.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
+        tableView.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
     }
 
     private func bindViewModel() {

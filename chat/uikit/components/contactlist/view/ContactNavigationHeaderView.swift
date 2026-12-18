@@ -6,19 +6,17 @@ import SnapKit
 final class ContactNavigationRowView: UIView {
     var onTap: (() -> Void)?
 
-    private static let rowHeight: CGFloat = 60
+    private static let rowHeight: CGFloat = MetricsScheme.contactItemH
 
     private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let iconSize: CGFloat = 40
+    private static let iconSize: CGFloat = MetricsScheme.contactAvatar
 
-    private static let iconTextSpacing: CGFloat = 14
+    private static let iconTextSpacing: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let badgeSize: CGFloat = 18
+    private static let badgeSize: CGFloat = MetricsScheme.badgeH
 
     private static let badgeMaxCount = 99
-
-    private static let badgeFontSize: CGFloat = 11
 
     private let iconView = UIImageView()
 
@@ -90,12 +88,12 @@ final class ContactNavigationRowView: UIView {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        titleLabel.font = FontScheme.caption1Regular
+        backgroundColor = colors.listColorDefault
+        titleLabel.font = FontScheme.fontBody
         titleLabel.textColor = colors.textColorPrimary
-        badgeLabel.font = .systemFont(ofSize: Self.badgeFontSize)
-        badgeLabel.textColor = .white
-        badgeLabel.backgroundColor = colors.textColorError
+        badgeLabel.font = FontScheme.fontCaption
+        badgeLabel.textColor = colors.textColorButton
+        badgeLabel.backgroundColor = colors.buttonColorHangupDefault
         badgeLabel.textAlignment = .center
         badgeLabel.layer.cornerRadius = Self.badgeSize / 2
         badgeLabel.layer.masksToBounds = true
@@ -108,7 +106,7 @@ final class ContactNavigationRowView: UIView {
 }
 
 final class ContactNavigationHeaderView: UIView {
-    private static let dividerHeight: CGFloat = 0.5
+    private static let dividerHeight: CGFloat = MetricsScheme.hairline
 
     private static let dividerLeadingInset: CGFloat = 68
 
@@ -127,14 +125,18 @@ final class ContactNavigationHeaderView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    // Built-in entries drawn as a brand-colored tile with a white glyph; the tile follows the primary color.
+    private static let brandTileIconNames: Set<String> = ["contact_my_group"]
+
     func setItems(_ items: [ContactCustomItem]) {
         badgeCancellables.removeAll()
         stackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (index, item) in items.enumerated() {
-            let row = ContactNavigationRowView(
-                title: item.title,
-                icon: AtomicXChatResources.image(named: item.iconName)
-            )
+            var icon = AtomicXChatResources.image(named: item.iconName)
+            if Self.brandTileIconNames.contains(item.iconName) {
+                icon = icon?.tintedKeepingWhite(TUIChatKitTheme.colors.buttonColorPrimaryDefault)
+            }
+            let row = ContactNavigationRowView(title: item.title, icon: icon)
             row.onTap = item.onClick
             if let badgeCount = item.badgeCount {
                 badgeCount
@@ -179,6 +181,6 @@ final class ContactNavigationHeaderView: UIView {
     }
 
     private func setupViewStyle() {
-        backgroundColor = TUIChatKitTheme.colors.bgColorOperate
+        backgroundColor = TUIChatKitTheme.colors.listColorDefault
     }
 }

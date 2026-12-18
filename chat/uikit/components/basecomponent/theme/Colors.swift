@@ -1,200 +1,176 @@
 import Foundation
 import UIKit
 
+// WeChat Light / Dark values from the Chat redesign token table. With a custom primary color, ThemeState
+// derives only brand tokens and the own bubble from it (see getCustomScheme); neutrals keep these values.
 let LightSemanticScheme = SemanticColorScheme(
-
-    textColorPrimary: Colors.Black2,
-    textColorSecondary: Colors.Black4,
-    textColorTertiary: Colors.Black5,
-    textColorDisable: Colors.Black6,
-    textColorButton: Colors.White1,
-    textColorButtonDisabled: Colors.White1,
-    textColorLink: Colors.ThemeLight6,
-    textColorLinkHover: Colors.ThemeLight5,
-    textColorLinkActive: Colors.ThemeLight7,
-    textColorLinkDisabled: Colors.ThemeLight2,
-    textColorAntiPrimary: Colors.Black2,
-    textColorAntiSecondary: Colors.Black4,
-    textColorWarning: Colors.OrangeLight6,
-    textColorSuccess: Colors.GreenLight6,
-    textColorError: Colors.RedLight6,
-
-    bgColorTopBar: Colors.GrayLight1,
-    bgColorOperate: Colors.White1,
-    bgColorDialog: Colors.White1,
-    bgColorDialogModule: Colors.GrayLight2,
-    bgColorEntryCard: Colors.GrayLight2,
-    bgColorFunction: Colors.GrayLight2,
-    bgColorBottomBar: Colors.White1,
-    bgColorInput: Colors.GrayLight2,
-    bgColorBubbleReciprocal: Colors.GrayLight2,
-    bgColorBubbleOwn: Colors.ThemeLight2,
-    bgColorDefault: Colors.GrayLight2,
-    bgColorTagMask: Colors.White4,
-    bgColorElementMask: Colors.Black6,
-    bgColorMask: Colors.Black4,
-    bgColorMaskDisappeared: Colors.White7,
-    bgColorMaskBegin: Colors.White1,
-    bgColorAvatar: Colors.ThemeLight2,
-
-    strokeColorPrimary: Colors.GrayLight3,
-    strokeColorSecondary: Colors.GrayLight2,
-    strokeColorModule: Colors.GrayLight3,
-
-    shadowColor: Colors.Black8,
-
-    listColorDefault: Colors.White1,
-    listColorHover: Colors.GrayLight1,
-    listColorFocused: Colors.ThemeLight1,
-
-    buttonColorPrimaryDefault: Colors.ThemeLight6,
-    buttonColorPrimaryHover: Colors.ThemeLight5,
-    buttonColorPrimaryActive: Colors.ThemeLight7,
-    buttonColorPrimaryDisabled: Colors.ThemeLight2,
-    buttonColorSecondaryDefault: Colors.GrayLight2,
-    buttonColorSecondaryHover: Colors.GrayLight1,
-    buttonColorSecondaryActive: Colors.GrayLight3,
-    buttonColorSecondaryDisabled: Colors.GrayLight1,
-    buttonColorAccept: Colors.GreenLight6,
-    buttonColorHangupDefault: Colors.RedLight6,
-    buttonColorHangupDisabled: Colors.RedLight2,
-    buttonColorHangupHover: Colors.RedLight5,
-    buttonColorHangupActive: Colors.RedLight7,
-    buttonColorOn: Colors.White1,
-    buttonColorOff: Colors.Black5,
-
-    dropdownColorDefault: Colors.White1,
-    dropdownColorHover: Colors.GrayLight1,
-    dropdownColorActive: Colors.ThemeLight1,
-
-    scrollbarColorDefault: Colors.Black7,
-    scrollbarColorHover: Colors.Black6,
-
-    floatingColorDefault: Colors.White1,
-    floatingColorOperate: Colors.GrayLight2,
-
-    checkboxColorSelected: Colors.ThemeLight6,
-
-    toastColorWarning: Colors.OrangeLight1,
-    toastColorSuccess: Colors.GreenLight1,
-    toastColorError: Colors.RedLight1,
-    toastColorDefault: Colors.ThemeLight1,
-
-    tagColorLevel1: Colors.AccentTurquoiseLight,
-    tagColorLevel2: Colors.ThemeLight5,
-    tagColorLevel3: Colors.AccentPurpleLight,
-    tagColorLevel4: Colors.AccentMagentaLight,
-
-    switchColorOff: Colors.GrayLight4,
-    switchColorOn: Colors.ThemeLight6,
-    switchColorButton: Colors.White1,
-
-    sliderColorFilled: Colors.ThemeLight6,
-    sliderColorEmpty: Colors.GrayLight3,
-    sliderColorButton: Colors.White1,
-
-    tabColorSelected: Colors.ThemeLight2,
-    tabColorUnselected: Colors.GrayLight2,
-    tabColorOption: Colors.GrayLight3,
-
+    textColorPrimary: UIColor(hexValue: 0xFF191919),
+    textColorSecondary: UIColor(hexValue: 0xFF707070),
+    textColorTertiary: UIColor(hexValue: 0xFFB2B2B2),
+    textColorDisable: UIColor(hexValue: 0xFFBEBEBE),
+    textColorButton: UIColor(hexValue: 0xFFFFFFFF),
+    textColorButtonDisabled: UIColor(hexValue: 0xE6FFFFFF),
+    textColorLink: UIColor(hexValue: 0xFF576B95),
+    textColorLinkHover: UIColor(hexValue: 0xFF6B7FA8),
+    textColorLinkActive: UIColor(hexValue: 0xFF46597F),
+    textColorLinkDisabled: UIColor(hexValue: 0xFFB5BDD0),
+    textColorAntiPrimary: UIColor(hexValue: 0xFF191919),
+    textColorAntiSecondary: UIColor(hexValue: 0x8C000000),
+    textColorWarning: UIColor(hexValue: 0xFFFA9D3B),
+    textColorSuccess: UIColor(hexValue: 0xFF06AD56),
+    textColorError: UIColor(hexValue: 0xFFFA5151),
+    bgColorTopBar: UIColor(hexValue: 0xFFEDEDED),
+    bgColorOperate: UIColor(hexValue: 0xFFFFFFFF),
+    bgColorDialog: UIColor(hexValue: 0xFFFFFFFF),
+    bgColorDialogModule: UIColor(hexValue: 0xFFF7F7F7),
+    bgColorEntryCard: UIColor(hexValue: 0xFFF7F7F7),
+    bgColorFunction: UIColor(hexValue: 0xFFFFFFFF),
+    bgColorBottomBar: UIColor(hexValue: 0xFFF6F6F6),
+    bgColorInput: UIColor(hexValue: 0xFFFFFFFF),
+    bgColorBubbleReciprocal: UIColor(hexValue: 0xFFFFFFFF),
+    bgColorBubbleOwn: UIColor(hexValue: 0xFF97EC68),
+    bgColorDefault: UIColor(hexValue: 0xFFEDEDED),
+    bgColorTagMask: UIColor(hexValue: 0x0D000000),
+    bgColorElementMask: UIColor(hexValue: 0x66000000),
+    bgColorMask: UIColor(hexValue: 0x80000000),
+    bgColorMaskDisappeared: UIColor(hexValue: 0x00FFFFFF),
+    bgColorMaskBegin: UIColor(hexValue: 0xFFFFFFFF),
+    bgColorAvatar: UIColor(hexValue: 0xFFDDDEE0),
+    strokeColorPrimary: UIColor(hexValue: 0x1A000000),
+    strokeColorSecondary: UIColor(hexValue: 0x14000000),
+    strokeColorModule: UIColor(hexValue: 0x1F000000),
+    shadowColor: UIColor(hexValue: 0x1F000000),
+    listColorDefault: UIColor(hexValue: 0xFFFFFFFF),
+    listColorHover: UIColor(hexValue: 0xFFE6E6E6),
+    listColorFocused: UIColor(hexValue: 0xFFEFEFEF),
+    buttonColorPrimaryDefault: UIColor(hexValue: 0xFF07C160),
+    buttonColorPrimaryHover: UIColor(hexValue: 0xFF06AE56),
+    buttonColorPrimaryActive: UIColor(hexValue: 0xFF059B4C),
+    buttonColorPrimaryDisabled: UIColor(hexValue: 0xFF9DE0BB),
+    buttonColorSecondaryDefault: UIColor(hexValue: 0xFFF2F2F2),
+    buttonColorSecondaryHover: UIColor(hexValue: 0xFFEAEAEA),
+    buttonColorSecondaryActive: UIColor(hexValue: 0xFFE0E0E0),
+    buttonColorSecondaryDisabled: UIColor(hexValue: 0xFFF7F7F7),
+    buttonColorAccept: UIColor(hexValue: 0xFF07C160),
+    buttonColorHangupDefault: UIColor(hexValue: 0xFFFA5151),
+    buttonColorHangupDisabled: UIColor(hexValue: 0xFFFDB9B9),
+    buttonColorHangupHover: UIColor(hexValue: 0xFFF43E3E),
+    buttonColorHangupActive: UIColor(hexValue: 0xFFE03535),
+    buttonColorOn: UIColor(hexValue: 0xFFFFFFFF),
+    buttonColorOff: UIColor(hexValue: 0x66000000),
+    dropdownColorDefault: UIColor(hexValue: 0xFFFFFFFF),
+    dropdownColorHover: UIColor(hexValue: 0xFFF2F2F2),
+    dropdownColorActive: UIColor(hexValue: 0xFFE6E6E6),
+    scrollbarColorDefault: UIColor(hexValue: 0x1F000000),
+    scrollbarColorHover: UIColor(hexValue: 0x40000000),
+    floatingColorDefault: UIColor(hexValue: 0xFF4C4C4C),
+    floatingColorOperate: UIColor(hexValue: 0xFF5E5E5E),
+    checkboxColorSelected: UIColor(hexValue: 0xFF07C160),
+    toastColorWarning: UIColor(hexValue: 0xFFFA9D3B),
+    toastColorSuccess: UIColor(hexValue: 0xFF07C160),
+    toastColorError: UIColor(hexValue: 0xFFFA5151),
+    toastColorDefault: UIColor(hexValue: 0xB3111111),
+    tagColorLevel1: UIColor(hexValue: 0xFF2782D7),
+    tagColorLevel2: UIColor(hexValue: 0xFFFA9D3B),
+    tagColorLevel3: UIColor(hexValue: 0xFF9270CA),
+    tagColorLevel4: UIColor(hexValue: 0xFF576B95),
+    switchColorOff: UIColor(hexValue: 0xFFC5C5C7),
+    switchColorOn: UIColor(hexValue: 0xFF07C160),
+    switchColorButton: UIColor(hexValue: 0xFFFFFFFF),
+    sliderColorFilled: UIColor(hexValue: 0xFF07C160),
+    sliderColorEmpty: UIColor(hexValue: 0xFFE5E5E5),
+    sliderColorButton: UIColor(hexValue: 0xFFFFFFFF),
+    tabColorSelected: UIColor(hexValue: 0xFF07C160),
+    tabColorUnselected: UIColor(hexValue: 0xFF191919),
+    tabColorOption: UIColor(hexValue: 0xFFF7F7F7),
+    textColorSummary: UIColor(hexValue: 0xFFA3A3A3),
+    textColorFloating: UIColor(hexValue: 0xFFFFFFFF),
+    bgColorEmojiPanel: UIColor(hexValue: 0xFFECECEC),
     clearColor: Colors.Transparent
 )
 let DarkSemanticScheme = SemanticColorScheme(
-
-    textColorPrimary: Colors.White2,
-    textColorSecondary: Colors.White4,
-    textColorTertiary: Colors.White6,
-    textColorDisable: Colors.White7,
-    textColorButton: Colors.White1,
-    textColorButtonDisabled: Colors.White5,
-    textColorLink: Colors.ThemeDark6,
-    textColorLinkHover: Colors.ThemeDark5,
-    textColorLinkActive: Colors.ThemeDark7,
-    textColorLinkDisabled: Colors.ThemeDark2,
-    textColorAntiPrimary: Colors.Black2,
-    textColorAntiSecondary: Colors.Black4,
-    textColorWarning: Colors.OrangeDark6,
-    textColorSuccess: Colors.GreenDark6,
-    textColorError: Colors.RedDark6,
-
-    bgColorTopBar: Colors.GrayDark1,
-    bgColorOperate: Colors.GrayDark2,
-    bgColorDialog: Colors.GrayDark2,
-    bgColorDialogModule: Colors.GrayDark3,
-    bgColorEntryCard: Colors.GrayDark3,
-    bgColorFunction: Colors.GrayDark4,
-    bgColorBottomBar: Colors.GrayDark3,
-    bgColorInput: Colors.GrayDark3,
-    bgColorBubbleReciprocal: Colors.GrayDark3,
-    bgColorBubbleOwn: Colors.ThemeDark7,
-    bgColorDefault: Colors.GrayDark1,
-    bgColorTagMask: Colors.Black4,
-    bgColorElementMask: Colors.Black6,
-    bgColorMask: Colors.Black4,
-    bgColorMaskDisappeared: Colors.Black8,
-    bgColorMaskBegin: Colors.Black2,
-    bgColorAvatar: Colors.ThemeDark2,
-
-    strokeColorPrimary: Colors.GrayDark4,
-    strokeColorSecondary: Colors.GrayDark3,
-    strokeColorModule: Colors.GrayDark5,
-
-    shadowColor: Colors.Black8,
-
-    listColorDefault: Colors.GrayDark2,
-    listColorHover: Colors.GrayDark3,
-    listColorFocused: Colors.ThemeDark2,
-
-    buttonColorPrimaryDefault: Colors.ThemeDark6,
-    buttonColorPrimaryHover: Colors.ThemeDark5,
-    buttonColorPrimaryActive: Colors.ThemeDark7,
-    buttonColorPrimaryDisabled: Colors.ThemeDark2,
-    buttonColorSecondaryDefault: Colors.GrayDark4,
-    buttonColorSecondaryHover: Colors.GrayDark3,
-    buttonColorSecondaryActive: Colors.GrayDark5,
-    buttonColorSecondaryDisabled: Colors.GrayDark3,
-    buttonColorAccept: Colors.GreenDark6,
-    buttonColorHangupDefault: Colors.RedDark6,
-    buttonColorHangupDisabled: Colors.RedDark2,
-    buttonColorHangupHover: Colors.RedDark5,
-    buttonColorHangupActive: Colors.RedDark7,
-    buttonColorOn: Colors.White1,
-    buttonColorOff: Colors.Black5,
-
-    dropdownColorDefault: Colors.GrayDark3,
-    dropdownColorHover: Colors.GrayDark4,
-    dropdownColorActive: Colors.GrayDark2,
-
-    scrollbarColorDefault: Colors.White7,
-    scrollbarColorHover: Colors.White6,
-
-    floatingColorDefault: Colors.GrayDark3,
-    floatingColorOperate: Colors.GrayDark4,
-
-    checkboxColorSelected: Colors.ThemeDark5,
-
-    toastColorWarning: Colors.OrangeDark2,
-    toastColorSuccess: Colors.GreenDark2,
-    toastColorError: Colors.RedDark2,
-    toastColorDefault: Colors.ThemeDark2,
-
-    tagColorLevel1: Colors.AccentTurquoiseDark,
-    tagColorLevel2: Colors.ThemeDark5,
-    tagColorLevel3: Colors.AccentPurpleDark,
-    tagColorLevel4: Colors.AccentMagentaDark,
-
-    switchColorOff: Colors.GrayDark4,
-    switchColorOn: Colors.ThemeDark5,
-    switchColorButton: Colors.White1,
-
-    sliderColorFilled: Colors.ThemeDark5,
-    sliderColorEmpty: Colors.GrayDark5,
-    sliderColorButton: Colors.White1,
-
-    tabColorSelected: Colors.GrayDark5,
-    tabColorUnselected: Colors.GrayDark4,
-    tabColorOption: Colors.GrayDark4,
-
+    textColorPrimary: UIColor(hexValue: 0xFFD5D5D5),
+    textColorSecondary: UIColor(hexValue: 0xFF8F8F8F),
+    textColorTertiary: UIColor(hexValue: 0xFF5F5F5F),
+    textColorDisable: UIColor(hexValue: 0xFF393939),
+    textColorButton: UIColor(hexValue: 0xFFFFFFFF),
+    textColorButtonDisabled: UIColor(hexValue: 0x66FFFFFF),
+    textColorLink: UIColor(hexValue: 0xFF7D90A9),
+    textColorLinkHover: UIColor(hexValue: 0xFF93A4BA),
+    textColorLinkActive: UIColor(hexValue: 0xFF6A7D96),
+    textColorLinkDisabled: UIColor(hexValue: 0xFF3F4855),
+    textColorAntiPrimary: UIColor(hexValue: 0xE6000000),
+    textColorAntiSecondary: UIColor(hexValue: 0x8C000000),
+    textColorWarning: UIColor(hexValue: 0xFFC87D2F),
+    textColorSuccess: UIColor(hexValue: 0xFF06AD56),
+    textColorError: UIColor(hexValue: 0xFFFA5151),
+    bgColorTopBar: UIColor(hexValue: 0xFF111111),
+    bgColorOperate: UIColor(hexValue: 0xFF191919),
+    bgColorDialog: UIColor(hexValue: 0xFF191919),
+    bgColorDialogModule: UIColor(hexValue: 0xFF1F1F1F),
+    bgColorEntryCard: UIColor(hexValue: 0xFF1F1F1F),
+    bgColorFunction: UIColor(hexValue: 0xFF191919),
+    bgColorBottomBar: UIColor(hexValue: 0xFF1D1D1D),
+    bgColorInput: UIColor(hexValue: 0xFF191919),
+    bgColorBubbleReciprocal: UIColor(hexValue: 0xFF2C2C2C),
+    bgColorBubbleOwn: UIColor(hexValue: 0xFF2CB562),
+    bgColorDefault: UIColor(hexValue: 0xFF111111),
+    bgColorTagMask: UIColor(hexValue: 0x14FFFFFF),
+    bgColorElementMask: UIColor(hexValue: 0x66000000),
+    bgColorMask: UIColor(hexValue: 0x80000000),
+    bgColorMaskDisappeared: UIColor(hexValue: 0x00111111),
+    bgColorMaskBegin: UIColor(hexValue: 0xFF111111),
+    bgColorAvatar: UIColor(hexValue: 0xFF2C2C2C),
+    strokeColorPrimary: UIColor(hexValue: 0x14FFFFFF),
+    strokeColorSecondary: UIColor(hexValue: 0x0FFFFFFF),
+    strokeColorModule: UIColor(hexValue: 0x26FFFFFF),
+    shadowColor: UIColor(hexValue: 0x1F000000),
+    listColorDefault: UIColor(hexValue: 0xFF191919),
+    listColorHover: UIColor(hexValue: 0xFF3A3A3A),
+    listColorFocused: UIColor(hexValue: 0xFF202020),
+    buttonColorPrimaryDefault: UIColor(hexValue: 0xFF07C160),
+    buttonColorPrimaryHover: UIColor(hexValue: 0xFF06AE56),
+    buttonColorPrimaryActive: UIColor(hexValue: 0xFF059B4C),
+    buttonColorPrimaryDisabled: UIColor(hexValue: 0xFF1D5E3C),
+    buttonColorSecondaryDefault: UIColor(hexValue: 0xFF2C2C2C),
+    buttonColorSecondaryHover: UIColor(hexValue: 0xFF333333),
+    buttonColorSecondaryActive: UIColor(hexValue: 0xFF3A3A3A),
+    buttonColorSecondaryDisabled: UIColor(hexValue: 0xFF1F1F1F),
+    buttonColorAccept: UIColor(hexValue: 0xFF07C160),
+    buttonColorHangupDefault: UIColor(hexValue: 0xFFFA5151),
+    buttonColorHangupDisabled: UIColor(hexValue: 0xFF6B2A2A),
+    buttonColorHangupHover: UIColor(hexValue: 0xFFF43E3E),
+    buttonColorHangupActive: UIColor(hexValue: 0xFFE03535),
+    buttonColorOn: UIColor(hexValue: 0xFFFFFFFF),
+    buttonColorOff: UIColor(hexValue: 0x66FFFFFF),
+    dropdownColorDefault: UIColor(hexValue: 0xFF191919),
+    dropdownColorHover: UIColor(hexValue: 0xFF2C2C2C),
+    dropdownColorActive: UIColor(hexValue: 0xFF3A3A3A),
+    scrollbarColorDefault: UIColor(hexValue: 0x24FFFFFF),
+    scrollbarColorHover: UIColor(hexValue: 0x40FFFFFF),
+    floatingColorDefault: UIColor(hexValue: 0xFF404040),
+    floatingColorOperate: UIColor(hexValue: 0xFF4C4C4C),
+    checkboxColorSelected: UIColor(hexValue: 0xFF07C160),
+    toastColorWarning: UIColor(hexValue: 0xFFFA9D3B),
+    toastColorSuccess: UIColor(hexValue: 0xFF07C160),
+    toastColorError: UIColor(hexValue: 0xFFFA5151),
+    toastColorDefault: UIColor(hexValue: 0xB3111111),
+    tagColorLevel1: UIColor(hexValue: 0xFF2782D7),
+    tagColorLevel2: UIColor(hexValue: 0xFFFA9D3B),
+    tagColorLevel3: UIColor(hexValue: 0xFF9270CA),
+    tagColorLevel4: UIColor(hexValue: 0xFF7D90A9),
+    switchColorOff: UIColor(hexValue: 0xFF58585A),
+    switchColorOn: UIColor(hexValue: 0xFF07C160),
+    switchColorButton: UIColor(hexValue: 0xFFFFFFFF),
+    sliderColorFilled: UIColor(hexValue: 0xFF07C160),
+    sliderColorEmpty: UIColor(hexValue: 0xFF3A3A3A),
+    sliderColorButton: UIColor(hexValue: 0xFFFFFFFF),
+    tabColorSelected: UIColor(hexValue: 0xFF07C160),
+    tabColorUnselected: UIColor(hexValue: 0xFFD5D5D5),
+    tabColorOption: UIColor(hexValue: 0xFF1F1F1F),
+    textColorSummary: UIColor(hexValue: 0xFF626262),
+    textColorFloating: UIColor(hexValue: 0xFFDADADA),
+    bgColorEmojiPanel: UIColor(hexValue: 0xFF171717),
     clearColor: Colors.Transparent
 )
 public struct SemanticColorScheme {
@@ -204,27 +180,27 @@ public struct SemanticColorScheme {
 
     public let textColorTertiary: UIColor
 
-    let textColorDisable: UIColor
+    public let textColorDisable: UIColor
 
     public let textColorButton: UIColor
 
-    let textColorButtonDisabled: UIColor
+    public let textColorButtonDisabled: UIColor
 
     public let textColorLink: UIColor
 
-    let textColorLinkHover: UIColor
+    public let textColorLinkHover: UIColor
 
-    let textColorLinkActive: UIColor
+    public let textColorLinkActive: UIColor
 
-    let textColorLinkDisabled: UIColor
+    public let textColorLinkDisabled: UIColor
 
-    let textColorAntiPrimary: UIColor
+    public let textColorAntiPrimary: UIColor
 
-    let textColorAntiSecondary: UIColor
+    public let textColorAntiSecondary: UIColor
 
     public let textColorWarning: UIColor
 
-    let textColorSuccess: UIColor
+    public let textColorSuccess: UIColor
 
     public let textColorError: UIColor
 
@@ -232,131 +208,137 @@ public struct SemanticColorScheme {
 
     public let bgColorOperate: UIColor
 
-    let bgColorDialog: UIColor
+    public let bgColorDialog: UIColor
 
-    let bgColorDialogModule: UIColor
+    public let bgColorDialogModule: UIColor
 
-    let bgColorEntryCard: UIColor
+    public let bgColorEntryCard: UIColor
 
-    let bgColorFunction: UIColor
+    public let bgColorFunction: UIColor
 
     public let bgColorBottomBar: UIColor
 
     public let bgColorInput: UIColor
 
-    let bgColorBubbleReciprocal: UIColor
+    public let bgColorBubbleReciprocal: UIColor
 
     public let bgColorBubbleOwn: UIColor
 
-    let bgColorDefault: UIColor
+    public let bgColorDefault: UIColor
 
-    let bgColorTagMask: UIColor
+    public let bgColorTagMask: UIColor
 
-    let bgColorElementMask: UIColor
+    public let bgColorElementMask: UIColor
 
-    let bgColorMask: UIColor
+    public let bgColorMask: UIColor
 
-    let bgColorMaskDisappeared: UIColor
+    public let bgColorMaskDisappeared: UIColor
 
-    let bgColorMaskBegin: UIColor
+    public let bgColorMaskBegin: UIColor
 
-    let bgColorAvatar: UIColor
+    public let bgColorAvatar: UIColor
 
     public let strokeColorPrimary: UIColor
 
     public let strokeColorSecondary: UIColor
 
-    let strokeColorModule: UIColor
+    public let strokeColorModule: UIColor
 
     public let shadowColor: UIColor
 
-    let listColorDefault: UIColor
+    public let listColorDefault: UIColor
 
-    let listColorHover: UIColor
+    public let listColorHover: UIColor
 
-    let listColorFocused: UIColor
+    public let listColorFocused: UIColor
 
     public let buttonColorPrimaryDefault: UIColor
 
-    let buttonColorPrimaryHover: UIColor
+    public let buttonColorPrimaryHover: UIColor
 
-    let buttonColorPrimaryActive: UIColor
+    public let buttonColorPrimaryActive: UIColor
 
     public let buttonColorPrimaryDisabled: UIColor
 
     public let buttonColorSecondaryDefault: UIColor
 
-    let buttonColorSecondaryHover: UIColor
+    public let buttonColorSecondaryHover: UIColor
 
-    let buttonColorSecondaryActive: UIColor
+    public let buttonColorSecondaryActive: UIColor
 
-    let buttonColorSecondaryDisabled: UIColor
+    public let buttonColorSecondaryDisabled: UIColor
 
-    let buttonColorAccept: UIColor
+    public let buttonColorAccept: UIColor
 
-    let buttonColorHangupDefault: UIColor
+    public let buttonColorHangupDefault: UIColor
 
-    let buttonColorHangupDisabled: UIColor
+    public let buttonColorHangupDisabled: UIColor
 
-    let buttonColorHangupHover: UIColor
+    public let buttonColorHangupHover: UIColor
 
-    let buttonColorHangupActive: UIColor
+    public let buttonColorHangupActive: UIColor
 
-    let buttonColorOn: UIColor
+    public let buttonColorOn: UIColor
 
-    let buttonColorOff: UIColor
+    public let buttonColorOff: UIColor
 
-    let dropdownColorDefault: UIColor
+    public let dropdownColorDefault: UIColor
 
-    let dropdownColorHover: UIColor
+    public let dropdownColorHover: UIColor
 
-    let dropdownColorActive: UIColor
+    public let dropdownColorActive: UIColor
 
-    let scrollbarColorDefault: UIColor
+    public let scrollbarColorDefault: UIColor
 
-    let scrollbarColorHover: UIColor
+    public let scrollbarColorHover: UIColor
 
-    let floatingColorDefault: UIColor
+    public let floatingColorDefault: UIColor
 
-    let floatingColorOperate: UIColor
+    public let floatingColorOperate: UIColor
 
-    let checkboxColorSelected: UIColor
+    public let checkboxColorSelected: UIColor
 
     public let toastColorWarning: UIColor
 
-    let toastColorSuccess: UIColor
+    public let toastColorSuccess: UIColor
 
-    let toastColorError: UIColor
+    public let toastColorError: UIColor
 
-    let toastColorDefault: UIColor
+    public let toastColorDefault: UIColor
 
-    let tagColorLevel1: UIColor
+    public let tagColorLevel1: UIColor
 
-    let tagColorLevel2: UIColor
+    public let tagColorLevel2: UIColor
 
-    let tagColorLevel3: UIColor
+    public let tagColorLevel3: UIColor
 
-    let tagColorLevel4: UIColor
+    public let tagColorLevel4: UIColor
 
-    let switchColorOff: UIColor
+    public let switchColorOff: UIColor
 
     public let switchColorOn: UIColor
 
-    let switchColorButton: UIColor
+    public let switchColorButton: UIColor
 
-    let sliderColorFilled: UIColor
+    public let sliderColorFilled: UIColor
 
-    let sliderColorEmpty: UIColor
+    public let sliderColorEmpty: UIColor
 
-    let sliderColorButton: UIColor
+    public let sliderColorButton: UIColor
 
-    let tabColorSelected: UIColor
+    public let tabColorSelected: UIColor
 
-    let tabColorUnselected: UIColor
+    public let tabColorUnselected: UIColor
 
-    let tabColorOption: UIColor
+    public let tabColorOption: UIColor
 
-    let clearColor: UIColor
+    public let textColorSummary: UIColor
+
+    public let textColorFloating: UIColor
+
+    public let bgColorEmojiPanel: UIColor
+
+    public let clearColor: UIColor
 }
 
 // MARK: - Colors
@@ -380,21 +362,21 @@ enum Colors {
     static let White6 = UIColor(hexValue: 0x4DFFFFFF)
     static let White7 = UIColor(hexValue: 0x24FFFFFF)
 
-    static let GrayLight1 = UIColor(hexValue: 0xFFF9FAFC)
-    static let GrayLight2 = UIColor(hexValue: 0xFFF0F2F7)
-    static let GrayLight3 = UIColor(hexValue: 0xFFE6E9F0)
-    static let GrayLight4 = UIColor(hexValue: 0xFFD1D4DE)
-    static let GrayLight5 = UIColor(hexValue: 0xFFC0C3CC)
-    static let GrayLight6 = UIColor(hexValue: 0xFFB3B6BE)
-    static let GrayLight7 = UIColor(hexValue: 0xFFA5A9B0)
+    static let GrayLight1 = UIColor(hexValue: 0xFFF7F7F7)
+    static let GrayLight2 = UIColor(hexValue: 0xFFEDEDED)
+    static let GrayLight3 = UIColor(hexValue: 0xFFE5E5E5)
+    static let GrayLight4 = UIColor(hexValue: 0xFFD1D1D1)
+    static let GrayLight5 = UIColor(hexValue: 0xFFC0C0C0)
+    static let GrayLight6 = UIColor(hexValue: 0xFFB2B2B2)
+    static let GrayLight7 = UIColor(hexValue: 0xFFA3A3A3)
 
-    static let GrayDark1 = UIColor(hexValue: 0xFF131417)
-    static let GrayDark2 = UIColor(hexValue: 0xFF1F2024)
-    static let GrayDark3 = UIColor(hexValue: 0xFF2B2C30)
-    static let GrayDark4 = UIColor(hexValue: 0xFF3A3C42)
-    static let GrayDark5 = UIColor(hexValue: 0xFF48494F)
-    static let GrayDark6 = UIColor(hexValue: 0xFF54565C)
-    static let GrayDark7 = UIColor(hexValue: 0xFF646A70)
+    static let GrayDark1 = UIColor(hexValue: 0xFF111111)
+    static let GrayDark2 = UIColor(hexValue: 0xFF191919)
+    static let GrayDark3 = UIColor(hexValue: 0xFF2C2C2C)
+    static let GrayDark4 = UIColor(hexValue: 0xFF3A3A3A)
+    static let GrayDark5 = UIColor(hexValue: 0xFF4C4C4C)
+    static let GrayDark6 = UIColor(hexValue: 0xFF5F5F5F)
+    static let GrayDark7 = UIColor(hexValue: 0xFF707070)
 
     static let ThemeLight1 = UIColor(hexValue: 0xFFEBF3FF)
     static let ThemeLight2 = UIColor(hexValue: 0xFFCCE2FF)

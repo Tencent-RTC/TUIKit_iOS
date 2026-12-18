@@ -11,7 +11,7 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
 
     private static let adminTitleTopSpacing: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let adminTitleBottomSpacing: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let adminTitleBottomSpacing: CGFloat = CGFloat(SpacingScheme.iconTextSpacing)
 
     private static let adminRowVerticalPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
@@ -27,11 +27,11 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
 
     private static let adminTileCornerRadius: CGFloat = CGFloat(RadiusScheme.tipsRadius)
 
-    private static let adminActionBottomSpacerHeight: CGFloat = 20
+    private static let adminActionBottomSpacerHeight: CGFloat = 16
 
-    private static let descriptionPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let descriptionPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let descriptionTopPadding = CGFloat(SpacingScheme.iconTextSpacing)
+    private static let descriptionTopPadding = CGFloat(SpacingScheme.smallSpacing)
 
     private static let addRowSpacing: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
@@ -83,7 +83,7 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
 
     private let addMutedRow = UIControl()
 
-    private let addMutedPlusLabel = UILabel()
+    private let addMutedPlusView = UIImageView()
 
     private let addMutedLabel = UILabel()
 
@@ -131,7 +131,7 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
         descriptionContainer.addSubview(descriptionLabel)
         headerStack.addArrangedSubview(descriptionContainer)
         headerStack.addArrangedSubview(addMutedRow)
-        addMutedRow.addSubview(addMutedPlusLabel)
+        addMutedRow.addSubview(addMutedPlusView)
         addMutedRow.addSubview(addMutedLabel)
         view.addSubview(tableView)
     }
@@ -174,13 +174,13 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
                 right: Self.horizontalPadding
             ))
         }
-        addMutedPlusLabel.snp.makeConstraints { make in
+        addMutedPlusView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(Self.horizontalPadding)
-            make.centerY.equalToSuperview()
+            make.centerY.equalTo(addMutedLabel.snp.centerY)
+            make.width.height.equalTo(14)
         }
         addMutedLabel.snp.makeConstraints { make in
-            make.leading.equalTo(addMutedPlusLabel.snp.trailing).offset(Self.addRowSpacing)
-            make.centerY.equalToSuperview()
+            make.leading.equalTo(addMutedPlusView.snp.trailing).offset(Self.addRowSpacing)
             make.top.equalToSuperview().offset(Self.addRowVerticalPadding)
             make.bottom.equalToSuperview().offset(-Self.addRowVerticalPadding)
             make.trailing.lessThanOrEqualToSuperview().offset(-Self.horizontalPadding)
@@ -193,18 +193,18 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorTopBar
+        view.backgroundColor = colors.bgColorDefault
         headerStack.axis = .vertical
         headerStack.spacing = 0
-        adminSectionSpacer.backgroundColor = colors.bgColorTopBar
-        adminSection.backgroundColor = colors.bgColorOperate
-        muteSectionSpacer.backgroundColor = colors.bgColorTopBar
-        muteAllRow.backgroundColor = colors.bgColorOperate
-        descriptionContainer.backgroundColor = colors.bgColorOperate
-        addMutedRow.backgroundColor = colors.bgColorOperate
+        adminSectionSpacer.backgroundColor = colors.bgColorDefault
+        adminSection.backgroundColor = colors.listColorDefault
+        muteSectionSpacer.backgroundColor = colors.bgColorDefault
+        muteAllRow.backgroundColor = colors.listColorDefault
+        descriptionContainer.backgroundColor = colors.bgColorDefault
+        addMutedRow.backgroundColor = colors.listColorDefault
 
         adminTitleLabel.text = LocalizedChatString("GroupManageAdmins")
-        adminTitleLabel.font = FontScheme.caption1Regular
+        adminTitleLabel.font = FontScheme.fontSummary
         adminTitleLabel.textColor = colors.textColorSecondary
 
         adminScrollView.showsHorizontalScrollIndicator = false
@@ -214,18 +214,21 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
         adminRowStack.spacing = Self.adminItemSpacing
 
         descriptionLabel.text = LocalizedChatString("AllMembersMutedDescription")
-        descriptionLabel.font = FontScheme.caption2Regular
+        descriptionLabel.font = FontScheme.fontSummary
         descriptionLabel.textColor = colors.textColorTertiary
         descriptionLabel.numberOfLines = 0
 
-        addMutedPlusLabel.text = "+"
-        addMutedPlusLabel.font = FontScheme.body3Regular
-        addMutedPlusLabel.textColor = colors.textColorLink
+        addMutedPlusView.image = UIImage(
+            systemName: "plus",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .light)
+        )
+        addMutedPlusView.tintColor = colors.textColorSecondary
+        addMutedPlusView.contentMode = .center
         addMutedLabel.text = LocalizedChatString("GroupManageSelectMuted")
         addMutedLabel.font = FontScheme.caption3Regular
-        addMutedLabel.textColor = colors.textColorLink
+        addMutedLabel.textColor = colors.textColorSecondary
 
-        tableView.backgroundColor = colors.bgColorOperate
+        tableView.backgroundColor = colors.bgColorDefault
         tableView.separatorStyle = .none
         tableView.rowHeight = Self.mutedRowHeight
         tableView.register(MutedMemberCell.self, forCellReuseIdentifier: MutedMemberCell.reuseIdentifier)
@@ -310,8 +313,8 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
         }
 
         let nameLabel = UILabel()
-        nameLabel.font = FontScheme.caption3Regular
-        nameLabel.textColor = TUIChatKitTheme.colors.textColorPrimary
+        nameLabel.font = FontScheme.fontCaption
+        nameLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         nameLabel.textAlignment = .center
         nameLabel.lineBreakMode = .byTruncatingTail
         nameLabel.text = displayName
@@ -331,8 +334,11 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
         container.alignment = .center
 
         let tile = UIControl()
-        tile.backgroundColor = TUIChatKitTheme.colors.bgColorInput
-        tile.layer.cornerRadius = Self.adminTileCornerRadius
+        tile.backgroundColor = .clear
+        let dashedBorder = DashedBorderView()
+        dashedBorder.dashCornerRadius = Self.adminTileCornerRadius
+        tile.addSubview(dashedBorder)
+        dashedBorder.snp.makeConstraints { $0.edges.equalToSuperview() }
         tile.snp.makeConstraints { make in
             make.width.height.equalTo(Self.adminAvatarSize.size)
         }
@@ -340,7 +346,7 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
         let symbolLabel = UILabel()
         symbolLabel.text = isAdd ? "+" : "−"
         symbolLabel.font = .systemFont(ofSize: Self.adminActionSymbolFontSize)
-        symbolLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
+        symbolLabel.textColor = TUIChatKitTheme.colors.textColorTertiary
         symbolLabel.textAlignment = .center
         tile.addSubview(symbolLabel)
         symbolLabel.snp.makeConstraints { make in
@@ -361,7 +367,7 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
         container.addArrangedSubview(tile)
         container.addArrangedSubview(bottomSpacer)
         container.snp.makeConstraints { make in
-            make.width.equalTo(Self.adminItemWidth)
+            make.width.equalTo(Self.adminAvatarSize.size)
         }
         return container
     }
@@ -399,14 +405,11 @@ final class GroupManagementViewController: CustomNavigationBarViewController {
     }
 
     private func presentActionSheet(actionTitle: String, anchorView: UIView?, action: @escaping () -> Void) {
-        let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-        alert.addAction(UIAlertAction(title: actionTitle, style: .default) { _ in action() })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        if traitCollection.userInterfaceIdiom == .pad, let popover = alert.popoverPresentationController {
-            popover.sourceView = anchorView ?? view
-            popover.sourceRect = anchorView?.bounds ?? view.bounds
+        let panel = BottomOptionSheetPanel(options: [BottomOptionSheetPanel.Option(title: actionTitle)]) { _ in
+            action()
         }
-        present(alert, animated: true)
+        panel.modalPresentationStyle = .overFullScreen
+        present(panel, animated: false)
     }
 }
 
@@ -460,9 +463,9 @@ private final class MutedMemberCell: UITableViewCell {
             make.trailing.lessThanOrEqualToSuperview().offset(-GroupManagementViewController.horizontalPadding)
         }
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        contentView.backgroundColor = colors.bgColorOperate
-        nameLabel.font = FontScheme.caption2Regular
+        backgroundColor = colors.listColorDefault
+        contentView.backgroundColor = colors.listColorDefault
+        nameLabel.font = FontScheme.fontBody
         nameLabel.textColor = colors.textColorPrimary
         nameLabel.lineBreakMode = .byTruncatingTail
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))

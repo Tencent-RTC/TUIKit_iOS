@@ -24,7 +24,17 @@ final class MediaZoomCell: UICollectionViewCell {
 
     var onDownloadVideo: (() -> Void)?
 
+    internal var onRefreshImageSources: (() -> ImageElement?)?
     private var element: ImageElement?
+    private var imageGeneration = 0
+    private var imageTask: DownloadTask?
+    private var thumbnailTask: DownloadTask?
+    private var imageRetryWork: DispatchWorkItem?
+    private var imageRetryCount = 0
+    private var displayedSource: String?
+    private var displayedSourceRank = Int.max
+    private var isLoadingImage = false
+    private static let imageRetryDelays: [TimeInterval] = [0.4, 1, 2]
 
     private var isDownloading = false
 
@@ -35,6 +45,10 @@ final class MediaZoomCell: UICollectionViewCell {
     private let playButton = UIButton(type: .custom)
 
     private let spinner = UIActivityIndicatorView(style: .large)
+
+    var displayedImage: UIImage? {
+        return imageView.image
+    }
 
     // MARK: - Init
 
@@ -50,11 +64,31 @@ final class MediaZoomCell: UICollectionViewCell {
     // MARK: - Configure
 
     func configure(element: ImageElement, isDownloading: Bool) {
+        let previous = self.element
         self.element = element
         self.isDownloading = isDownloading
-        scrollView.setZoomScale(Self.minimumZoomScale, animated: false)
-        loadImage(path: element.imagePath)
+        guard previous != element else {
+            updateVideoControls(element: element, isDownloading: isDownloading)
+            return
+        }
+        cancelImageLoading()
+        if previous?.messageID != element.messageID || previous?.type != element.type {
+            imageView.image = nil
+            displayedSource = nil
+            scrollView.setZoomScale(Self.minimumZoomScale, animated: false)
+        }
+        displayedSourceRank = displayedSource.flatMap { element.imageSources.firstIndex(of: $0) } ?? Int.max
+        imageRetryCount = 0
+        isLoadingImage = true
         updateVideoControls(element: element, isDownloading: isDownloading)
+        loadThumbnail(at: 0, generation: imageGeneration)
+        loadPreferredImage(at: 0, generation: imageGeneration)
+    }
+
+    deinit {
+        imageTask?.cancel()
+        thumbnailTask?.cancel()
+        imageRetryWork?.cancel()
     }
 
     // MARK: - Reuse
@@ -62,13 +96,17 @@ final class MediaZoomCell: UICollectionViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         scrollView.setZoomScale(Self.minimumZoomScale, animated: false)
-        imageView.kf.cancelDownloadTask()
+        cancelImageLoading()
+        element = nil
         imageView.image = nil
+        displayedSource = nil
+        displayedSourceRank = Int.max
         playButton.isHidden = true
         spinner.stopAnimating()
         onImageTap = nil
         onPlayVideo = nil
         onDownloadVideo = nil
+        onRefreshImageSources = nil
     }
 
     private func buildUI() {
@@ -106,26 +144,110 @@ final class MediaZoomCell: UICollectionViewCell {
         playButton.addTarget(self, action: #selector(handlePlayButton), for: .touchUpInside)
     }
 
-    private func loadImage(path: String) {
-        imageView.kf.cancelDownloadTask()
-        guard !path.isEmpty else {
-            imageView.image = nil
-            imageView.backgroundColor = UIColor.black
+    internal func cancelImageLoading() {
+        imageGeneration += 1
+        imageTask?.cancel()
+        thumbnailTask?.cancel()
+        imageRetryWork?.cancel()
+        imageTask = nil
+        thumbnailTask = nil
+        imageRetryWork = nil
+        isLoadingImage = false
+    }
+
+    private func imageSource(for path: String) -> Source {
+        if let url = URL(string: path), url.scheme == "http" || url.scheme == "https" {
+            return .network(KF.ImageResource(downloadURL: url))
+        }
+        let url = URL(string: path).flatMap { $0.isFileURL ? $0 : nil } ?? URL(fileURLWithPath: path)
+        return .provider(LocalFileImageDataProvider(fileURL: url, cacheKey: path))
+    }
+
+    private func loadThumbnail(at index: Int, generation: Int) {
+        guard generation == imageGeneration, let element, element.thumbnailSources.indices.contains(index) else { return }
+        let path = element.thumbnailSources[index]
+        thumbnailTask = KingfisherManager.shared.retrieveImage(with: imageSource(for: path)) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self, self.imageGeneration == generation else { return }
+                if case .success(let result) = result {
+                    self.display(result.image, source: path)
+                } else {
+                    self.loadThumbnail(at: index + 1, generation: generation)
+                }
+            }
+        }
+    }
+
+    private func loadPreferredImage(at index: Int, generation: Int) {
+        guard generation == imageGeneration, let element else { return }
+        guard element.imageSources.indices.contains(index) else {
+            isLoadingImage = false
+            updateVideoControls(element: element, isDownloading: isDownloading)
+            scheduleImageRetry(generation: generation)
             return
         }
-        if path.hasPrefix("http://") || path.hasPrefix("https://"), let url = URL(string: path) {
-            imageView.kf.setImage(with: url)
-        } else if FileManager.default.fileExists(atPath: path) {
-            imageView.image = UIImage(contentsOfFile: path)
-        } else {
-            imageView.image = nil
+        let path = element.imageSources[index]
+        imageTask = KingfisherManager.shared.retrieveImage(with: imageSource(for: path)) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self, self.imageGeneration == generation, let element = self.element else { return }
+                switch result {
+                case .success(let result):
+                    self.display(result.image, source: path)
+                    self.isLoadingImage = false
+                    self.updateVideoControls(element: element, isDownloading: self.isDownloading)
+                    if index > 0 { self.scheduleImageRetry(generation: generation) }
+                case .failure:
+                    self.loadPreferredImage(at: index + 1, generation: generation)
+                }
+            }
         }
+    }
+
+    private func display(_ image: UIImage, source: String) {
+        guard let element else { return }
+        let rank = element.imageSources.firstIndex(of: source) ?? Int.max
+        guard imageView.image == nil || rank <= displayedSourceRank else { return }
+        displayedSource = source
+        displayedSourceRank = rank
+        imageView.image = image
+        imageView.backgroundColor = .clear
+        setNeedsLayout()
+        if element.type == Self.imageElementType { spinner.stopAnimating(); playButton.isHidden = true }
+    }
+
+    private func scheduleImageRetry(generation: Int) {
+        guard Self.imageRetryDelays.indices.contains(imageRetryCount) else { return }
+        let delay = Self.imageRetryDelays[imageRetryCount]
+        imageRetryCount += 1
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.imageGeneration == generation else { return }
+            self.retryImage(resetCount: false)
+        }
+        imageRetryWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func retryImage(resetCount: Bool) {
+        let generation = imageGeneration
+        if let refreshed = onRefreshImageSources?(), refreshed != element {
+            configure(element: refreshed, isDownloading: isDownloading)
+            return
+        }
+        guard generation == imageGeneration, let element else { return }
+        cancelImageLoading()
+        if resetCount { imageRetryCount = 0 }
+        isLoadingImage = true
+        updateVideoControls(element: element, isDownloading: isDownloading)
+        loadThumbnail(at: 0, generation: imageGeneration)
+        loadPreferredImage(at: 0, generation: imageGeneration)
     }
 
     private func updateVideoControls(element: ImageElement, isDownloading: Bool) {
         guard element.type == Self.videoElementType else {
-            playButton.isHidden = true
-            spinner.stopAnimating()
+            playButton.isHidden = isLoadingImage || imageView.image != nil
+            if isLoadingImage, imageView.image == nil { spinner.startAnimating() } else { spinner.stopAnimating() }
+            let configuration = UIImage.SymbolConfiguration(pointSize: Self.playIconPointSize)
+            playButton.setImage(UIImage(systemName: "arrow.clockwise.circle", withConfiguration: configuration), for: .normal)
             return
         }
         if isDownloading {
@@ -144,15 +266,19 @@ final class MediaZoomCell: UICollectionViewCell {
     @objc private func handleTap() {
         guard let element = element else { return }
         if element.type == Self.imageElementType {
-            onImageTap?()
+            if imageView.image != nil { onImageTap?() } else if !isLoadingImage { retryImage(resetCount: true) }
         } else {
             triggerVideoAction(element: element)
         }
     }
 
     @objc private func handlePlayButton() {
-        guard let element = element, element.type == Self.videoElementType else { return }
-        triggerVideoAction(element: element)
+        guard let element else { return }
+        if element.type == Self.imageElementType {
+            if !isLoadingImage { retryImage(resetCount: true) }
+        } else {
+            triggerVideoAction(element: element)
+        }
     }
 
     private func triggerVideoAction(element: ImageElement) {

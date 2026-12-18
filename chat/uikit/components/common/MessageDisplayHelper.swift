@@ -104,6 +104,9 @@ class MessageDisplayHelper {
     static func getMessageAbstract(_ messageInfo: MessageInfo?, showMergedTitle: Bool = false) -> String {
         guard let messageInfo = messageInfo else { return "" }
 
+        if messageInfo.status == .violation {
+            return LocalizedChatString("MessageDisplayRiskContent")
+        }
         if messageInfo.status == .revoked {
             if messageInfo.isSentBySelf {
                 return LocalizedChatString("MessageTipsYouRecallMessage")

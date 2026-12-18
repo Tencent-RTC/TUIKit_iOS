@@ -3,21 +3,9 @@ import Combine
 import UIKit
 
 extension HomeTabBarController {
-    private static let tabTitleFontSize: CGFloat = 10
-    private static let tabIconGradientStart = CGPoint(x: 0.66, y: -0.33)
-    private static let tabIconGradientEnd = CGPoint(x: -0.24, y: 0.6875)
-    private static let assistantIconViewportSize: CGFloat = 24
-    private static let assistantStarPoints: [CGPoint] = [
-        CGPoint(x: 12, y: 2), CGPoint(x: 14.09, y: 8.26), CGPoint(x: 20.5, y: 8.5),
-        CGPoint(x: 15.45, y: 12.47), CGPoint(x: 17.18, y: 18.7), CGPoint(x: 12, y: 15.1),
-        CGPoint(x: 6.82, y: 18.7), CGPoint(x: 8.55, y: 12.47), CGPoint(x: 3.5, y: 8.5),
-        CGPoint(x: 9.91, y: 8.26)
-    ]
-    private static let assistantSparklePoints: [CGPoint] = [
-        CGPoint(x: 19, y: 15), CGPoint(x: 19.94, y: 17.06), CGPoint(x: 22, y: 18),
-        CGPoint(x: 19.94, y: 18.94), CGPoint(x: 19, y: 21), CGPoint(x: 18.06, y: 18.94),
-        CGPoint(x: 16, y: 18), CGPoint(x: 18.06, y: 17.06)
-    ]
+    // Multi-color selected icons (white glyph on a colored tile): the tile follows the selected tab color,
+    // the white glyph stays white, so they are recolored instead of being tinted as a template.
+    private static let duotoneSelectedIconNames: Set<String> = ["tab_setting"]
 
     internal func observeThemeChanges() {
         ThemeState.shared.$currentTheme
@@ -26,94 +14,73 @@ extension HomeTabBarController {
                 self?.updateTabBarAppearance()
             }
             .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updateTabBarAppearance()
+            }
+            .store(in: &cancellables)
     }
 
+    internal func synchronizeTabBarInterfaceStyle() {
+        let style: UIUserInterfaceStyle
+        switch ThemeState.shared.currentMode {
+        case .light: style = .light
+        case .dark: style = .dark
+        case .system: style = .unspecified
+        }
+        if overrideUserInterfaceStyle != style {
+            overrideUserInterfaceStyle = style
+        }
+        if customTabBar.overrideUserInterfaceStyle != style {
+            customTabBar.overrideUserInterfaceStyle = style
+        }
+    }
+
+    /// 自定义 tab 栏：均分铺满整行 + 顶部 0.5pt 分割线，颜色/字号全部取自主题，与 Android 一致。
     internal func updateTabBarAppearance() {
+        synchronizeTabBarInterfaceStyle()
         let themeColors = ThemeState.shared.colors
-        let tertiaryColor = themeColors.textColorTertiary
-        let linkColor = themeColors.textColorLink
-        let titleFont = UIFont.systemFont(ofSize: Self.tabTitleFontSize)
-        let appearance = UITabBarAppearance()
-        appearance.configureWithTransparentBackground()
-        appearance.backgroundColor = themeColors.bgColorTopBar
-        appearance.shadowColor = .clear
-        appearance.selectionIndicatorTintColor = .clear
-        let itemAppearances = [
-            appearance.stackedLayoutAppearance,
-            appearance.inlineLayoutAppearance,
-            appearance.compactInlineLayoutAppearance
-        ]
-        for itemAppearance in itemAppearances {
-            itemAppearance.normal.titleTextAttributes = [.foregroundColor: tertiaryColor, .font: titleFont]
-            itemAppearance.selected.titleTextAttributes = [.foregroundColor: linkColor, .font: titleFont]
+        let titles = tabViewControllers.map { $0.tabBarItem.title ?? "" }
+        if titles.count != customTabBar.itemCount {
+            customTabBar.setTitles(titles)
         }
-        tabBar.isTranslucent = false
-        tabBar.standardAppearance = appearance
-        if #available(iOS 15.0, *) {
-            tabBar.scrollEdgeAppearance = appearance
-        }
-        tabBar.tintColor = linkColor
-        tabBar.unselectedItemTintColor = tertiaryColor
-        renderTabIcons()
+        let icons = Self.tabIconBaseNames.map { renderTabIcon(baseName: $0, selected: false) }
+        let selectedIcons = Self.tabIconBaseNames.map { renderTabIcon(baseName: $0, selected: true) }
+        customTabBar.setIcons(normal: icons, selected: selectedIcons)
+        customTabBar.applyStyle(
+            background: themeColors.bgColorBottomBar,
+            divider: themeColors.strokeColorPrimary,
+            normalTitleColor: themeColors.tabColorUnselected,
+            selectedTitleColor: themeColors.tabColorSelected,
+            titleFont: TUIChatKitTheme.fonts.fontTab
+        )
+        customTabBar.setSelectedIndex(selectedIndex)
+        view.backgroundColor = themeColors.bgColorDefault
+        refreshTabBarVisibility()
         refreshUnreadBadgesAfterTabLayout()
-        if messageUnreadBadge.superview === tabBar {
-            tabBar.bringSubviewToFront(messageUnreadBadge)
+        if messageUnreadBadge.superview === customTabBar {
+            customTabBar.bringSubviewToFront(messageUnreadBadge)
         }
     }
 
-    private func renderTabIcons() {
-        for (index, page) in (viewControllers ?? []).enumerated() {
-            guard index < Self.tabIconBaseNames.count else { continue }
-            let baseName = Self.tabIconBaseNames[index]
-            let cutoutName = baseName == "tab_chat" ? "tab_chat_lines" : nil
-            page.tabBarItem.image = renderTabIcon(baseName: baseName, cutoutName: cutoutName, selected: false)
-            page.tabBarItem.selectedImage = renderTabIcon(baseName: baseName, cutoutName: cutoutName, selected: true)
+    private func renderTabIcon(baseName: String, selected: Bool) -> UIImage? {
+        let selectedAsset = selected ? UIImage(named: baseName + "_selected") : nil
+        if let selectedAsset, Self.duotoneSelectedIconNames.contains(baseName) {
+            return selectedAsset.tintedKeepingWhite(ThemeState.shared.colors.tabColorSelected)
         }
-    }
-
-    private func renderTabIcon(baseName: String, cutoutName: String?, selected: Bool) -> UIImage? {
-        let baseImage: CGImage?
-        if baseName == "tab_ai" {
-            baseImage = Self.renderAssistantIconMask(size: Self.tabIconSize)?.cgImage
-        } else {
-            baseImage = UIImage(named: baseName)?.cgImage
-        }
-        guard let base = baseImage else { return nil }
+        let maskImage = (selectedAsset ?? UIImage(named: baseName))?.cgImage
+        guard let mask = maskImage else { return nil }
         let size = CGSize(width: Self.tabIconSize, height: Self.tabIconSize)
         let colors = ThemeState.shared.colors
-        let fill: UIImage
-        if selected {
-            fill = gradientFillImage(
-                size: size,
-                colors: [colors.bgColorBubbleOwn.cgColor, colors.textColorLink.cgColor]
-            )
-        } else {
-            fill = solidFillImage(size: size, color: colors.textColorTertiary)
-        }
-        var image = maskedImage(fill: fill, mask: base, size: size)
-        if let cutoutName, let cutout = UIImage(named: cutoutName)?.cgImage {
-            let cutoutFill = solidFillImage(size: size, color: colors.bgColorBottomBar)
-            let cutoutImage = maskedImage(fill: cutoutFill, mask: cutout, size: size)
-            image = compositeImage(bottom: image, top: cutoutImage, size: size)
-        }
-        return image.withRenderingMode(.alwaysOriginal)
+        let fill = solidFillImage(size: size, color: selected ? colors.tabColorSelected : colors.tabColorUnselected)
+        return maskedImage(fill: fill, mask: mask, size: size).withRenderingMode(.alwaysOriginal)
     }
 
     private func solidFillImage(size: CGSize, color: UIColor) -> UIImage {
         return UIGraphicsImageRenderer(size: size).image { context in
             color.setFill()
             context.fill(CGRect(origin: .zero, size: size))
-        }
-    }
-
-    private func gradientFillImage(size: CGSize, colors: [CGColor]) -> UIImage {
-        let gradientLayer = CAGradientLayer()
-        gradientLayer.frame = CGRect(origin: .zero, size: size)
-        gradientLayer.colors = colors
-        gradientLayer.startPoint = Self.tabIconGradientStart
-        gradientLayer.endPoint = Self.tabIconGradientEnd
-        return UIGraphicsImageRenderer(size: size).image { context in
-            gradientLayer.render(in: context.cgContext)
         }
     }
 
@@ -130,35 +97,5 @@ extension HomeTabBarController {
         }
     }
 
-    private func compositeImage(bottom: UIImage, top: UIImage, size: CGSize) -> UIImage {
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            bottom.draw(in: CGRect(origin: .zero, size: size))
-            top.draw(in: CGRect(origin: .zero, size: size))
-        }
-    }
 
-    private static func renderAssistantIconMask(size: CGFloat) -> UIImage? {
-        let scale = size / assistantIconViewportSize
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
-        return renderer.image { _ in
-            UIColor.black.setFill()
-            for points in [assistantStarPoints, assistantSparklePoints] {
-                scaledIconPath(points: points, scale: scale).fill()
-            }
-        }
-    }
-
-    private static func scaledIconPath(points: [CGPoint], scale: CGFloat) -> UIBezierPath {
-        let path = UIBezierPath()
-        for (index, point) in points.enumerated() {
-            let scaledPoint = CGPoint(x: point.x * scale, y: point.y * scale)
-            if index == 0 {
-                path.move(to: scaledPoint)
-            } else {
-                path.addLine(to: scaledPoint)
-            }
-        }
-        path.close()
-        return path
-    }
 }

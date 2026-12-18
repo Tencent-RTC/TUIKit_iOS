@@ -9,23 +9,18 @@ protocol MessageInputMorePanelDelegate: AnyObject {
     func morePanelDidSelectFile()
     func morePanelDidSelectVideoCall()
     func morePanelDidSelectAudioCall()
+    func morePanelMeetingPresenter() -> UIViewController?
 }
 
 final class MessageInputMorePanel: UIView {
     weak var delegate: MessageInputMorePanelDelegate?
 
-    /// Called after a tap cleared an item's red dot, so the owner can refresh the
-    /// more button's own dot.
-    var onRedDotDismissed: (() -> Void)?
 
-    var hasVisibleRedDot: Bool {
-        return actions.contains { $0.showRedDot && !dismissedRedDotIDs.contains($0.ID) }
-    }
 
     var bottomSafeAreaInset: CGFloat = 0 {
         didSet {
             guard bottomSafeAreaInset != oldValue else { return }
-            collectionBottomConstraint?.update(inset: Self.panelPadding + bottomSafeAreaInset)
+            collectionBottomConstraint?.update(inset: Self.panelVerticalPadding + bottomSafeAreaInset)
         }
     }
 
@@ -37,13 +32,12 @@ final class MessageInputMorePanel: UIView {
 
     fileprivate static var pageSize: Int { columns * rowsPerPage }
 
-    fileprivate static let iconSize: CGFloat = 56
+    fileprivate static let iconSize = MetricsScheme.morePanelItemSize
 
-    fileprivate static let iconTileCornerRadius: CGFloat = CGFloat(RadiusScheme.alertRadius)
+    fileprivate static let iconTileCornerRadius = MetricsScheme.morePanelItemRadius
 
     fileprivate static let iconGlyphSize: CGFloat = 28
 
-    fileprivate static let redDotSize: CGFloat = 8
 
     fileprivate static let titleTopSpacing: CGFloat = CGFloat(SpacingScheme.iconTextSpacing)
 
@@ -51,7 +45,11 @@ final class MessageInputMorePanel: UIView {
 
     fileprivate static let itemVerticalSpacing: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
-    fileprivate static let panelPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    fileprivate static let panelHorizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+
+    fileprivate static let panelVerticalPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
+
+    fileprivate static let pageControlHeight: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private let collectionView: UICollectionView
 
@@ -61,9 +59,8 @@ final class MessageInputMorePanel: UIView {
 
     private var actions: [MessageInputMenuAction] = []
 
-    private var dismissedRedDotIDs: Set<String> = []
 
-    init(config: ChatMessageInputConfig) {
+    init(config: ChatMessageInputConfig, conversationID: String) {
         self.config = config
         let layout = MorePanelPagedGridLayout(columns: Self.columns, rows: Self.rowsPerPage)
         layout.rowSpacing = Self.itemVerticalSpacing * 2
@@ -71,7 +68,7 @@ final class MessageInputMorePanel: UIView {
         layout.itemHeight = size + Self.titleTopSpacing + Self.titleAreaHeight + Self.itemVerticalSpacing
         collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
         super.init(frame: .zero)
-        setupActions()
+        setupActions(conversationID: conversationID)
         setupView()
     }
 
@@ -85,7 +82,7 @@ final class MessageInputMorePanel: UIView {
         updateCurrentPage()
     }
 
-    private func setupActions() {
+    private func setupActions(conversationID: String) {
         var defaults: [MessageInputMenuAction] = [
             MessageInputMenuAction(
                 ID: MessageInputDefaultActionIDs.album,
@@ -130,6 +127,12 @@ final class MessageInputMorePanel: UIView {
                 onClick: { [weak self] in self?.delegate?.morePanelDidSelectAudioCall() }
             ))
         }
+        if config._isShowMeeting {
+            let meetingAction = ChatRoomIntegration.quickMeetingAction(conversationID: conversationID) { [weak self] in
+                self?.delegate?.morePanelMeetingPresenter()
+            }
+            if let meetingAction { defaults.append(meetingAction) }
+        }
         if let customizer = config._actionCustomizer {
             let editor = CustomEditor(items: defaults)
             customizer(editor)
@@ -141,7 +144,7 @@ final class MessageInputMorePanel: UIView {
 
     private func setupView() {
         MessageInputAppearanceApplier.apply(fill: config._appearance?.morePanel?.fill, to: self,
-            defaultColor: TUIChatKitTheme.colors.bgColorOperate)
+            defaultColor: TUIChatKitTheme.colors.bgColorBottomBar)
         collectionView.backgroundColor = .clear
         LanguageHelper.applyLayoutDirection(to: collectionView)
         collectionView.isPagingEnabled = true
@@ -151,9 +154,10 @@ final class MessageInputMorePanel: UIView {
         collectionView.register(MorePanelCell.self, forCellWithReuseIdentifier: MorePanelCell.reuseID)
         addSubview(collectionView)
         collectionView.snp.makeConstraints { make in
-            make.top.leading.trailing.equalToSuperview().inset(Self.panelPadding)
+            make.top.equalToSuperview().inset(Self.panelVerticalPadding)
+            make.leading.trailing.equalToSuperview().inset(Self.panelHorizontalPadding)
             collectionBottomConstraint = make.bottom.equalToSuperview()
-                .inset(Self.panelPadding).constraint
+                .inset(Self.panelVerticalPadding).constraint
         }
         let colors = TUIChatKitTheme.colors
         pageControl.isUserInteractionEnabled = false
@@ -164,9 +168,11 @@ final class MessageInputMorePanel: UIView {
         pageControl.currentPage = 0
         addSubview(pageControl)
         pageControl.snp.makeConstraints { make in
-            make.top.equalTo(collectionView.snp.bottom)
+            // Straddles the grid's bottom edge: the last row's trailing item spacing
+            // plus the bottom padding leave room for the dots.
+            make.centerY.equalTo(collectionView.snp.bottom)
             make.centerX.equalToSuperview()
-            make.height.equalTo(Self.panelPadding)
+            make.height.equalTo(Self.pageControlHeight)
         }
     }
 
@@ -202,7 +208,6 @@ extension MessageInputMorePanel: UICollectionViewDataSource {
         cell.configure(
             icon: item.icon ?? AtomicXChatResources.image(named: item.iconName),
             title: item.title,
-            showRedDot: item.showRedDot && !dismissedRedDotIDs.contains(item.ID),
             appearance: config._appearance?.morePanel,
             index: indexPath.item
         )
@@ -214,12 +219,13 @@ extension MessageInputMorePanel: UICollectionViewDataSource {
 
 extension MessageInputMorePanel: UICollectionViewDelegate {
 
+    func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
+        actions.indices.contains(indexPath.item)
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        guard actions.indices.contains(indexPath.item) else { return }
         let action = actions[indexPath.item]
-        if action.showRedDot, dismissedRedDotIDs.insert(action.ID).inserted {
-            collectionView.reloadItems(at: [indexPath])
-            onRedDotDismissed?()
-        }
         action.onClick()
     }
 
@@ -306,14 +312,12 @@ private final class MorePanelPagedGridLayout: UICollectionViewLayout {
 
 private final class MorePanelCell: UICollectionViewCell {
     static let reuseID = "MorePanelCell"
-
     private let iconTileView = UIView()
 
     private let iconImageView = UIImageView()
 
     private let titleLabel = UILabel()
 
-    private let redDotView = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -325,15 +329,17 @@ private final class MorePanelCell: UICollectionViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(icon: UIImage?, title: String, showRedDot: Bool, appearance: MessageInputMorePanelAppearance?, index: Int) {
+    func configure(icon: UIImage?, title: String, appearance: MessageInputMorePanelAppearance?, index: Int) {
         let colors = TUIChatKitTheme.colors
         iconImageView.image = icon
         iconImageView.tintColor = appearance?.itemIconTint ?? colors.textColorPrimary
         titleLabel.text = title
+        isAccessibilityElement = true
+        accessibilityLabel = title
+        accessibilityTraits = [.button]
         titleLabel.textColor = appearance?.itemTitleColor ?? colors.textColorSecondary
         titleLabel.font = UIFont.systemFont(ofSize: MessageInputAppearanceApplier.dimension(
-            appearance?.itemTitleSize, fallback: FontScheme.caption3Regular.pointSize))
-        redDotView.isHidden = !showRedDot
+            appearance?.itemTitleSize, fallback: FontScheme.fontCaption.pointSize))
         let size = MessageInputAppearanceApplier.dimension(appearance?.itemSize, fallback: MessageInputMorePanel.iconSize)
         let iconSize = MessageInputAppearanceApplier.dimension(appearance?.itemIconSize, fallback: MessageInputMorePanel.iconGlyphSize)
         iconTileView.snp.updateConstraints { make in make.width.height.equalTo(size) }
@@ -343,7 +349,7 @@ private final class MorePanelCell: UICollectionViewCell {
             size: CGSize(width: size, height: size))
         let fills = appearance?.itemFills ?? []
         let fill = fills.isEmpty ? nil : fills[index % fills.count]
-        MessageInputAppearanceApplier.apply(fill: fill, to: iconTileView, defaultColor: colors.bgColorInput)
+        MessageInputAppearanceApplier.apply(fill: fill, to: iconTileView, defaultColor: colors.bgColorBubbleReciprocal)
     }
 
     override func layoutSubviews() {
@@ -354,7 +360,7 @@ private final class MorePanelCell: UICollectionViewCell {
     private func setupCell() {
         let colors = TUIChatKitTheme.colors
 
-        iconTileView.backgroundColor = colors.bgColorInput
+        iconTileView.backgroundColor = colors.bgColorBubbleReciprocal
         iconTileView.layer.cornerRadius = MessageInputMorePanel.iconTileCornerRadius
         iconTileView.layer.masksToBounds = true
         contentView.addSubview(iconTileView)
@@ -363,20 +369,13 @@ private final class MorePanelCell: UICollectionViewCell {
         iconImageView.tintColor = colors.textColorPrimary
         iconTileView.addSubview(iconImageView)
 
-        titleLabel.font = FontScheme.caption3Regular
+        titleLabel.font = FontScheme.fontCaption
         titleLabel.textColor = colors.textColorSecondary
         titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 2
         titleLabel.lineBreakMode = .byWordWrapping
         contentView.addSubview(titleLabel)
 
-        // Sits on contentView rather than inside the tile, whose masksToBounds
-        // would clip it.
-        redDotView.backgroundColor = colors.textColorError
-        redDotView.layer.cornerRadius = MessageInputMorePanel.redDotSize / 2
-        redDotView.isUserInteractionEnabled = false
-        redDotView.isHidden = true
-        contentView.addSubview(redDotView)
 
         iconTileView.snp.makeConstraints { make in
             make.top.equalToSuperview()
@@ -384,11 +383,6 @@ private final class MorePanelCell: UICollectionViewCell {
             make.width.height.equalTo(MessageInputMorePanel.iconSize)
         }
 
-        redDotView.snp.makeConstraints { make in
-            make.top.equalTo(iconTileView.snp.top)
-            make.trailing.equalTo(iconTileView.snp.trailing)
-            make.width.height.equalTo(MessageInputMorePanel.redDotSize)
-        }
 
         iconImageView.snp.makeConstraints { make in
             make.center.equalToSuperview()

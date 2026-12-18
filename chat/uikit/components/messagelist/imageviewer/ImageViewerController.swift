@@ -13,9 +13,9 @@ final class ImageViewerController: UIViewController {
 
     private static let closeButtonLeadingMargin = CGFloat(SpacingScheme.smallSpacing)
 
-    private static let saveButtonSize: CGFloat = 48
+    private static let saveButtonSize: CGFloat = 36
 
-    private static let saveButtonTrailingMargin = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let saveButtonTrailingMargin = CGFloat(SpacingScheme.contentSpacing)
 
     private static let saveButtonBottomMargin = CGFloat(SpacingScheme.smallSpacing)
 
@@ -38,6 +38,30 @@ final class ImageViewerController: UIViewController {
     private var currentIndex: Int
 
     private var hasPositionedInitialIndex = false
+    private var isPreviewClosed = false
+    private var pendingOlderElements: [ImageElement] = []
+    private var pendingNewerElements: [ImageElement] = []
+
+    private func applyUpdatedElements(_ updatedElements: [ImageElement]) {
+        guard !isPreviewClosed else { return }
+        let updatedByID = Dictionary(updatedElements.map { ($0.messageID, $0) }, uniquingKeysWith: { _, new in new })
+        for index in elements.indices {
+            guard let updated = updatedByID[elements[index].messageID], updated != elements[index] else { continue }
+            elements[index] = updated
+            if let cell = collectionView.cellForItem(at: IndexPath(item: index, section: 0)) as? MediaZoomCell {
+                cell.configure(element: updated, isDownloading: downloadingIndices.contains(index))
+            }
+        }
+    }
+
+    private func stopImagePreview() {
+        guard !isPreviewClosed else { return }
+        isPreviewClosed = true
+        provider.stopObserving()
+        provider.cancelPreviewResources()
+        provider.onElementsUpdated = nil
+        for case let cell as MediaZoomCell in collectionView.visibleCells { cell.cancelImageLoading() }
+    }
 
     private let provider: ImageViewerDataProvider
 
@@ -79,6 +103,10 @@ final class ImageViewerController: UIViewController {
 
     private var isSavingMedia = false
 
+    private var hasBrowsedOtherMedia = false
+
+    private var dismissesWithPlayer = false
+
     // MARK: - Init
 
     init(elements: [ImageElement], initialIndex: Int, provider: ImageViewerDataProvider) {
@@ -115,14 +143,23 @@ final class ImageViewerController: UIViewController {
             make.bottom.equalTo(view.safeAreaLayoutGuide).inset(Self.saveButtonBottomMargin)
             make.width.height.equalTo(Self.saveButtonSize)
         }
+        provider.onElementsUpdated = { [weak self] elements in self?.applyUpdatedElements(elements) }
+        applyUpdatedElements(provider.refreshElements())
+        provider.startObserving()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if isBeingDismissed || presentingViewController == nil { stopImagePreview() }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         (collectionView.collectionViewLayout as? UICollectionViewFlowLayout)?.itemSize = collectionView.bounds.size
-        if !hasPositionedInitialIndex, currentIndex > 0, !elements.isEmpty, collectionView.bounds.width > 0 {
+        if !hasPositionedInitialIndex, !elements.isEmpty, collectionView.bounds.width > 0 {
             hasPositionedInitialIndex = true
             scrollToIndex(currentIndex, animated: false)
+            DispatchQueue.main.async { [weak self] in self?.checkLoadMore() }
         }
     }
 
@@ -144,6 +181,7 @@ final class ImageViewerController: UIViewController {
     }
 
     private func checkLoadMore() {
+        guard !isPreviewClosed, hasPositionedInitialIndex, !elements.isEmpty else { return }
         if currentIndex <= Self.loadMoreLeadingThreshold {
             loadMore(isOlder: true)
         }
@@ -153,19 +191,38 @@ final class ImageViewerController: UIViewController {
     }
 
     private func loadMore(isOlder: Bool) {
+        guard pendingOlderElements.isEmpty, pendingNewerElements.isEmpty else { return }
         provider.loadMore(isOlder: isOlder) { [weak self] newElements in
-            guard let self = self, !newElements.isEmpty else { return }
+            guard let self, !self.isPreviewClosed, !newElements.isEmpty else { return }
             if isOlder {
-                self.elements = newElements + self.elements
-                self.currentIndex += newElements.count
-                self.collectionView.reloadData()
-                self.collectionView.layoutIfNeeded()
-                self.scrollToIndex(self.currentIndex, animated: false)
+                self.pendingOlderElements = newElements + self.pendingOlderElements
             } else {
-                self.elements = self.elements + newElements
-                self.collectionView.reloadData()
+                self.pendingNewerElements += newElements
             }
+            self.applyPendingMediaPages()
         }
+    }
+
+    private func applyPendingMediaPages() {
+        guard !isPreviewClosed, !collectionView.isDragging, !collectionView.isDecelerating,
+              !pendingOlderElements.isEmpty || !pendingNewerElements.isEmpty else { return }
+        let visibleIndex = min(max(currentPageIndex(), 0), max(elements.count - 1, 0))
+        let visibleID = elements.indices.contains(visibleIndex) ? elements[visibleIndex].messageID : nil
+        var seenIDs = Set(elements.map { $0.messageID })
+        let older = pendingOlderElements.filter { seenIDs.insert($0.messageID).inserted }
+        let newer = pendingNewerElements.filter { seenIDs.insert($0.messageID).inserted }
+        pendingOlderElements = []
+        pendingNewerElements = []
+        guard !older.isEmpty || !newer.isEmpty else { return }
+        elements = older + elements + newer
+        downloadingIndices = Set(downloadingIndices.map { $0 + older.count })
+        currentIndex = elements.firstIndex { $0.messageID == visibleID } ?? visibleIndex + older.count
+        UIView.performWithoutAnimation {
+            collectionView.reloadData()
+            collectionView.layoutIfNeeded()
+            scrollToIndex(currentIndex, animated: false)
+        }
+        DispatchQueue.main.async { [weak self] in self?.checkLoadMore() }
     }
 
     private func playVideo(at index: Int) {
@@ -177,21 +234,52 @@ final class ImageViewerController: UIViewController {
             width: Self.videoPlaceholderWidth,
             height: Self.videoPlaceholderHeight
         )
-        dismiss(animated: false) {
-            VideoPlayer.shared.playWithUIKit(videoData: videoData, onDismiss: nil)
+        let cell = collectionView.cellForItem(at: IndexPath(item: index, section: 0)) as? MediaZoomCell
+        let returnsToPreview = hasBrowsedOtherMedia
+        dismissesWithPlayer = !returnsToPreview
+        VideoPlayer.shared.playWithUIKit(
+            videoData: videoData,
+            placeholderImage: cell?.displayedImage,
+            onDismiss: { [weak self] in
+                guard let self else { return }
+                self.dismissesWithPlayer = false
+                if !returnsToPreview {
+                    self.dismissAfterPlaybackIfNeeded()
+                }
+            }
+        )
+    }
+
+    private func dismissAfterPlaybackIfNeeded() {
+        guard presentingViewController != nil, presentedViewController == nil, !isBeingDismissed else { return }
+        dismiss(animated: true)
+    }
+
+    override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        if dismissesWithPlayer,
+           presentedViewController is VideoPlayerContainerViewController,
+           let presenting = presentingViewController {
+            presenting.dismiss(animated: flag, completion: completion)
+            return
         }
+        stopImagePreview()
+        super.dismiss(animated: flag, completion: completion)
     }
 
     private func downloadVideo(at index: Int) {
         guard index >= 0, index < elements.count, !downloadingIndices.contains(index) else { return }
+        let messageID = elements[index].messageID
         downloadingIndices.insert(index)
         reloadItem(at: index)
-        provider.downloadVideo(at: index) { [weak self] videoPath in
-            guard let self = self else { return }
+        provider.downloadVideo(messageID: messageID) { [weak self] videoPath in
+            guard let self, !self.isPreviewClosed,
+                  let index = self.elements.firstIndex(where: { $0.messageID == messageID }) else { return }
             self.downloadingIndices.remove(index)
-            if let videoPath = videoPath, !videoPath.isEmpty, index < self.elements.count {
+            if let videoPath = videoPath, !videoPath.isEmpty {
                 let old = self.elements[index]
-                self.elements[index] = ImageElement(type: old.type, imagePath: old.imagePath, videoPath: videoPath)
+                self.elements[index] = ImageElement(type: old.type, imagePath: old.imagePath, videoPath: videoPath,
+                                                   messageID: old.messageID, imageSources: old.imageSources,
+                                                   thumbnailSources: old.thumbnailSources)
                 self.reloadItem(at: index)
                 self.playVideo(at: index)
             } else {
@@ -270,7 +358,7 @@ final class ImageViewerController: UIViewController {
             writeVideoFile(URL(fileURLWithPath: path))
             return
         }
-        provider.downloadVideo(at: index) { [weak self] videoPath in
+        provider.downloadVideo(messageID: element.messageID) { [weak self] videoPath in
             guard let self = self else { return }
             guard let videoPath = videoPath, !videoPath.isEmpty else {
                 self.finishSave(success: false)
@@ -346,10 +434,23 @@ extension ImageViewerController: UICollectionViewDataSource {
             return UICollectionViewCell()
         }
         let index = indexPath.item
+        let messageID = elements[index].messageID
+        cell.onRefreshImageSources = { [weak self] in
+            guard let self, !self.isPreviewClosed else { return nil }
+            self.provider.preparePreview(messageID: messageID)
+            return self.provider.refreshElements().first { $0.messageID == messageID }
+        }
         cell.configure(element: elements[index], isDownloading: downloadingIndices.contains(index))
+        provider.preparePreview(messageID: messageID)
         cell.onImageTap = { [weak self] in self?.dismiss(animated: true) }
-        cell.onPlayVideo = { [weak self] in self?.playVideo(at: index) }
-        cell.onDownloadVideo = { [weak self] in self?.downloadVideo(at: index) }
+        cell.onPlayVideo = { [weak self] in
+            guard let self, let index = self.elements.firstIndex(where: { $0.messageID == messageID }) else { return }
+            self.playVideo(at: index)
+        }
+        cell.onDownloadVideo = { [weak self] in
+            guard let self, let index = self.elements.firstIndex(where: { $0.messageID == messageID }) else { return }
+            self.downloadVideo(at: index)
+        }
         return cell
     }
 }
@@ -358,8 +459,21 @@ extension ImageViewerController: UICollectionViewDataSource {
 
 extension ImageViewerController: UICollectionViewDelegate {
 
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { finishMediaScroll() }
+    }
+
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        currentIndex = currentPageIndex()
+        finishMediaScroll()
+    }
+
+    private func finishMediaScroll() {
+        let pageIndex = min(max(currentPageIndex(), 0), max(elements.count - 1, 0))
+        if pageIndex != currentIndex {
+            hasBrowsedOtherMedia = true
+        }
+        currentIndex = pageIndex
+        applyPendingMediaPages()
         checkLoadMore()
     }
 }

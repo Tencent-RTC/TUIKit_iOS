@@ -9,12 +9,12 @@ let RadiusScheme = SemanticRadiusScheme(
     roundRadius: Radius.Radius999
 )
 public struct SemanticRadiusScheme {
-    let tipsRadius: Int
-    let smallRadius: Int
-    let alertRadius: Int
-    let largeRadius: Int
-    let superLargeRadius: Int
-    let roundRadius: Int
+    public let tipsRadius: Int
+    public let smallRadius: Int
+    public let alertRadius: Int
+    public let largeRadius: Int
+    public let superLargeRadius: Int
+    public let roundRadius: Int
 }
 
 private enum Radius {

@@ -8,13 +8,14 @@ final class MessageAuxiliaryTextBubbleView: UIView {
 
     var bubbleMaxWidthRatio: CGFloat = ChatMessageListConfig.defaultBubbleMaxWidthRatio {
         didSet {
-            maxWidthConstraint?.update(offset: maxBubbleWidth)
+            maxWidthConstraint?.constant = maxBubbleWidth
+            updatePreferredMaxLayoutWidths()
             invalidateIntrinsicContentSize()
         }
     }
 
     override var intrinsicContentSize: CGSize {
-        let maxContentWidth = maxBubbleWidth - 2 * Self.horizontalInset
+        let maxContentWidth = max(0, maxBubbleWidth - 2 * Self.horizontalInset)
         if !contentLabel.isHidden {
             let contentSize = contentLabel.sizeThatFits(CGSize(width: maxContentWidth, height: .greatestFiniteMagnitude))
             var contentWidth = contentSize.width
@@ -36,33 +37,34 @@ final class MessageAuxiliaryTextBubbleView: UIView {
         )
     }
 
-    private static let cornerRadius: CGFloat = 9
+    private static let cornerRadius = MetricsScheme.chatBubbleRadius
 
-    private static let verticalInset: CGFloat = 6
+    private static let verticalInset = MetricsScheme.chatBubblePaddingV
 
-    private static let horizontalInset: CGFloat = 9
+    private static let horizontalInset = MetricsScheme.chatBubblePaddingH
 
     private static let footerTopSpacing = CGFloat(SpacingScheme.iconTextSpacing)
 
     private static let contentLineHeightMultiple: CGFloat = 1.3
 
+    private static let contentLineHeight: CGFloat = 24
+
+    private static let inlineEmojiSize: CGFloat = MetricsScheme.inlineEmojiSize
+
     private var maxBubbleWidth: CGFloat {
         return UIScreen.main.bounds.width * bubbleMaxWidthRatio
     }
 
-    private var maxWidthConstraint: Constraint?
+    private var maxWidthConstraint: NSLayoutConstraint?
 
     private static let loadingIndicatorScale: CGFloat = 0.8
 
-    private static let footerSelfAlpha: CGFloat = 0.6
 
     private let contentLabel = UILabel()
 
     private let footerLabel = UILabel()
 
     private let loadingIndicator = UIActivityIndicatorView(style: .medium)
-
-    private var lastIsSelf = false
 
     private var lastContentText: String?
 
@@ -82,7 +84,6 @@ final class MessageAuxiliaryTextBubbleView: UIView {
     }
 
     func bind(isSelf: Bool, isLoading: Bool, contentText: String?, footerText: String?) {
-        lastIsSelf = isSelf
         applyColors()
 
         if isLoading {
@@ -130,9 +131,12 @@ final class MessageAuxiliaryTextBubbleView: UIView {
                     make.trailing.lessThanOrEqualTo(contentLabel)
                     make.bottom.equalToSuperview().offset(-Self.verticalInset)
                 }
+            } else {
+                footerLabel.snp.removeConstraints()
             }
             loadingIndicator.stopAnimating()
         }
+        updatePreferredMaxLayoutWidths()
         invalidateIntrinsicContentSize()
     }
 
@@ -154,9 +158,9 @@ final class MessageAuxiliaryTextBubbleView: UIView {
     }
 
     private func activateConstraints() {
-        snp.makeConstraints { make in
-            maxWidthConstraint = make.width.lessThanOrEqualTo(maxBubbleWidth).constraint
-        }
+        let constraint = widthAnchor.constraint(lessThanOrEqualToConstant: maxBubbleWidth)
+        constraint.isActive = true
+        maxWidthConstraint = constraint
         loadingIndicator.snp.makeConstraints { make in
             make.center.equalToSuperview()
             make.top.greaterThanOrEqualToSuperview().offset(Self.verticalInset)
@@ -179,9 +183,16 @@ final class MessageAuxiliaryTextBubbleView: UIView {
         layer.cornerRadius = Self.cornerRadius
         clipsToBounds = true
         contentLabel.numberOfLines = 0
-        footerLabel.font = FontScheme.caption3Regular
+        footerLabel.font = FontScheme.fontCaption
         loadingIndicator.hidesWhenStopped = true
         loadingIndicator.transform = CGAffineTransform(scaleX: Self.loadingIndicatorScale, y: Self.loadingIndicatorScale)
+        updatePreferredMaxLayoutWidths()
+    }
+
+    private func updatePreferredMaxLayoutWidths() {
+        let maxContentWidth = max(0, maxBubbleWidth - 2 * Self.horizontalInset)
+        contentLabel.preferredMaxLayoutWidth = maxContentWidth
+        footerLabel.preferredMaxLayoutWidth = maxContentWidth
     }
 
     private func bindInteraction() {
@@ -196,10 +207,8 @@ final class MessageAuxiliaryTextBubbleView: UIView {
 
     private func applyColors() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = lastIsSelf ? colors.bgColorBubbleOwn : colors.bgColorBubbleReciprocal
-        footerLabel.textColor = lastIsSelf
-            ? colors.textColorAntiPrimary.withAlphaComponent(Self.footerSelfAlpha)
-            : colors.textColorSecondary
+        backgroundColor = colors.bgColorBubbleReciprocal
+        footerLabel.textColor = colors.textColorTertiary
         applyContentText(lastContentText)
     }
 
@@ -209,14 +218,29 @@ final class MessageAuxiliaryTextBubbleView: UIView {
             contentLabel.attributedText = nil
             return
         }
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineHeightMultiple = Self.contentLineHeightMultiple
-        let contentColor = lastIsSelf ? TUIChatKitTheme.colors.textColorAntiPrimary : TUIChatKitTheme.colors.textColorPrimary
-        contentLabel.attributedText = NSAttributedString(string: text, attributes: [
-            .font: FontScheme.caption2Regular,
-            .foregroundColor: contentColor,
-            .paragraphStyle: paragraph
-        ])
+        let contentColor = TUIChatKitTheme.colors.textColorPrimary
+        contentLabel.textAlignment = .natural
+        if text.contains("[TUIEmoji_") {
+            let source = EmojiManager.shared.createAttributedStringFromEmojiCodes(from: text)
+            let mutable = NSMutableAttributedString(attributedString: source)
+            EmojiManager.shared.applyInlineEmojiLayout(
+                to: mutable,
+                font: FontScheme.fontBody,
+                textColor: contentColor,
+                emojiSize: Self.inlineEmojiSize,
+                lineHeight: max(Self.contentLineHeight, FontScheme.fontBody.lineHeight)
+            )
+            contentLabel.attributedText = mutable
+        } else {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = .natural
+            paragraph.lineHeightMultiple = Self.contentLineHeightMultiple
+            contentLabel.attributedText = NSAttributedString(string: text, attributes: [
+                .font: FontScheme.fontBody,
+                .foregroundColor: contentColor,
+                .paragraphStyle: paragraph
+            ])
+        }
     }
 
     private func observeThemeChanges() {

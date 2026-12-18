@@ -27,6 +27,10 @@ final class MessageListViewModel {
 
     private static let reactionUserCountLimitCode = 23006
 
+    private static let reactionUsersPageSize = 100
+
+    private static let maxReactionUserPages = 5
+
     let conversationID: String
 
     let config: ChatMessageListConfig
@@ -49,6 +53,8 @@ final class MessageListViewModel {
     @Published private(set) var processingAuxiliaryTextIDs: Set<String> = []
 
     @Published private(set) var hiddenAuxiliaryTextIDs: Set<String> = []
+
+    @Published private(set) var translationAtUserNamesVersion: Int = 0
 
     var messageEventPublisher: AnyPublisher<MessageEvent, Never> {
         store.messageEventPublisher
@@ -89,6 +95,20 @@ final class MessageListViewModel {
     private var chatbotPlaceholderDeferred = false
 
     private var streamingGrowthObserver: NSObjectProtocol?
+
+    private var translationAtUserNamesByMessageID: [String: [String]] = [:]
+
+    private var resolvingTranslationAtUserNameMessageIDs: Set<String> = []
+
+    private var reactionUsersBySnapshotKey: [String: [UserProfile]] = [:]
+
+    private var loadingReactionUserSnapshotKeys: Set<String> = []
+
+    private let reactionUsersUpdatedSubject = PassthroughSubject<String, Never>()
+
+    var reactionUsersUpdatedPublisher: AnyPublisher<String, Never> {
+        reactionUsersUpdatedSubject.eraseToAnyPublisher()
+    }
 
     // MARK: - 登录同步污染修复
 
@@ -143,21 +163,51 @@ final class MessageListViewModel {
     // MARK: - Load (分页拉取，对齐声明式 fetchMessages / loadMoreOlder / loadMoreNewer)
 
     func fetchInitialMessages(completion: (() -> Void)? = nil) {
-        var option = MessageLoadOption()
-        if let locate = locateMessage, !locate.msgID.isEmpty {
-            option.cursor = locate
-            option.direction = .both
-            option.pageCount = Self.locateMessagePageCount
-        } else {
-            option.direction = .older
-            option.pageCount = Self.initialLoadPageCount
+        guard let locate = locateMessage, !locate.msgID.isEmpty else {
+            loadInitialMessageWindow(cursor: nil) { completion?() }
+            return
         }
+        loadInitialMessageWindow(cursor: locate) { [weak self] in
+            guard let self, !self.containsLoadedMessage(locate.msgID) else { completion?(); return }
+            guard let cursor = self.historyMetadataCursor(for: locate) else {
+                self.loadInitialMessageWindow(cursor: nil) { completion?() }
+                return
+            }
+            self.loadInitialMessageWindow(cursor: cursor, pageCount: Self.aroundMessagePageCount) { [weak self] in
+                guard let self, !self.containsLoadedMessage(locate.msgID) else { completion?(); return }
+                self.loadInitialMessageWindow(cursor: nil) { completion?() }
+            }
+        }
+    }
+
+    private func loadInitialMessageWindow(cursor: MessageInfo?, pageCount: Int? = nil, completion: @escaping () -> Void) {
+        var option = MessageLoadOption()
+        option.cursor = cursor
+        option.direction = cursor == nil ? .older : .both
+        option.pageCount = pageCount ?? (cursor == nil ? Self.initialLoadPageCount : Self.locateMessagePageCount)
         store.loadMessages(option: option) { [weak self] result in
             DispatchQueue.main.async {
                 self?.logIfFailed(result, action: "fetchInitialMessages")
-                completion?()
+                completion()
             }
         }
+    }
+
+    private func containsLoadedMessage(_ msgID: String) -> Bool {
+        store.state.value.messageList.contains { $0.msgID == msgID }
+    }
+
+    private func historyMetadataCursor(for target: MessageInfo) -> MessageInfo? {
+        var cursor = MessageInfo()
+        cursor.msgID = target.msgID
+        if isGroupChat, let sequence = target.sequence, sequence > 0 {
+            cursor.sequence = sequence
+        } else if let timestamp = target.timestamp, timestamp > 0 {
+            cursor.timestamp = timestamp
+        } else {
+            return nil
+        }
+        return cursor
     }
 
     func loadOlderMessages(completion: (() -> Void)? = nil) {
@@ -230,9 +280,7 @@ final class MessageListViewModel {
     }
 
     func isQuotedOriginalUnreachable(_ quoteInfo: MessageQuoteInfo) -> Bool {
-        if quoteInfo.status == .revoked { return true }
-        if quoteInfo.status == .deleted, quoteInfo.messagePayload == nil { return true }
-        return false
+        return quoteInfo.status == .deleted || quoteInfo.status == .revoked
     }
 
     // MARK: - Reaction (乐观更新：先本地插入/移除 chip，失败回滚，server 推送后以服务端数据为准)
@@ -267,6 +315,124 @@ final class MessageListViewModel {
         } else {
             actionStore.removeReaction(reactionID: reactionID, completion: completion)
         }
+    }
+
+    static func needsFullReactionUserFetch(_ reaction: MessageReaction) -> Bool {
+        return !reaction.reactionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && reaction.totalUserCount > reaction.partialUserList.count
+    }
+
+    static func reactionSnapshotKey(msgID: String, reaction: MessageReaction) -> String {
+        let partialIDs = reaction.partialUserList.map(\.userID).joined(separator: ",")
+        return "\(msgID)|\(reaction.reactionID)|\(reaction.totalUserCount)|\(reaction.reactedByMyself)|\(partialIDs)"
+    }
+
+    private static func reactionKeyPrefix(msgID: String, reactionID: String) -> String {
+        return "\(msgID)|\(reactionID)|"
+    }
+
+    func resolveReactionUsers(message: MessageInfo, reaction: MessageReaction) -> [UserProfile] {
+        guard Self.needsFullReactionUserFetch(reaction) else {
+            return reaction.partialUserList
+        }
+        let msgID = message.msgID
+        guard !msgID.isEmpty else {
+            return reaction.partialUserList
+        }
+        let snapshotKey = Self.reactionSnapshotKey(msgID: msgID, reaction: reaction)
+        if let cached = reactionUsersBySnapshotKey[snapshotKey] {
+            return cached
+        }
+        requestAllReactionUsers(
+            message: message,
+            msgID: msgID,
+            reactionID: reaction.reactionID,
+            snapshotKey: snapshotKey
+        )
+        return reaction.partialUserList
+    }
+
+    private func requestAllReactionUsers(
+        message: MessageInfo,
+        msgID: String,
+        reactionID: String,
+        snapshotKey: String
+    ) {
+        guard loadingReactionUserSnapshotKeys.insert(snapshotKey).inserted else {
+            return
+        }
+        let actionStore = MessageActionStore.create(message: message)
+        actionStore.loadReactionUsers(reactionID: reactionID, count: Self.reactionUsersPageSize) { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                switch result {
+                case .success:
+                    self.loadRemainingReactionUsers(
+                        actionStore: actionStore,
+                        msgID: msgID,
+                        reactionID: reactionID,
+                        snapshotKey: snapshotKey,
+                        page: 1
+                    )
+                case .failure:
+                    self.loadingReactionUserSnapshotKeys.remove(snapshotKey)
+                }
+            }
+        }
+    }
+
+    private func loadRemainingReactionUsers(
+        actionStore: MessageActionStore,
+        msgID: String,
+        reactionID: String,
+        snapshotKey: String,
+        page: Int
+    ) {
+        if actionStore.state.value.hasMoreReactionUsers && page < Self.maxReactionUserPages {
+            actionStore.loadMoreReactionUsers { [weak self] result in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    switch result {
+                    case .success:
+                        self.loadRemainingReactionUsers(
+                            actionStore: actionStore,
+                            msgID: msgID,
+                            reactionID: reactionID,
+                            snapshotKey: snapshotKey,
+                            page: page + 1
+                        )
+                    case .failure:
+                        self.finishReactionUsersLoad(
+                            msgID: msgID,
+                            reactionID: reactionID,
+                            snapshotKey: snapshotKey,
+                            users: actionStore.state.value.reactionUserList
+                        )
+                    }
+                }
+            }
+        } else {
+            finishReactionUsersLoad(
+                msgID: msgID,
+                reactionID: reactionID,
+                snapshotKey: snapshotKey,
+                users: actionStore.state.value.reactionUserList
+            )
+        }
+    }
+
+    private func finishReactionUsersLoad(
+        msgID: String,
+        reactionID: String,
+        snapshotKey: String,
+        users: [UserProfile]
+    ) {
+        loadingReactionUserSnapshotKeys.remove(snapshotKey)
+        guard !users.isEmpty else { return }
+        let prefix = Self.reactionKeyPrefix(msgID: msgID, reactionID: reactionID)
+        reactionUsersBySnapshotKey = reactionUsersBySnapshotKey.filter { !$0.key.hasPrefix(prefix) }
+        reactionUsersBySnapshotKey[snapshotKey] = users
+        reactionUsersUpdatedSubject.send(msgID)
     }
 
     // MARK: - Delete / Forward / Read Receipt (转发给核心 store)
@@ -398,19 +564,41 @@ final class MessageListViewModel {
         guard !msgID.isEmpty else { return }
         guard !processingAuxiliaryTextIDs.contains(msgID) else { return }
         guard case .text(let payload) = message.messagePayload else { return }
-        let text = payload.text
-        guard !text.isEmpty else { return }
-        hiddenAuxiliaryTextIDs.remove(msgID)
-        processingAuxiliaryTextIDs.insert(msgID)
+        let originalText = payload.text
+        guard !originalText.isEmpty else { return }
         let targetLanguage = AppBuilderConfig.shared.translateTargetLanguage.isEmpty
             ? "en" : AppBuilderConfig.shared.translateTargetLanguage
-        let actionStore = MessageActionStore.create(message: message)
-        actionStore.translateText(sourceTextList: [text], sourceLanguage: nil, targetLanguage: targetLanguage) { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
+        if let translatedText = payload.translatedText,
+           !translatedText.isEmpty,
+           payload.translateLanguage == targetLanguage || translatedText[targetLanguage] != nil {
+            hiddenAuxiliaryTextIDs.remove(msgID)
+            return
+        }
+        hiddenAuxiliaryTextIDs.remove(msgID)
+        processingAuxiliaryTextIDs.insert(msgID)
+        resolveAndCacheTranslationAtUserNames(for: message) { [weak self] atUserNames in
+            guard let self = self else { return }
+            let splitResult = TranslationTextParser.splitTextByEmojiAndAtUsers(
+                originalText,
+                atUserNames: atUserNames
+            )
+            let textArray = splitResult?.text ?? []
+            guard !textArray.isEmpty else {
                 self.processingAuxiliaryTextIDs.remove(msgID)
-                if case .failure = result {
-                    WindowToastManager.shared.error(LocalizedChatString("TranslateFailed"))
+                return
+            }
+            let actionStore = MessageActionStore.create(message: message)
+            actionStore.translateText(
+                sourceTextList: textArray,
+                sourceLanguage: nil,
+                targetLanguage: targetLanguage
+            ) { [weak self] result in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.processingAuxiliaryTextIDs.remove(msgID)
+                    if case .failure = result {
+                        WindowToastManager.shared.error(LocalizedChatString("TranslateFailed"))
+                    }
                 }
             }
         }
@@ -428,18 +616,136 @@ final class MessageListViewModel {
                 return .text(content: asrText, footer: nil)
             }
         case .text(let payload):
-            if let translatedText = payload.translatedText, !translatedText.isEmpty {
-                let targetLanguage = AppBuilderConfig.shared.translateTargetLanguage.isEmpty
-                    ? "en" : AppBuilderConfig.shared.translateTargetLanguage
-                let displayText = translatedText[targetLanguage] ?? translatedText.values.first ?? ""
-                if !displayText.isEmpty {
-                    return .text(content: displayText, footer: LocalizedChatString("TranslateDefaultTips"))
-                }
+            if let displayText = translatedDisplayText(for: message, payload: payload), !displayText.isEmpty {
+                return .text(content: displayText, footer: LocalizedChatString("TranslateDefaultTips"))
             }
         default:
             break
         }
         return .hidden
+    }
+
+    private func translatedDisplayText(for message: MessageInfo, payload: TextMessagePayload) -> String? {
+        guard let translatedText = payload.translatedText, !translatedText.isEmpty else { return nil }
+        let originalText = payload.text
+        guard !originalText.isEmpty else { return nil }
+
+        let atUserNames = translationAtUserNamesByMessageID[message.msgID]
+        if !message.atUserList.isEmpty && atUserNames == nil {
+            ensureTranslationAtUserNames(for: message)
+            return nil
+        }
+
+        if let splitResult = TranslationTextParser.splitTextByEmojiAndAtUsers(
+            originalText,
+            atUserNames: atUserNames
+        ) {
+            let hasMatchedSegment = splitResult.textIndex.contains { index in
+                index >= 0 && index < splitResult.result.count && translatedText[splitResult.result[index]] != nil
+            }
+            if hasMatchedSegment {
+                return TranslationTextParser.replacedStringWithArray(
+                    splitResult.result,
+                    indexArray: splitResult.textIndex,
+                    replaceMap: translatedText
+                )
+            }
+        }
+
+        let targetLanguage = AppBuilderConfig.shared.translateTargetLanguage.isEmpty
+            ? "en" : AppBuilderConfig.shared.translateTargetLanguage
+        return translatedText[originalText] ?? translatedText[targetLanguage] ?? translatedText.values.first
+    }
+
+    private func ensureTranslationAtUserNames(for message: MessageInfo) {
+        let msgID = message.msgID
+        guard !msgID.isEmpty,
+              !message.atUserList.isEmpty,
+              translationAtUserNamesByMessageID[msgID] == nil,
+              !resolvingTranslationAtUserNameMessageIDs.contains(msgID) else {
+            return
+        }
+        resolvingTranslationAtUserNameMessageIDs.insert(msgID)
+        resolveAtUserNames(for: message) { [weak self] atUserNames in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.resolvingTranslationAtUserNameMessageIDs.remove(msgID)
+                self.translationAtUserNamesByMessageID[msgID] = atUserNames
+                self.translationAtUserNamesVersion += 1
+            }
+        }
+    }
+
+    private func resolveAndCacheTranslationAtUserNames(
+        for message: MessageInfo,
+        completion: @escaping ([String]?) -> Void
+    ) {
+        let msgID = message.msgID
+        if message.atUserList.isEmpty {
+            completion(nil)
+            return
+        }
+        if !msgID.isEmpty, let cached = translationAtUserNamesByMessageID[msgID] {
+            completion(cached)
+            return
+        }
+        resolveAtUserNames(for: message) { [weak self] atUserNames in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if !msgID.isEmpty {
+                    self.translationAtUserNamesByMessageID[msgID] = atUserNames
+                    self.translationAtUserNamesVersion += 1
+                }
+                completion(atUserNames)
+            }
+        }
+    }
+
+    private func resolveAtUserNames(for message: MessageInfo, completion: @escaping ([String]) -> Void) {
+        let atUserList = message.atUserList
+        guard !atUserList.isEmpty else {
+            completion([])
+            return
+        }
+        let allMembersText = LocalizedChatString("MentionAll")
+        var seenUserIDs = Set<String>()
+        var regularUserIDs: [String] = []
+        for userID in atUserList where userID != MentionInfo.atAllUserID {
+            if seenUserIDs.insert(userID).inserted {
+                regularUserIDs.append(userID)
+            }
+        }
+        if regularUserIDs.isEmpty {
+            completion(TranslationTextParser.atUserNames(
+                atUserList: atUserList,
+                displayNamesByUserID: [:],
+                allMembersText: allMembersText
+            ))
+            return
+        }
+        ContactStore.shared.getContactInfo(
+            userIDList: regularUserIDs,
+            completion: TranslationAtUserLookupHandler(
+                onSuccess: { contacts in
+                    var displayNamesByUserID: [String: String] = [:]
+                    for contact in contacts {
+                        displayNamesByUserID[contact.userID] = ContactDisplayNameFormatter.name(for: contact)
+                    }
+                    completion(TranslationTextParser.atUserNames(
+                        atUserList: atUserList,
+                        displayNamesByUserID: displayNamesByUserID,
+                        allMembersText: allMembersText
+                    ))
+                },
+                onFailure: { _, _ in
+                    completion(TranslationTextParser.atUserNames(
+                        atUserList: atUserList,
+                        displayNamesByUserID: [:],
+                        allMembersText: allMembersText
+                    ))
+                }
+            )
+        )
     }
 
     // MARK: - Time Grouping (对齐声明式 getMessageTimeString：300s 聚合窗口)
@@ -448,12 +754,6 @@ final class MessageListViewModel {
         guard index >= 0, index < displayedMessages.count else { return nil }
         let message = displayedMessages[index]
         guard let messageDate = Self.date(from: message.timestamp) else { return nil }
-        switch MessageCellRegistry.shared.renderKind(for: message) {
-        case .systemTip, .revoked:
-            return nil
-        default:
-            break
-        }
         if index == 0 {
             return DateHelper.convertDateToMessageTimeStr(messageDate)
         }
@@ -746,5 +1046,222 @@ private final class GroupAtInfoFetchHandler: GetConversationInfoCompletionHandle
 
     func onFailure(code: Int, desc: String) {
         onResult([])
+    }
+}
+
+private final class TranslationAtUserLookupHandler: GetContactInfoCompletionHandler {
+    private let onSuccessBlock: ([ContactInfo]) -> Void
+    private let onFailureBlock: (Int, String) -> Void
+
+    init(onSuccess: @escaping ([ContactInfo]) -> Void, onFailure: @escaping (Int, String) -> Void) {
+        self.onSuccessBlock = onSuccess
+        self.onFailureBlock = onFailure
+    }
+
+    func onSuccess(contactInfoList: [ContactInfo]) {
+        onSuccessBlock(contactInfoList)
+    }
+
+    func onFailure(code: Int, desc: String) {
+        onFailureBlock(code, desc)
+    }
+}
+
+struct TranslationSplitResult: Equatable {
+    let result: [String]
+    let text: [String]
+    let textIndex: [Int]
+}
+
+enum TranslationTextParser {
+    private static let customEmojiRegex: NSRegularExpression? = try? NSRegularExpression(
+        pattern: "\\[[a-zA-Z0-9_\\u4e00-\\u9fa5]+\\]",
+        options: [.caseInsensitive]
+    )
+
+    private static let unicodeEmojiRegex: NSRegularExpression? = try? NSRegularExpression(
+        pattern: "(?:[\u{1F1E6}-\u{1F1FF}]{2}|[#*0-9]\u{FE0F}?\u{20E3}|(?:\\p{Emoji_Presentation}|\\p{Emoji}\u{FE0F})(?:[\u{1F3FB}-\u{1F3FF}]|\u{FE0F}|[\u{E0020}-\u{E007E}]+\u{E007F})?(?:\u{200D}(?:[\u{1F1E6}-\u{1F1FF}]{2}|(?:\\p{Emoji_Presentation}|\\p{Emoji}\u{FE0F})(?:[\u{1F3FB}-\u{1F3FF}]|\u{FE0F}|[\u{E0020}-\u{E007E}]+\u{E007F})?))*)",
+        options: []
+    )
+
+    static func registeredEmojiNames() -> Set<String> {
+        Set(EmojiManager.shared.getAllEmojis().compactMap { $0.name })
+    }
+
+    static func atUserNames(
+        atUserList: [String],
+        displayNamesByUserID: [String: String],
+        allMembersText: String
+    ) -> [String] {
+        atUserList.map { userID in
+            if userID == MentionInfo.atAllUserID {
+                return allMembersText
+            }
+            if let displayName = displayNamesByUserID[userID], !displayName.isEmpty {
+                return displayName
+            }
+            return userID
+        }
+    }
+
+    static func splitTextByEmojiAndAtUsers(
+        _ text: String,
+        atUserNames: [String]?,
+        registeredEmojiNames: Set<String> = TranslationTextParser.registeredEmojiNames()
+    ) -> TranslationSplitResult? {
+        guard !text.isEmpty else { return nil }
+
+        let atUsers = (atUserNames ?? []).map { "@\($0) " }
+        let atUserRanges = rangeOfAtUsers(atUsers, in: text)
+        guard let atSplit = splitArrayWithRanges(atUserRanges, in: text) else {
+            return nil
+        }
+
+        let atUserIndexes = Set(atSplit.matchedIndexes)
+        var result: [String] = []
+        var textIndex: [Int] = []
+
+        for (index, segment) in atSplit.segments.enumerated() {
+            if atUserIndexes.contains(index) {
+                result.append(segment)
+                continue
+            }
+            let emojiRanges = matchTextByEmoji(segment, registeredEmojiNames: registeredEmojiNames)
+            guard let emojiSplit = splitArrayWithRanges(emojiRanges, in: segment) else {
+                continue
+            }
+            let emojiIndexes = Set(emojiSplit.matchedIndexes)
+            for (emojiSegmentIndex, item) in emojiSplit.segments.enumerated() {
+                result.append(item)
+                let outputIndex = result.count - 1
+                if !emojiIndexes.contains(emojiSegmentIndex),
+                   !item.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    textIndex.append(outputIndex)
+                }
+            }
+        }
+
+        let textSegments = textIndex.compactMap { index -> String? in
+            guard index >= 0 && index < result.count else { return nil }
+            return result[index]
+        }
+
+        return TranslationSplitResult(
+            result: result,
+            text: textSegments,
+            textIndex: textIndex
+        )
+    }
+
+    static func replacedStringWithArray(
+        _ array: [String],
+        indexArray: [Int],
+        replaceMap: [String: String]?
+    ) -> String? {
+        guard let replaceMap = replaceMap else { return nil }
+        var mutableArray = array
+        for index in indexArray {
+            guard index >= 0 && index < mutableArray.count else { continue }
+            if let replacement = replaceMap[mutableArray[index]] {
+                mutableArray[index] = replacement
+            }
+        }
+        return mutableArray.joined()
+    }
+
+    private static func rangeOfAtUsers(_ atUsers: [String], in text: String) -> [NSRange] {
+        guard !atUsers.isEmpty else { return [] }
+        let nsText = text as NSString
+        let totalLength = nsText.length
+        var atLocations: [Int] = []
+        for idx in 0..<totalLength where nsText.character(at: idx) == 64 {
+            atLocations.append(idx)
+        }
+        guard !atLocations.isEmpty else { return [] }
+
+        var matchedRanges: [NSRange] = []
+        for atUser in atUsers {
+            let atUserLength = (atUser as NSString).length
+            guard atUserLength > 0 else { continue }
+            var remainingLocations: [Int] = []
+            for location in atLocations {
+                if location <= totalLength - atUserLength {
+                    let candidateRange = NSRange(location: location, length: atUserLength)
+                    if nsText.substring(with: candidateRange) == atUser {
+                        matchedRanges.append(candidateRange)
+                        continue
+                    }
+                }
+                remainingLocations.append(location)
+            }
+            atLocations = remainingLocations
+        }
+        return matchedRanges
+    }
+
+    private static func matchTextByEmoji(
+        _ text: String,
+        registeredEmojiNames: Set<String>
+    ) -> [NSRange] {
+        let nsText = text as NSString
+        let fullRange = NSRange(location: 0, length: nsText.length)
+        guard fullRange.length > 0 else { return [] }
+
+        var ranges: [NSRange] = []
+        if let customEmojiRegex = customEmojiRegex {
+            for match in customEmojiRegex.matches(in: text, options: [], range: fullRange) {
+                let matched = nsText.substring(with: match.range)
+                if registeredEmojiNames.contains(matched) {
+                    ranges.append(match.range)
+                }
+            }
+        }
+        if let unicodeEmojiRegex = unicodeEmojiRegex {
+            for match in unicodeEmojiRegex.matches(in: text, options: [], range: fullRange) {
+                ranges.append(match.range)
+            }
+        }
+        return ranges
+    }
+
+    private static func splitArrayWithRanges(
+        _ ranges: [NSRange],
+        in text: String
+    ) -> (segments: [String], matchedIndexes: [Int])? {
+        let nsText = text as NSString
+        let totalLength = nsText.length
+        guard totalLength > 0 else { return nil }
+        guard !ranges.isEmpty else { return ([text], []) }
+
+        let sortedRanges = ranges.sorted { lhs, rhs in
+            if lhs.location != rhs.location {
+                return lhs.location < rhs.location
+            }
+            return lhs.length > rhs.length
+        }
+
+        var segments: [String] = []
+        var matchedIndexes: [Int] = []
+        var previous = 0
+
+        for range in sortedRanges {
+            guard range.length > 0,
+                  range.location >= previous,
+                  range.location + range.length <= totalLength else {
+                continue
+            }
+            if range.location > previous {
+                segments.append(nsText.substring(with: NSRange(location: previous, length: range.location - previous)))
+            }
+            segments.append(nsText.substring(with: range))
+            matchedIndexes.append(segments.count - 1)
+            previous = range.location + range.length
+        }
+
+        if previous < totalLength {
+            segments.append(nsText.substring(with: NSRange(location: previous, length: totalLength - previous)))
+        }
+
+        return (segments, matchedIndexes)
     }
 }

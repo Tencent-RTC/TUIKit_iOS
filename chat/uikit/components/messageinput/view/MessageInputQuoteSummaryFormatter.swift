@@ -9,19 +9,25 @@ enum MessageInputQuoteSummaryFormatter {
         }
         switch payload {
         case .text(let textPayload):
-            return EmojiManager.shared.createLocalizedStringFromEmojiCodes(textPayload.text)
+            return textPayload.text
         case .image:
             return LocalizedChatString("MessageTypeImage")
         case .video:
             return LocalizedChatString("MessageTypeVideo")
-        case .audio:
-            return LocalizedChatString("MessageTypeVoice")
+        case .audio(let audioPayload):
+            let voiceLabel = LocalizedChatString("MessageTypeVoice")
+            let duration = audioPayload.audioDuration
+            return duration > 0 ? "\(voiceLabel) \(duration)\"" : voiceLabel
         case .file(let filePayload):
-            return filePayload.fileName ?? LocalizedChatString("MessageTypeFile")
+            let filePrefix = LocalizedChatString("MessageTypeFile")
+            if let fileName = filePayload.fileName, !fileName.isEmpty {
+                return "\(filePrefix) \(fileName)"
+            }
+            return filePrefix
         case .merged:
             return LocalizedChatString("MessageTypeMergedHistory")
-        case .face(let facePayload):
-            return facePayload.faceData ?? LocalizedChatString("MessageTypeCustom")
+        case .face:
+            return LocalizedChatString("MessageTypeAnimateEmoji")
         case .custom(let payload):
             if let summary = CustomMessageSummaryRegistry.shared.summary(for: payload), !summary.isEmpty {
                 return summary

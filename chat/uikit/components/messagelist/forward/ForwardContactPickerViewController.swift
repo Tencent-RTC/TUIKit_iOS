@@ -4,7 +4,7 @@ import SnapKit
 import AtomicXCore
 
 final class ForwardContactPickerViewController: UIViewController {
-    private static let topBarHeight: CGFloat = 56
+    private static let topBarHeight = MetricsScheme.navBarH
 
     private static let actionButtonFontSize: CGFloat = 16
 
@@ -57,21 +57,29 @@ final class ForwardContactPickerViewController: UIViewController {
 
     private func setupUI() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = colors.listColorDefault
 
         let topBar = UIView()
-        topBar.backgroundColor = colors.bgColorOperate
+        topBar.backgroundColor = colors.bgColorBottomBar
         view.addSubview(topBar)
         topBar.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
             make.height.equalTo(Self.topBarHeight)
         }
+        // 状态栏（安全区以上）区域与顶栏同色
+        let statusBarBackdrop = UIView()
+        statusBarBackdrop.backgroundColor = colors.bgColorBottomBar
+        view.addSubview(statusBarBackdrop)
+        statusBarBackdrop.snp.makeConstraints { make in
+            make.top.leading.trailing.equalToSuperview()
+            make.bottom.equalTo(topBar.snp.top)
+        }
 
         let cancelButton = UIButton(type: .system)
         cancelButton.setTitle(LocalizedChatString("Cancel"), for: .normal)
-        cancelButton.setTitleColor(colors.textColorLink, for: .normal)
-        cancelButton.titleLabel?.font = FontScheme.caption1Regular
+        cancelButton.setTitleColor(colors.textColorPrimary, for: .normal)
+        cancelButton.titleLabel?.font = FontScheme.fontBody
         cancelButton.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
         topBar.addSubview(cancelButton)
         cancelButton.snp.makeConstraints { make in
@@ -81,7 +89,7 @@ final class ForwardContactPickerViewController: UIViewController {
 
         let titleLabel = UILabel()
         titleLabel.text = LocalizedChatString("RelayTargetSelectFromContacts")
-        titleLabel.font = FontScheme.caption1Bold
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
         topBar.addSubview(titleLabel)
@@ -91,7 +99,7 @@ final class ForwardContactPickerViewController: UIViewController {
 
         let confirmButton = UIButton(type: .system)
         confirmButton.setTitle(LocalizedChatString("Confirm"), for: .normal)
-        confirmButton.setTitleColor(colors.textColorLink, for: .normal)
+        confirmButton.setTitleColor(colors.buttonColorPrimaryDefault, for: .normal)
         confirmButton.titleLabel?.font = .systemFont(ofSize: Self.actionButtonFontSize, weight: .semibold)
         confirmButton.addTarget(self, action: #selector(handleConfirm), for: .touchUpInside)
         topBar.addSubview(confirmButton)

@@ -15,6 +15,8 @@ final class VoiceOrbView: UIView {
         static let levelTolerance: Double = 0.002
         static let energyResponse: Double = 3
         static let boostResponse: Double = 10
+        static let restingScale: Double = 0.85
+        static let breathingAmplitude: Double = 0.07
         static let baseColor = color(0x5B3CFF)
         static let glowColors = [
             color(0x9B87FF, alpha: 0.9), color(0x9B87FF, alpha: 0.8),
@@ -48,6 +50,15 @@ final class VoiceOrbView: UIView {
         }
     }
 
+    internal var auroraStyle = true {
+        didSet { gradientDiameter = 0; setNeedsLayout() }
+    }
+    internal var auroraOnDark = true {
+        didSet { gradientDiameter = 0; setNeedsLayout() }
+    }
+    internal var animationEnabled = true {
+        didSet { if animationEnabled { startAnimating() } else { stopAnimating() } }
+    }
     private let glowLayer = CALayer()
     private let bodyLayer = CALayer()
     private let bodyMask = CAShapeLayer()
@@ -144,7 +155,7 @@ final class VoiceOrbView: UIView {
     }
 
     private func startAnimating() {
-        guard displayLink == nil, window != nil, !isHidden,
+        guard animationEnabled, displayLink == nil, window != nil, !isHidden,
               UIApplication.shared.applicationState != .background,
               !UIAccessibility.isReduceMotionEnabled else { return }
         lastTimestamp = 0
@@ -195,8 +206,23 @@ final class VoiceOrbView: UIView {
         defer { CATransaction.commit() }
         let maxRadius = diameter / 2
         let baseRadius = maxRadius * Style.baseRadiusRatio
-        glowLayer.contents = Self.radialImage(colors: Style.glowColors, locations: Style.glowLocations,
+        let accent = TUIChatKitTheme.colors.buttonColorPrimaryDefault.resolvedColor(with: traitCollection)
+        // Standard (non-aurora) orb follows the 07-03 design: green radial body with a soft green halo.
+        let standardGlowAlphas: [CGFloat] = [0.5, 0.35, 0.2, 0.1, 0.04, 0]
+        let standardGlow = standardGlowAlphas.map { accent.withAlphaComponent($0).cgColor }
+        let glowColors = !auroraStyle ? standardGlow : auroraOnDark ? Style.glowColors : [
+            Style.color(0x7B5CFF, alpha: 0.9), Style.color(0x7B5CFF, alpha: 0.8),
+            Style.color(0x7B5CFF, alpha: 0.6), Style.color(0x2EC5FF, alpha: 0.32),
+            Style.color(0x2EC5FF, alpha: 0.12), Style.color(0x2EC5FF, alpha: 0)
+        ]
+        glowLayer.contents = Self.radialImage(colors: glowColors, locations: Style.glowLocations,
                                              diameter: maxRadius * Style.glowRadiusRatio * 2, scale: scale)
+        bodyLayer.backgroundColor = auroraStyle ? Style.baseColor : UIColor.clear.cgColor
+        bodyLayer.contents = auroraStyle ? nil : Self.radialImage(
+            colors: [Self.lightened(accent, by: Self.orbHighlightRatio).cgColor, accent.cgColor, accent.cgColor],
+            locations: [0, 0.6, 1], diameter: baseRadius * 2, scale: scale
+        )
+        (blobLayers + [highlightLayer, shadeLayer]).forEach { $0.isHidden = !auroraStyle }
         for (index, blob) in blobLayers.enumerated() {
             let color = Style.blobColors[index]
             blob.contents = Self.radialImage(colors: [color, color.copy(alpha: 0.55)!, color.copy(alpha: 0)!],
@@ -206,6 +232,18 @@ final class VoiceOrbView: UIView {
                                                   diameter: baseRadius * Style.highlightRadiusRatio * 2, scale: scale)
         shadeLayer.contents = Self.radialImage(colors: Style.shadeColors, locations: [0, 1],
                                               diameter: baseRadius * Style.shadeRadiusRatio * 2, scale: scale)
+    }
+
+    private static let orbHighlightRatio: CGFloat = 0.55
+
+    private static func lightened(_ color: UIColor, by ratio: CGFloat) -> UIColor {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return UIColor(red: red + (1 - red) * ratio, green: green + (1 - green) * ratio,
+                       blue: blue + (1 - blue) * ratio, alpha: alpha)
     }
 
     private static func radialImage(colors: [CGColor], locations: [CGFloat], diameter: CGFloat, scale: CGFloat) -> CGImage? {
@@ -222,6 +260,7 @@ final class VoiceOrbView: UIView {
     }
 
     private func renderFrame() {
+        if !auroraStyle { renderStandardFrame(); return }
         let maxRadius = min(bounds.width, bounds.height) / 2
         guard maxRadius > 0 else { return }
         let baseRadius = maxRadius * Style.baseRadiusRatio
@@ -233,7 +272,7 @@ final class VoiceOrbView: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         glowLayer.frame = Self.frame(center: center, radius: maxRadius * Style.glowRadiusRatio * glowScale)
-        glowLayer.opacity = Float(0.8 + 0.2 * smoothEnergy)
+        glowLayer.opacity = Float(auroraOnDark ? 0.8 + 0.2 * smoothEnergy : 0.55 + 0.35 * smoothEnergy)
         bodyLayer.frame = bounds
         bodyMask.frame = bodyLayer.bounds
         bodyMask.path = Self.bodyPath(center: localCenter, radius: radius, time: t, energy: smoothEnergy)
@@ -248,6 +287,20 @@ final class VoiceOrbView: UIView {
                                           radius: radius * Style.highlightRadiusRatio)
         shadeLayer.frame = Self.frame(center: CGPoint(x: localCenter.x + radius * 0.38, y: localCenter.y + radius * 0.5),
                                       radius: radius * Style.shadeRadiusRatio)
+        CATransaction.commit()
+    }
+
+    private func renderStandardFrame() {
+        let maximumRadius = min(bounds.width, bounds.height) / 2
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        let radius = maximumRadius * Style.baseRadiusRatio * CGFloat(Style.restingScale + Style.breathingAmplitude * sin(animationTime))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        bodyLayer.frame = Self.frame(center: center, radius: radius)
+        bodyMask.frame = bodyLayer.bounds
+        bodyMask.path = CGPath(ellipseIn: bodyLayer.bounds, transform: nil)
+        glowLayer.frame = Self.frame(center: center, radius: maximumRadius * Style.glowRadiusRatio)
+        glowLayer.opacity = 0
         CATransaction.commit()
     }
 

@@ -4,17 +4,15 @@ import SnapKit
 import UIKit
 
 internal final class ConversationsPageImpl: PageImplementation {
-    private static let headerVerticalPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
+    private static let headerHeight: CGFloat = MetricsScheme.navBarH
 
     private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let addButtonSize: CGFloat = 24
 
-    private static let searchBarHeight: CGFloat = 36
+    private static let searchBarHeight: CGFloat = MetricsScheme.searchBarH
 
-    private static let searchBarVerticalPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
-
-    private static let titleFontSize: CGFloat = 17
+    private static let searchBarBottomPadding: CGFloat = CGFloat(SpacingScheme.smallSpacing)
 
     private let onConversationClick: ((NavigationInfo) -> Void)?
 
@@ -24,7 +22,7 @@ internal final class ConversationsPageImpl: PageImplementation {
 
     private let titleLabel = UILabel()
 
-    private let addButton = UIButton(type: .system)
+    private let addButton = ExpandedHitButton(type: .system)
 
     private lazy var searchEntryBar = SearchBarView(onTapItem: { [weak self] result in
         self?.handleSearchResult(result)
@@ -73,13 +71,13 @@ internal final class ConversationsPageImpl: PageImplementation {
         headerView.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
+            make.height.equalTo(Self.headerHeight)
         }
         titleLabel.snp.makeConstraints { make in
             make.centerX.equalToSuperview()
             make.leading.greaterThanOrEqualToSuperview().offset(Self.horizontalPadding + Self.addButtonSize)
             make.trailing.lessThanOrEqualTo(addButton.snp.leading).offset(-Self.horizontalPadding)
-            make.top.equalToSuperview().offset(Self.headerVerticalPadding)
-            make.bottom.equalToSuperview().offset(-Self.headerVerticalPadding)
+            make.centerY.equalToSuperview()
         }
         addButton.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
@@ -87,12 +85,12 @@ internal final class ConversationsPageImpl: PageImplementation {
             make.width.height.equalTo(Self.addButtonSize)
         }
         searchEntryBar.snp.makeConstraints { make in
-            make.top.equalTo(headerView.snp.bottom).offset(Self.searchBarVerticalPadding)
+            make.top.equalTo(headerView.snp.bottom)
             make.leading.trailing.equalToSuperview()
             make.height.equalTo(Self.searchBarHeight)
         }
         conversationListView.snp.makeConstraints { make in
-            make.top.equalTo(searchEntryBar.snp.bottom).offset(Self.searchBarVerticalPadding)
+            make.top.equalTo(searchEntryBar.snp.bottom).offset(Self.searchBarBottomPadding)
             make.leading.trailing.bottom.equalToSuperview()
         }
     }
@@ -103,10 +101,10 @@ internal final class ConversationsPageImpl: PageImplementation {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = colors.bgColorDefault
 
         titleLabel.text = LocalizedChatString("TabChats")
-        titleLabel.font = .systemFont(ofSize: Self.titleFontSize, weight: .bold)
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
 

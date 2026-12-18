@@ -26,6 +26,8 @@ public struct ChatMessageInputConfig {
     public var isShowVideoCall: Bool? = nil
     public var isShowAudioCall: Bool? = nil
 
+    public var isShowMeeting: Bool? = nil
+
     // 外观与扩展：输入框样式及更多面板动作定制。
     public var appearance: MessageInputAppearance? = nil
     public var actionCustomizer: ((CustomEditor<MessageInputMenuAction>) -> Void)? = nil

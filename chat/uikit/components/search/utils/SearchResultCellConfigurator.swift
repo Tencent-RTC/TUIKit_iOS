@@ -4,8 +4,8 @@ import AtomicXCore
 
 enum SearchResultCellConfigurator {
 
-    private static var titleFont: UIFont { FontScheme.caption1Regular }
-    private static var subtitleFont: UIFont { FontScheme.caption2Regular }
+    private static var titleFont: UIFont { FontScheme.fontBody }
+    private static var subtitleFont: UIFont { FontScheme.fontSummary }
 
     static func configureFriend(_ cell: SearchResultCell,
                                 friend: FriendSearchInfo,
@@ -15,11 +15,11 @@ enum SearchResultCellConfigurator {
         let displayName = SearchDisplayHelper.friendDisplayName(friend)
         let title = SearchHighlightBuilder.attributedText(
             text: displayName, keyword: keyword, font: titleFont,
-            normalColor: colors.textColorPrimary, highlightColor: colors.textColorLink
+            normalColor: colors.textColorPrimary, highlightColor: colors.buttonColorPrimaryDefault
         )
         let subtitle = SearchHighlightBuilder.attributedText(
             text: "ID: \(friend.userID)", keyword: keyword, font: subtitleFont,
-            normalColor: colors.textColorTertiary, highlightColor: colors.textColorLink
+            normalColor: colors.textColorSecondary, highlightColor: colors.buttonColorPrimaryDefault
         )
         cell.configure(avatarURL: friend.userInfo?.avatarURL, avatarName: displayName,
                        title: title, subtitle: subtitle, showDivider: showDivider)
@@ -33,12 +33,12 @@ enum SearchResultCellConfigurator {
         let displayName = SearchDisplayHelper.groupDisplayName(group)
         let title = SearchHighlightBuilder.attributedText(
             text: displayName, keyword: keyword, font: titleFont,
-            normalColor: colors.textColorPrimary, highlightColor: colors.textColorLink
+            normalColor: colors.textColorPrimary, highlightColor: colors.buttonColorPrimaryDefault
         )
         let subtitle = SearchHighlightBuilder.attributedText(
             text: String(format: LocalizedChatString("SearchResultGroupIDFormat"), group.groupID),
             keyword: keyword, font: subtitleFont,
-            normalColor: colors.textColorTertiary, highlightColor: colors.textColorLink
+            normalColor: colors.textColorSecondary, highlightColor: colors.buttonColorPrimaryDefault
         )
         cell.configure(avatarURL: group.groupAvatarURL, avatarName: displayName,
                        title: title, subtitle: subtitle, showDivider: showDivider)
@@ -51,13 +51,13 @@ enum SearchResultCellConfigurator {
         let colors = TUIChatKitTheme.colors
         let title = SearchHighlightBuilder.attributedText(
             text: item.conversationShowName, keyword: keyword, font: titleFont,
-            normalColor: colors.textColorPrimary, highlightColor: colors.textColorLink
+            normalColor: colors.textColorPrimary, highlightColor: colors.buttonColorPrimaryDefault
         )
         let subtitle: NSAttributedString
         if item.messageCount > 1 {
             subtitle = NSAttributedString(
                 string: String(format: LocalizedChatString("SearchResultDisplayChatHistoryCountFormat"), item.messageCount),
-                attributes: [.foregroundColor: colors.textColorTertiary, .font: subtitleFont]
+                attributes: [.foregroundColor: colors.textColorSecondary, .font: subtitleFont]
             )
         } else {
             let abstract = item.messageList.first.map {
@@ -66,12 +66,12 @@ enum SearchResultCellConfigurator {
             if abstract.contains("[TUIEmoji_") {
                 subtitle = SearchHighlightBuilder.attributedTextWithEmoji(
                     text: abstract, keyword: keyword, font: subtitleFont,
-                    normalColor: colors.textColorTertiary, highlightColor: colors.textColorLink
+                    normalColor: colors.textColorSecondary, highlightColor: colors.buttonColorPrimaryDefault
                 )
             } else {
                 subtitle = SearchHighlightBuilder.attributedText(
                     text: abstract, keyword: keyword, font: subtitleFont,
-                    normalColor: colors.textColorTertiary, highlightColor: colors.textColorLink
+                    normalColor: colors.textColorSecondary, highlightColor: colors.buttonColorPrimaryDefault
                 )
             }
         }

@@ -58,6 +58,9 @@ final class MessageInputViewModel {
         if let quoted = quotedMessage {
             option.quotedMessage = quoted
         }
+        // 只敲了换行/空格也要能发送，得挡掉；否则真发出去一条空消息。
+        // 注意：判断用 trim 后的结果，但发出去的内容仍按用户原始输入，不做裁剪。
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         store.sendMessage(
             payload: .text(TextSendMessagePayload(text: text)),
             option: option,

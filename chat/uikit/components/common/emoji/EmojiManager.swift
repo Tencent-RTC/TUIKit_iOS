@@ -20,7 +20,14 @@ class EmojiTextAttachment: NSTextAttachment {
     var faceCellData: EmojiData?
     var emojiTag: String?
     var emojiSize: CGSize = .zero
+    /// 为 true 时按 `bounds` 排版（由 `EmojiManager.applyInlineEmojiLayout` 设置），否则沿用默认尺寸
+    var usesExplicitBounds = false
+    /// 已替换为裁掉透明边的内联图，避免重复裁切
+    var usesTrimmedImage = false
     override public func attachmentBounds(for textContainer: NSTextContainer?, proposedLineFragment lineFrag: CGRect, glyphPosition position: CGPoint, characterIndex charIndex: Int) -> CGRect {
+        if usesExplicitBounds, !bounds.isEmpty {
+            return bounds
+        }
         return CGRect(x: 0, y: -Self.verticalOffsetRatio * lineFrag.size.height, width: defaultEmojiSize.width, height: defaultEmojiSize.height)
     }
 }
@@ -32,9 +39,8 @@ class EmojiManager {
 
     private static let emojiCodeAttachmentVerticalOffset: CGFloat = -4
 
-    private static let styledAttachmentSizeRatio: CGFloat = 1.5
-
-    private static let styledAttachmentVerticalOffsetRatio: CGFloat = -0.2
+    // 摘要类文本表情：14pt 字号 → 17pt 绘制，裁掉柔光边后可视约 1.25 倍汉字字面，且不撑高单行
+    private static let styledAttachmentSizeRatio: CGFloat = 1.2
     func createAttributedStringFromEmojiData(_ emoji: EmojiData) -> NSAttributedString {
         let emojiTextAttachment = EmojiTextAttachment()
         emojiTextAttachment.faceCellData = emoji
@@ -142,25 +148,182 @@ class EmojiManager {
         return attributedString
     }
 
+    /// 单行摘要类文本（会话列表 lastMsg、合并转发摘要、搜索结果）里的表情：
+    /// 可视约 1.25 倍汉字字面，以字形中线居中，不撑高行。
     func createStyledAttributedString(fromEmojiCodes text: String, font: UIFont, textColor: UIColor) -> NSAttributedString {
         let source = createAttributedStringFromEmojiCodes(from: text)
         let mutable = NSMutableAttributedString(attributedString: source)
         let fullRange = NSRange(location: 0, length: mutable.length)
-        let emojiSize = font.pointSize * Self.styledAttachmentSizeRatio
+        let emojiSize = (font.pointSize * Self.styledAttachmentSizeRatio).rounded()
+        let centerY = (font.ascender + font.descender) / 2
+        let emojiBounds = CGRect(x: 0, y: centerY - emojiSize / 2, width: emojiSize, height: emojiSize)
         mutable.enumerateAttribute(.attachment, in: fullRange, options: []) { value, range, _ in
             if let attachment = value as? NSTextAttachment {
-                attachment.bounds = CGRect(
-                    x: 0,
-                    y: emojiSize * Self.styledAttachmentVerticalOffsetRatio,
-                    width: emojiSize,
-                    height: emojiSize
-                )
+                Self.prepareInlineAttachment(attachment)
+                attachment.bounds = emojiBounds
             } else {
                 mutable.addAttribute(.font, value: font, range: range)
                 mutable.addAttribute(.foregroundColor, value: textColor, range: range)
             }
         }
         return mutable
+    }
+
+    /// 让附件按显式 bounds 排版，并换成裁掉透明边的内联图
+    private static func prepareInlineAttachment(_ attachment: NSTextAttachment) {
+        guard let emojiAttachment = attachment as? EmojiTextAttachment else { return }
+        emojiAttachment.usesExplicitBounds = true
+        if !emojiAttachment.usesTrimmedImage, let image = emojiAttachment.image {
+            emojiAttachment.image = inlineTrimmedImage(image, key: emojiAttachment.emojiTag)
+            emojiAttachment.usesTrimmedImage = true
+        }
+    }
+
+    /// 文本内联表情的统一排版（消息气泡、输入框共用）：
+    /// - 整段使用固定行高 `lineHeight`，表情不超过行高，且下沿不低于字体 descender，含表情的行不会被撑高；
+    /// - 表情在行框内垂直居中；文字通过 baselineOffset 抬升到行框中线，与表情视觉对齐；
+    /// - 纯文字行与含表情行的排版位置一致，插入/删除表情时文字不会上下跳动；
+    /// - 素材四周约 12% 是透明边 + 柔光描边：内联时裁掉（`inlineTrimRatio`，边缘做淡出），表情主体占满绘制区域，
+    ///   相邻表情几乎紧挨。微信真机实测：表情主体 ≈ 1.3 倍汉字字面，步进 ≈ 1.4 倍。
+    ///   （附件字符上的 .kern 不生效，所以只能靠裁边收紧间距）
+    /// 注意：UITextView 需使用 TextKit 1，TextKit 2 下 baselineOffset 会压缩纯文字行高。
+    func applyInlineEmojiLayout(
+        to text: NSMutableAttributedString,
+        font: UIFont,
+        textColor: UIColor,
+        emojiSize: CGFloat,
+        lineHeight: CGFloat,
+        alignment: NSTextAlignment = .natural
+    ) {
+        let fullRange = NSRange(location: 0, length: text.length)
+        let size = min(emojiSize, lineHeight)
+        let emojiBounds = CGRect(x: 0, y: font.descender + (lineHeight - size) / 2, width: size, height: size)
+        let textBaselineOffset = max(0, (lineHeight - font.lineHeight) / 2)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = alignment
+        paragraph.minimumLineHeight = lineHeight
+        paragraph.maximumLineHeight = lineHeight
+        text.removeAttribute(.baselineOffset, range: fullRange)
+        text.addAttributes([.font: font, .foregroundColor: textColor, .paragraphStyle: paragraph], range: fullRange)
+        text.enumerateAttribute(.attachment, in: fullRange, options: []) { value, range, _ in
+            if let attachment = value as? NSTextAttachment {
+                Self.prepareInlineAttachment(attachment)
+                attachment.bounds = emojiBounds
+            } else {
+                text.addAttribute(.baselineOffset, value: textBaselineOffset, range: range)
+            }
+        }
+    }
+
+    /// 内联表情每边裁掉的比例：素材四周约 5% 全透明 + 7% 柔光描边，裁到主体边缘附近
+    private static let inlineTrimRatio: CGFloat = 0.12
+
+    /// 裁切后边缘淡出宽度（占边长比例），避免柔光描边被切出硬边
+    private static let inlineFadeRatio: CGFloat = 0.04
+
+    /// 主体像素的 alpha 阈值；裁切不超过主体外的留白，避免裁到图案
+    private static let inlineBodyAlphaThreshold: UInt8 = 180
+
+    private static var inlineTrimmedImageCache: [String: UIImage] = [:]
+
+    private static func inlineTrimmedImage(_ image: UIImage, key: String?) -> UIImage {
+        if let key = key, let cached = inlineTrimmedImageCache[key] {
+            return cached
+        }
+        guard let cgImage = image.cgImage else { return image }
+        let width = cgImage.width
+        let height = cgImage.height
+        guard let crop = inlineCropRect(of: cgImage) else { return image }
+        let cropWidth = crop.width
+        let cropHeight = crop.height
+        let fade = max(1, Int(CGFloat(min(cropWidth, cropHeight)) * inlineFadeRatio))
+        guard let context = CGContext(
+            data: nil, width: cropWidth, height: cropHeight, bitsPerComponent: 8, bytesPerRow: cropWidth * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let data = context.data else {
+            return image
+        }
+        // crop 为自上而下的像素坐标；CGContext 原点在左下
+        context.draw(cgImage, in: CGRect(x: -crop.x, y: -(height - crop.y - cropHeight), width: width, height: height))
+        // 边缘 fade 像素内按距离线性淡出（预乘 alpha，四个通道同乘）
+        let pixels = data.bindMemory(to: UInt8.self, capacity: cropWidth * cropHeight * 4)
+        for y in 0..<cropHeight {
+            let dy = min(y, cropHeight - 1 - y)
+            for x in 0..<cropWidth {
+                let distance = min(dy, min(x, cropWidth - 1 - x))
+                guard distance < fade else { continue }
+                let factor = Double(distance + 1) / Double(fade + 1)
+                let offset = (y * cropWidth + x) * 4
+                for channel in 0..<4 {
+                    pixels[offset + channel] = UInt8(Double(pixels[offset + channel]) * factor)
+                }
+            }
+        }
+        guard let output = context.makeImage() else { return image }
+        let result = UIImage(cgImage: output, scale: image.scale, orientation: image.imageOrientation)
+        if let key = key {
+            inlineTrimmedImageCache[key] = result
+        }
+        return result
+    }
+
+    /// 内联裁切窗口（自上而下的像素坐标）。默认四周各裁 `inlineTrimRatio`；
+    /// 个别表情的装饰（汗滴、ZZ、火花等）伸到素材边缘，对称裁会切到图案——此时窗口大小不变，
+    /// 只在主体允许的范围内平移窗口去包住装饰，保证所有表情主体一样大（不再因少裁而显小）。
+    private static func inlineCropRect(of cgImage: CGImage) -> (x: Int, y: Int, width: Int, height: Int)? {
+        let width = cgImage.width
+        let height = cgImage.height
+        let inset = Int((CGFloat(min(width, height)) * inlineTrimRatio).rounded(.down))
+        guard inset > 0, let alpha = alphaPixels(of: cgImage) else { return nil }
+        let threshold = inlineBodyAlphaThreshold
+        var minX = width, minY = height, maxX = -1, maxY = -1
+        var columnCounts = [Int](repeating: 0, count: width)
+        var rowCounts = [Int](repeating: 0, count: height)
+        for y in 0..<height {
+            for x in 0..<width where alpha[y * width + x] > threshold {
+                minX = min(minX, x); maxX = max(maxX, x)
+                minY = min(minY, y); maxY = max(maxY, y)
+                columnCounts[x] += 1
+                rowCounts[y] += 1
+            }
+        }
+        guard maxX >= 0 else { return nil }
+        let symmetricCutsArtwork = minX < inset || minY < inset || maxX >= width - inset || maxY >= height - inset
+        guard symmetricCutsArtwork else {
+            return (inset, inset, width - inset * 2, height - inset * 2)
+        }
+        // 主体：投影宽度超过另一维 25% 的行列（排除细小装饰）
+        let bodyColumns = columnCounts.indices.filter { CGFloat(columnCounts[$0]) > CGFloat(height) * 0.25 }
+        let bodyRows = rowCounts.indices.filter { CGFloat(rowCounts[$0]) > CGFloat(width) * 0.25 }
+        guard let bodyMinX = bodyColumns.first, let bodyMaxX = bodyColumns.last,
+              let bodyMinY = bodyRows.first, let bodyMaxY = bodyRows.last else { return nil }
+        let side = max(min(width, height) - inset * 2, bodyMaxX - bodyMinX + 1, bodyMaxY - bodyMinY + 1)
+        // 窗口中心尽量对准全部图案（含装饰）的中心，但不能切到主体，也不能越出素材
+        func origin(artMin: Int, artMax: Int, bodyMin: Int, bodyMax: Int, length: Int) -> Int {
+            let lower = max(0, bodyMax + 1 - side)
+            let upper = max(lower, min(bodyMin, length - side))
+            let wanted = Int((CGFloat(artMin + artMax + 1) / 2 - CGFloat(side) / 2).rounded())
+            return min(max(wanted, lower), upper)
+        }
+        let cropX = origin(artMin: minX, artMax: maxX, bodyMin: bodyMinX, bodyMax: bodyMaxX, length: width)
+        let cropY = origin(artMin: minY, artMax: maxY, bodyMin: bodyMinY, bodyMax: bodyMaxY, length: height)
+        return (cropX, cropY, min(side, width - cropX), min(side, height - cropY))
+    }
+
+    /// 逐像素 alpha（自上而下）
+    private static func alphaPixels(of cgImage: CGImage) -> [UInt8]? {
+        let width = cgImage.width
+        let height = cgImage.height
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
+            ) else { return false }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? pixels : nil
     }
 
     func createLocalizedStringFromEmojiCodes(_ text: String) -> String {

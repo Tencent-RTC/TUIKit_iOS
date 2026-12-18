@@ -34,6 +34,9 @@ final class MessageListViewImpl: RTCBaseView {
 
     private static let loadingIndicatorSize: CGFloat = 24
 
+    // Older-history spinner lives in its own table header band so it never overlaps the first message.
+    private static let olderLoadingHeaderHeight: CGFloat = 40
+
     private static let toastShortDuration: TimeInterval = 2
 
     private static let toastLongDuration: TimeInterval = 3
@@ -47,6 +50,12 @@ final class MessageListViewImpl: RTCBaseView {
     private static let glueOffsetTolerance: CGFloat = 0.5
 
     private static let reactionBarFadeDuration: TimeInterval = 0.2
+
+    private static let incomingCellAnimationDuration: TimeInterval = 0.2
+
+    private static let scrollAnimationFallbackDelay: TimeInterval = 0.4
+
+    private static let maxAnimatedInsertBatchCount = 3
 
     private static let mentionLocateMaxLoadCount = 20
 
@@ -66,7 +75,13 @@ final class MessageListViewImpl: RTCBaseView {
 
     private var messageFingerprints: [String: String] = [:]
 
+    private var rowHeightCache: [String: CGFloat] = [:]
+
+    private var pendingAnimatedInsertMsgIDs: Set<String> = []
+
     private var isApplyingRowUpdates = false
+
+    private var isReconcilingMultiSelect = false
 
     private var pendingMessageList: [MessageInfo]?
 
@@ -86,11 +101,23 @@ final class MessageListViewImpl: RTCBaseView {
 
     private var lastTableBoundsHeight: CGFloat = 0
 
+    private var lastTableBoundsWidth: CGFloat = 0
+
     private var lastKnownContentHeight: CGFloat = 0
+    private var externalBottomInset: CGFloat = 0
+    private var tongueBottomToSafeAreaConstraint: Constraint?
+    private var tongueBottomToMultiSelectBarConstraint: Constraint?
+    private var multiSelectBottomInset: CGFloat = 0
 
     private var isGluedToBottom = true
 
     private var isProgrammaticPin = false
+
+    private var isMeasuringLayout = false
+
+    private var isAnimatingScrollToBottom = false
+
+    private var scrollAnimationGeneration = 0
 
     private var streamFollowSuppressedMsgID: String?
 
@@ -109,6 +136,7 @@ final class MessageListViewImpl: RTCBaseView {
     private var pendingHighlightPlayed = false
 
     private var pendingInitialLocateMsgID: String?
+    private var isLoadingInitialLocation = false
 
     private var pendingScrollToQuoteInfo: MessageQuoteInfo?
 
@@ -171,6 +199,17 @@ final class MessageListViewImpl: RTCBaseView {
         return indicator
     }()
 
+    private lazy var olderLoadingHeaderView: UIView = {
+        let header = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: Self.olderLoadingHeaderHeight))
+        header.backgroundColor = .clear
+        header.addSubview(topLoadingIndicator)
+        topLoadingIndicator.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.width.height.equalTo(Self.loadingIndicatorSize)
+        }
+        return header
+    }()
+
     private lazy var bottomLoadingIndicator: UIActivityIndicatorView = {
         let indicator = UIActivityIndicatorView(style: .medium)
         indicator.hidesWhenStopped = true
@@ -190,9 +229,13 @@ final class MessageListViewImpl: RTCBaseView {
         return bar
     }()
 
-    private let joinCallBannerContainer = UIView()
+    private let joinCallBannerContainer = MessageListJoinCallBannerContainerView()
 
-    private lazy var joinCallBannerController = MessageListJoinCallBannerController(container: joinCallBannerContainer)
+    private lazy var joinCallBannerController: MessageListJoinCallBannerController = {
+        MessageListJoinCallBannerController(container: joinCallBannerContainer) { [weak self] height in
+            self?.applyJoinCallBannerTopInset(height)
+        }
+    }()
 
     private let listenController = ListenFromHereController()
 
@@ -238,10 +281,9 @@ final class MessageListViewImpl: RTCBaseView {
         addSubview(backgroundImageView)
         addSubview(tableView)
         addSubview(joinCallBannerContainer)
-        addSubview(topLoadingIndicator)
         addSubview(bottomLoadingIndicator)
-        addSubview(tongueView)
         addSubview(multiSelectBar)
+        addSubview(tongueView)
         addSubview(listenPlaybackBar)
     }
 
@@ -249,13 +291,11 @@ final class MessageListViewImpl: RTCBaseView {
         backgroundImageView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
-        // 群通话横幅位于消息列表顶部，可见时将列表向下推（对齐 Android）
         joinCallBannerContainer.snp.makeConstraints { make in
             make.top.leading.trailing.equalToSuperview()
         }
         tableView.snp.makeConstraints { make in
-            make.top.equalTo(joinCallBannerContainer.snp.bottom)
-            make.leading.trailing.bottom.equalToSuperview()
+            make.edges.equalToSuperview()
         }
         listenPlaybackBar.snp.makeConstraints { make in
 
@@ -267,13 +307,12 @@ final class MessageListViewImpl: RTCBaseView {
         }
         tongueView.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.tongueTrailingInset)
-            make.bottom.equalTo(safeAreaLayoutGuide).offset(-Self.tongueBottomInset)
+            tongueBottomToSafeAreaConstraint = make.bottom.equalTo(safeAreaLayoutGuide)
+                .offset(-(Self.tongueBottomInset + externalBottomInset)).constraint
+            tongueBottomToMultiSelectBarConstraint = make.bottom.equalTo(multiSelectBar.snp.top)
+                .offset(-(Self.tongueBottomInset + externalBottomInset)).constraint
         }
-        topLoadingIndicator.snp.makeConstraints { make in
-            make.centerX.equalToSuperview()
-            make.top.equalTo(joinCallBannerContainer.snp.bottom).offset(Self.loadingIndicatorMargin)
-            make.width.height.equalTo(Self.loadingIndicatorSize)
-        }
+        tongueBottomToMultiSelectBarConstraint?.deactivate()
         bottomLoadingIndicator.snp.makeConstraints { make in
             make.centerX.equalToSuperview()
             make.bottom.equalTo(safeAreaLayoutGuide).offset(-Self.loadingIndicatorMargin)
@@ -297,6 +336,9 @@ final class MessageListViewImpl: RTCBaseView {
         tableView.delegate = self
         lastKnownContentHeight = tableView.contentSize.height
         isGluedToBottom = true
+        isAnimatingScrollToBottom = false
+        rowHeightCache.removeAll()
+        pendingAnimatedInsertMsgIDs.removeAll()
         streamFollowSuppressedMsgID = nil
         if streamingGrowthObserver == nil {
             streamingGrowthObserver = NotificationCenter.default.addObserver(forName: .messageListStreamingContentDidGrow, object: nil, queue: .main) { [weak self] _ in
@@ -305,6 +347,7 @@ final class MessageListViewImpl: RTCBaseView {
         }
         tongueView.addTarget(self, action: #selector(handleTongueTap), for: .touchUpInside)
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(handleTableViewTap))
+        tapGesture.delegate = self
         tapGesture.cancelsTouchesInView = false
         tableView.addGestureRecognizer(tapGesture)
         bindMultiSelectBar()
@@ -315,8 +358,14 @@ final class MessageListViewImpl: RTCBaseView {
         if let locateMsgID = viewModel.locateMessage?.msgID, !locateMsgID.isEmpty {
             pendingInitialLocateMsgID = locateMsgID
         }
+        isLoadingInitialLocation = pendingInitialLocateMsgID != nil
         joinCallBannerController.bind(conversationID: viewModel.conversationID)
-        viewModel.fetchInitialMessages()
+        viewModel.fetchInitialMessages { [weak self] in
+            guard let self, self.isLoadingInitialLocation else { return }
+            self.isLoadingInitialLocation = false
+            self.applyMessageList(self.viewModel.messageList)
+            self.performInitialLocationIfNeeded()
+        }
     }
 
     public override func setupViewStyle() {
@@ -338,6 +387,10 @@ final class MessageListViewImpl: RTCBaseView {
     func hostVisibilityDidChange(_ isVisible: Bool) {
         isHostVisible = isVisible
         audioPlaybackScope.setVisible(isVisible)
+        if !isVisible {
+            // Same lifecycle as single voice playback above: leaving the chat page also ends "listen from here".
+            listenController.stop()
+        }
         refreshResumedAndShown()
     }
 
@@ -414,8 +467,11 @@ final class MessageListViewImpl: RTCBaseView {
     override func layoutSubviews() {
         super.layoutSubviews()
         configBackgroundGradientLayer?.frame = bounds
+        syncMultiSelectBottomInsetIfNeeded()
         glueContentToBottomForBoundsChange()
+        performInitialLocationIfNeeded()
         performInitialScrollToBottomIfNeeded()
+        completeInitialScrollAfterUserInteractionIfNeeded()
     }
 
     // MARK: - Forward (转发)
@@ -444,7 +500,7 @@ final class MessageListViewImpl: RTCBaseView {
             return
         }
         removeConfigBackgroundGradientLayer()
-        let listColor = TUIChatKitTheme.colors.bgColorOperate
+        let listColor = TUIChatKitTheme.colors.bgColorDefault
         backgroundColor = listColor
         tableView.backgroundColor = listColor
     }
@@ -481,6 +537,7 @@ final class MessageListViewImpl: RTCBaseView {
     }
 
     private func updateLoadingIndicators() {
+        setOlderLoadingHeaderVisible(isLoadingOlder)
         if isLoadingOlder {
             topLoadingIndicator.startAnimating()
         } else {
@@ -490,6 +547,29 @@ final class MessageListViewImpl: RTCBaseView {
             bottomLoadingIndicator.startAnimating()
         } else {
             bottomLoadingIndicator.stopAnimating()
+        }
+    }
+
+    /// Shows/hides the 40pt header band that hosts the older-history spinner. The first visible row keeps its
+    /// on-screen position (anchor restore), except when the list is already at the very top: then the content
+    /// moves down to reveal the spinner above the first message instead of drawing it on top of the content.
+    private func setOlderLoadingHeaderVisible(_ visible: Bool) {
+        let isShowing = tableView.tableHeaderView === olderLoadingHeaderView
+        guard visible != isShowing else { return }
+        let previousProgrammaticPin = isProgrammaticPin
+        isProgrammaticPin = true
+        defer { isProgrammaticPin = previousProgrammaticPin }
+        let isAtTop = tableView.contentOffset.y <= -tableView.adjustedContentInset.top
+        let anchor = topAnchor(using: messages)
+        if visible {
+            olderLoadingHeaderView.frame.size = CGSize(width: tableView.bounds.width, height: Self.olderLoadingHeaderHeight)
+            tableView.tableHeaderView = olderLoadingHeaderView
+        } else {
+            tableView.tableHeaderView = nil
+        }
+        tableView.layoutIfNeeded()
+        if let anchor, !(visible && isAtTop) {
+            restore(anchor: anchor)
         }
     }
 
@@ -593,6 +673,19 @@ final class MessageListViewImpl: RTCBaseView {
             .sink { [weak self] _ in self?.updateVisibleCellsAuxiliaryTextState() }
             .store(in: &cancellables)
 
+        viewModel.$translationAtUserNamesVersion
+            .receive(on: DispatchQueue.main)
+            .dropFirst()
+            .sink { [weak self] _ in self?.updateVisibleCellsAuxiliaryTextState() }
+            .store(in: &cancellables)
+
+        viewModel.reactionUsersUpdatedPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] msgID in
+                self?.updateVisibleCellsReaction(msgIDs: [msgID])
+            }
+            .store(in: &cancellables)
+
         viewModel.messageEventPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] event in
@@ -688,19 +781,133 @@ final class MessageListViewImpl: RTCBaseView {
             if isMultiSelect {
                 updateMultiSelectBar(selectedCount: viewModel.selectedMessageIDs.count)
             }
+            updateTongueBottomConstraint(isMultiSelect: isMultiSelect)
             updateVisibleCellsMultiSelectState()
             onMultiSelectModeChange?(isMultiSelect)
         }
         DispatchQueue.main.async { [weak self] in
             self?.updateLayoutForMultiSelectMode(isMultiSelect)
+            self?.reconcileMultiSelectStateIfNeeded()
+        }
+    }
+
+    private func reconcileMultiSelectStateIfNeeded() {
+        guard !isReconcilingMultiSelect else { return }
+        let hasMismatch = tableView.visibleCells.contains { cell in
+            guard let messageCell = cell as? MessageBaseCell else { return false }
+            return messageCell.isMultiSelectCheckboxVisible != viewModel.isMultiSelectMode
+        }
+        guard hasMismatch else { return }
+        isReconcilingMultiSelect = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.isReconcilingMultiSelect = false
+            UIView.performWithoutAnimation {
+                self.updateVisibleCellsMultiSelectState()
+            }
+        }
+    }
+
+    internal func setContentBottomInset(_ inset: CGFloat) {
+        let inset = inset.isFinite ? max(0, inset) : 0
+        guard abs(inset - externalBottomInset) > Self.glueOffsetTolerance else { return }
+        externalBottomInset = inset
+        updateTongueBottomConstraint(isMultiSelect: viewModel.isMultiSelectMode)
+        applyContentBottomInsets()
+        if hasPerformedInitialScroll {
+            updateFloatingEntryForScroll()
+        }
+    }
+
+    private func updateTongueBottomConstraint(isMultiSelect: Bool) {
+        let offset = -(Self.tongueBottomInset + externalBottomInset)
+        tongueBottomToSafeAreaConstraint?.update(offset: offset)
+        tongueBottomToMultiSelectBarConstraint?.update(offset: offset)
+        if isMultiSelect {
+            tongueBottomToSafeAreaConstraint?.deactivate()
+            tongueBottomToMultiSelectBarConstraint?.activate()
+        } else {
+            tongueBottomToMultiSelectBarConstraint?.deactivate()
+            tongueBottomToSafeAreaConstraint?.activate()
+        }
+    }
+
+    private func syncMultiSelectBottomInsetIfNeeded() {
+        let targetInset: CGFloat = viewModel.isMultiSelectMode ? multiSelectBar.frame.height : 0
+        guard abs(targetInset - multiSelectBottomInset) > Self.glueOffsetTolerance else { return }
+        multiSelectBottomInset = targetInset
+        applyContentBottomInsets()
+        if hasPerformedInitialScroll {
+            updateFloatingEntryForScroll()
+        }
+    }
+
+    private func applyContentBottomInsets() {
+        let bottomInset = Self.bottomContentPadding + externalBottomInset + multiSelectBottomInset
+        guard abs(tableView.contentInset.bottom - bottomInset) > Self.glueOffsetTolerance else { return }
+        let previousOffset = tableView.contentOffset
+        let shouldFollow = hasPerformedInitialScroll && !messages.isEmpty && isGluedToBottom
+            && streamFollowSuppressedMsgID == nil && !isUserScrollSession
+            && !tableView.isDragging && !tableView.isDecelerating && !viewModel.isMultiSelectMode
+        let previousProgrammaticPin = isProgrammaticPin
+        isProgrammaticPin = true
+        defer { isProgrammaticPin = previousProgrammaticPin }
+        tableView.contentInset.bottom = bottomInset
+        tableView.verticalScrollIndicatorInsets.bottom = externalBottomInset + multiSelectBottomInset
+        let minOffset = -tableView.adjustedContentInset.top
+        let maxOffset = max(minOffset, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
+        let targetOffset: CGPoint
+        if shouldFollow {
+            targetOffset = CGPoint(x: previousOffset.x, y: maxOffset)
+        } else if tableView.isDragging || tableView.isDecelerating {
+            targetOffset = previousOffset
+        } else {
+            targetOffset = CGPoint(x: previousOffset.x, y: min(max(previousOffset.y, minOffset), maxOffset))
+        }
+        if tableView.contentOffset != targetOffset {
+            tableView.setContentOffset(targetOffset, animated: false)
+        }
+    }
+
+    private func applyJoinCallBannerTopInset(_ inset: CGFloat) {
+        let target = inset.isFinite ? max(0, inset) : 0
+        guard abs(tableView.contentInset.top - target) > Self.glueOffsetTolerance else { return }
+        let previousOffset = tableView.contentOffset
+        let previousTopInset = tableView.adjustedContentInset.top
+        let shouldFollow = hasPerformedInitialScroll && !messages.isEmpty && isGluedToBottom
+            && streamFollowSuppressedMsgID == nil && !isUserScrollSession
+            && !tableView.isDragging && !tableView.isDecelerating && !viewModel.isMultiSelectMode
+        let previousProgrammaticPin = isProgrammaticPin
+        isProgrammaticPin = true
+        defer { isProgrammaticPin = previousProgrammaticPin }
+        tableView.contentInset.top = target
+        tableView.verticalScrollIndicatorInsets.top = target
+        let minOffset = -tableView.adjustedContentInset.top
+        let maxOffset = max(minOffset, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
+        let targetOffset: CGPoint
+        if shouldFollow {
+            targetOffset = CGPoint(x: previousOffset.x, y: maxOffset)
+        } else if tableView.isDragging || tableView.isDecelerating {
+            targetOffset = previousOffset
+        } else if previousOffset.y <= -previousTopInset + Self.glueOffsetTolerance {
+            targetOffset = CGPoint(x: previousOffset.x, y: minOffset)
+        } else {
+            targetOffset = CGPoint(x: previousOffset.x, y: min(max(previousOffset.y, minOffset), maxOffset))
+        }
+        if tableView.contentOffset != targetOffset {
+            tableView.setContentOffset(targetOffset, animated: false)
         }
     }
 
     private func updateLayoutForMultiSelectMode(_ isMultiSelect: Bool) {
         UIView.performWithoutAnimation {
-            tableView.contentInset.bottom = isMultiSelect ? multiSelectBar.frame.height + Self.bottomContentPadding : Self.bottomContentPadding
+            multiSelectBottomInset = isMultiSelect ? multiSelectBar.frame.height : 0
+            applyContentBottomInsets()
             if isMultiSelect {
                 revealMultiSelectAnchorAboveBar()
+            }
+            if hasPerformedInitialScroll {
+                updateFloatingEntryForScroll()
             }
         }
     }
@@ -721,34 +928,32 @@ final class MessageListViewImpl: RTCBaseView {
 
     private func handleSingleMessageDelete(_ message: MessageInfo) {
         guard viewModel.config._isSupportDelete, messages.contains(where: { $0.msgID == message.msgID }) else { return }
-        let alert = UIAlertController(
-            title: LocalizedChatString("ConfirmDeleteMessage"),
-            message: nil,
-            preferredStyle: .alert
+        WindowAlertManager.shared.showAlert(
+            message: LocalizedChatString("ConfirmDeleteMessage"),
+            cancelText: LocalizedChatString("Cancel"),
+            confirmText: LocalizedChatString("Confirm"),
+            isDestructive: true,
+            onConfirm: { [weak self] in
+                self?.viewModel.deleteMessages([message])
+            }
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Confirm"), style: .destructive) { [weak self] _ in
-            self?.viewModel.deleteMessages([message])
-        })
-        findViewController()?.present(alert, animated: true)
     }
 
     private func handleMultiSelectDelete() {
         guard viewModel.config._isSupportDelete else { return }
         let selected = viewModel.getSelectedMessages()
         guard !selected.isEmpty else { return }
-        let alert = UIAlertController(
-            title: LocalizedChatString("ConfirmDeleteMessage"),
-            message: nil,
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Confirm"), style: .destructive) { [weak self] _ in
-            self?.viewModel.deleteMessages(selected) {
-                self?.viewModel.exitMultiSelectMode()
+        WindowAlertManager.shared.showAlert(
+            message: LocalizedChatString("ConfirmDeleteMessage"),
+            cancelText: LocalizedChatString("Cancel"),
+            confirmText: LocalizedChatString("Confirm"),
+            isDestructive: true,
+            onConfirm: { [weak self] in
+                self?.viewModel.deleteMessages(selected) {
+                    self?.viewModel.exitMultiSelectMode()
+                }
             }
-        })
-        findViewController()?.present(alert, animated: true)
+        )
     }
 
     private func handleMultiSelectForward(type: MessageForwardType) {
@@ -838,32 +1043,45 @@ final class MessageListViewImpl: RTCBaseView {
         deferredPrependMessages = nil
 
         isApplyingRowUpdates = true
-        applyRowUpdates(from: oldMessages, to: list, allowIncremental: !prepended)
-        tableView.layoutIfNeeded()
+        let updateOutcome = applyRowUpdates(from: oldMessages, to: list, allowIncremental: !prepended)
+        if updateOutcome == .layoutChanged {
+            tableView.layoutIfNeeded()
+        }
         isApplyingRowUpdates = false
+
+        completeInitialScrollAfterUserInteractionIfNeeded()
+        if updateOutcome != .layoutChanged, hasPerformedInitialScroll, !scrollToLatestAfterReload, !hasPendingJump {
+            if updateOutcome == .contentOnly {
+                updateFloatingEntryForScroll()
+            }
+            return
+        }
 
         if scrollToLatestAfterReload {
             scrollToLatestAfterReload = false
             scrollToBottom(animated: false)
             scheduleSettlePin()
+        } else if let locateMsgID = pendingInitialLocateMsgID {
+            if !isLoadingInitialLocation, !messages.contains(where: { $0.msgID == locateMsgID }) {
+                pendingInitialLocateMsgID = nil
+                pendingInitialScroll = true
+                performInitialScrollToBottomIfNeeded()
+                if window != nil {
+                    showQuoteToast(LocalizedChatString("ReplyMessageNotFoundOriginMessage"))
+                }
+            } else {
+                performInitialLocationIfNeeded()
+            }
         } else if hasPendingJump {
 
         } else if !userHasInteracted {
-
-            if let locateMsgID = pendingInitialLocateMsgID,
-               let locateIndex = messages.firstIndex(where: { $0.msgID == locateMsgID }),
-               tableView.bounds.height > 0 {
-                pendingInitialLocateMsgID = nil
-                hasPerformedInitialScroll = true
-                userHasInteracted = true
-                let indexPath = IndexPath(row: locateIndex, section: 0)
-                tableView.scrollToRow(at: indexPath, at: .middle, animated: false)
-                armPendingHighlight(locateMsgID)
-                performHighlightReload(msgID: locateMsgID, at: indexPath, delay: Self.highlightAnimationDelay)
-            } else if !messages.isEmpty {
+            if !messages.isEmpty {
                 if tableView.bounds.height > 0 {
-                    scrollToBottom(animated: false)
-                    scheduleSettlePin()
+                    let shouldAnimate = hasPerformedInitialScroll && latestMessageChanged && !oldMessages.isEmpty
+                    scrollToBottom(animated: shouldAnimate)
+                    if !shouldAnimate {
+                        scheduleSettlePin()
+                    }
                     hasPerformedInitialScroll = true
                 } else {
                     pendingInitialScroll = true
@@ -891,7 +1109,6 @@ final class MessageListViewImpl: RTCBaseView {
             if latestMessageChanged, isOwnLatestMessage || wasLatestCompletelyVisible || resumeFollow {
                 scrollToBottom(animated: true)
                 isGluedToBottom = true
-                scheduleSettlePin()
             } else if !latestMessageChanged {
                 if let latestMessage = list.last, isStreamingMessage(latestMessage) {
                     if streamFollowSuppressedMsgID == nil {
@@ -906,13 +1123,11 @@ final class MessageListViewImpl: RTCBaseView {
                 }
             }
         }
-        isLoadingOlder = false
-        isLoadingNewer = false
-
         performPendingQuoteScrollIfNeeded()
         performPendingFloatingScrollIfNeeded()
         performPendingMentionScrollIfNeeded()
         updateFloatingEntryForScroll()
+        reconcileMultiSelectStateIfNeeded()
         DispatchQueue.main.async { [weak self] in
             self?.syncVisibleMessageReadReceipts()
         }
@@ -976,9 +1191,41 @@ final class MessageListViewImpl: RTCBaseView {
         }
     }
 
-    private func applyRowUpdates(from oldMessages: [MessageInfo], to newMessages: [MessageInfo], allowIncremental: Bool) {
+    private func messageFingerprint(_ message: MessageInfo) -> String {
+        [
+            message.msgID,
+            String(message.status.rawValue),
+            String(describing: message.timestamp),
+            String(describing: message.sequence),
+            String(reflecting: message.from),
+            message.to,
+            String(message.isSentBySelf),
+            String(message.messageType.rawValue),
+            String(reflecting: message.messagePayload),
+            String(message.uploadMediaProgress),
+            String(message.downloadMediaProgress),
+            String(reflecting: message.atUserList),
+            String(reflecting: message.quoteInfo),
+            String(message.isPinned),
+            String(message.needReadReceipt),
+            String(reflecting: message.readReceiptInfo),
+            String(message.isExtensionEnabled),
+            String(reflecting: message.extensionList),
+            String(reflecting: message.reactionList),
+            String(reflecting: message.revokerInfo),
+            String(describing: message.revokeReason)
+        ].joined(separator: "\u{1F}")
+    }
+
+    private enum RowUpdateOutcome {
+        case unchanged
+        case contentOnly
+        case layoutChanged
+    }
+
+    private func applyRowUpdates(from oldMessages: [MessageInfo], to newMessages: [MessageInfo], allowIncremental: Bool) -> RowUpdateOutcome {
         let newFingerprints = Dictionary(
-            newMessages.map { ($0.msgID, String(reflecting: $0)) },
+            newMessages.map { ($0.msgID, messageFingerprint($0)) },
             uniquingKeysWith: { first, _ in first }
         )
         let oldFingerprints = messageFingerprints
@@ -994,14 +1241,38 @@ final class MessageListViewImpl: RTCBaseView {
               ) else {
             messages = newMessages
             tableView.reloadData()
-            return
+            return .layoutChanged
         }
         guard !plan.isEmpty else {
             messages = newMessages
-            return
+            return .unchanged
         }
+        for indexPath in plan.deletes where indexPath.row < oldMessages.count {
+            rowHeightCache.removeValue(forKey: oldMessages[indexPath.row].msgID)
+        }
+        for indexPath in plan.reloads where indexPath.row < oldMessages.count {
+            rowHeightCache.removeValue(forKey: oldMessages[indexPath.row].msgID)
+        }
+        if hasPerformedInitialScroll,
+           plan.deletes.isEmpty,
+           !plan.inserts.isEmpty,
+           plan.inserts.count <= Self.maxAnimatedInsertBatchCount {
+            let tailStart = newMessages.count - plan.inserts.count
+            if plan.inserts.allSatisfy({ $0.row >= tailStart && $0.row < newMessages.count }) {
+                let insertedIDs = plan.inserts.map { newMessages[$0.row].msgID }.filter { !$0.isEmpty }
+                pendingAnimatedInsertMsgIDs.formUnion(insertedIDs)
+                if !insertedIDs.isEmpty {
+                    let cleanupIDs = Set(insertedIDs)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Self.scrollAnimationFallbackDelay) { [weak self] in
+                        self?.pendingAnimatedInsertMsgIDs.subtract(cleanupIDs)
+                    }
+                }
+            }
+        }
+        let hasStructuralChange = !plan.deletes.isEmpty || !plan.inserts.isEmpty || !plan.reloads.isEmpty
+        var didChangeLayout = hasStructuralChange
         UIView.performWithoutAnimation {
-            if plan.deletes.isEmpty, plan.inserts.isEmpty, plan.reloads.isEmpty {
+            if !hasStructuralChange {
                 messages = newMessages
             } else {
                 tableView.performBatchUpdates {
@@ -1013,17 +1284,47 @@ final class MessageListViewImpl: RTCBaseView {
             }
             guard !plan.reconfigures.isEmpty else { return }
             var staleRows: [IndexPath] = []
+            var needsHeightUpdate = false
+            let fitTargetSize = CGSize(width: tableView.bounds.width, height: UIView.layoutFittingCompressedSize.height)
             for item in plan.reconfigures {
                 if tableView.indexPath(for: item.cell)?.row == item.newRow {
+                    let previousHeight = item.cell.contentView.bounds.height > 0 ? item.cell.contentView.bounds.height : item.cell.bounds.height
                     configureDisplayedCell(item.cell, at: item.newRow)
+                    if fitTargetSize.width > 0 {
+                        let fittedHeight = item.cell.contentView.systemLayoutSizeFitting(
+                            fitTargetSize,
+                            withHorizontalFittingPriority: .required,
+                            verticalFittingPriority: .fittingSizeLevel
+                        ).height
+                        if abs(fittedHeight - previousHeight) > Self.glueOffsetTolerance {
+                            needsHeightUpdate = true
+                            if item.newRow < newMessages.count {
+                                rowHeightCache[newMessages[item.newRow].msgID] = fittedHeight
+                            }
+                        }
+                    } else {
+                        needsHeightUpdate = true
+                        if item.newRow < newMessages.count {
+                            rowHeightCache.removeValue(forKey: newMessages[item.newRow].msgID)
+                        }
+                    }
                 } else {
                     staleRows.append(IndexPath(row: item.newRow, section: 0))
+                    if item.newRow < newMessages.count {
+                        rowHeightCache.removeValue(forKey: newMessages[item.newRow].msgID)
+                    }
                 }
             }
-            tableView.performBatchUpdates {
-                tableView.reloadRows(at: staleRows, with: .none)
+            if !staleRows.isEmpty || needsHeightUpdate {
+                didChangeLayout = true
+                tableView.performBatchUpdates {
+                    if !staleRows.isEmpty {
+                        tableView.reloadRows(at: staleRows, with: .none)
+                    }
+                }
             }
         }
+        return didChangeLayout ? .layoutChanged : .contentOnly
     }
 
     private func makeRowUpdatePlan(old: [MessageInfo],
@@ -1113,46 +1414,136 @@ final class MessageListViewImpl: RTCBaseView {
         tableView.setContentOffset(offset, animated: false)
     }
 
+    private func distanceFromBottom() -> CGFloat {
+        let minOffset = -tableView.adjustedContentInset.top
+        let maxOffset = max(minOffset, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
+        return maxOffset - tableView.contentOffset.y
+    }
+
     private func isNearBottom() -> Bool {
-        let distanceFromBottom = tableView.contentSize.height - (tableView.contentOffset.y + tableView.bounds.height)
-        return distanceFromBottom <= Self.nearBottomThreshold
+        distanceFromBottom() <= Self.nearBottomThreshold
+    }
+
+    private func recordVisibleRowHeights() {
+        for cell in tableView.visibleCells {
+            guard let indexPath = tableView.indexPath(for: cell),
+                  indexPath.row < messages.count else { continue }
+            let msgID = messages[indexPath.row].msgID
+            let height = cell.bounds.height
+            if !msgID.isEmpty, height > 0 {
+                rowHeightCache[msgID] = height
+            }
+        }
+    }
+
+    private func animatePendingVisibleIncomingCells() {
+        guard !pendingAnimatedInsertMsgIDs.isEmpty else { return }
+        for cell in tableView.visibleCells {
+            guard let indexPath = tableView.indexPath(for: cell),
+                  indexPath.row < messages.count else { continue }
+            let msgID = messages[indexPath.row].msgID
+            if !msgID.isEmpty, pendingAnimatedInsertMsgIDs.remove(msgID) != nil {
+                animateIncomingCell(cell)
+            }
+        }
     }
 
     private func scrollToBottom(animated: Bool) {
         guard !messages.isEmpty else { return }
         let lastIndex = IndexPath(row: messages.count - 1, section: 0)
+        if animated, tableView.window != nil {
+            let startOffset = tableView.contentOffset
+            let lastMsgID = messages[lastIndex.row].msgID
+            let shouldMeasure = rowHeightCache[lastMsgID] == nil || !isRowFullyVisible(lastIndex.row)
+            let finalMaxOffset: CGFloat
+            if shouldMeasure {
+                let previousProgrammaticPin = isProgrammaticPin
+                isProgrammaticPin = true
+                isMeasuringLayout = true
+                var measuredFinalOffset = startOffset.y
+                UIView.performWithoutAnimation {
+                    tableView.scrollToRow(at: lastIndex, at: .bottom, animated: false)
+                    tableView.layoutIfNeeded()
+                    recordVisibleRowHeights()
+                    let minOffset = -tableView.adjustedContentInset.top
+                    let measuredMax = max(minOffset, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
+                    if abs(measuredMax - tableView.contentOffset.y) > Self.glueOffsetTolerance {
+                        tableView.setContentOffset(CGPoint(x: 0, y: measuredMax), animated: false)
+                        tableView.layoutIfNeeded()
+                        recordVisibleRowHeights()
+                    }
+                    measuredFinalOffset = max(minOffset, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
+                    tableView.setContentOffset(startOffset, animated: false)
+                }
+                isMeasuringLayout = false
+                isProgrammaticPin = previousProgrammaticPin
+                finalMaxOffset = measuredFinalOffset
+            } else {
+                tableView.layoutIfNeeded()
+                let minOffset = -tableView.adjustedContentInset.top
+                finalMaxOffset = max(minOffset, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
+            }
+            isGluedToBottom = true
+            animatePendingVisibleIncomingCells()
+            guard abs(finalMaxOffset - startOffset.y) > Self.glueOffsetTolerance else {
+                isAnimatingScrollToBottom = false
+                return
+            }
+            scrollAnimationGeneration += 1
+            let generation = scrollAnimationGeneration
+            isAnimatingScrollToBottom = true
+            let previousProgrammaticPin = isProgrammaticPin
+            isProgrammaticPin = true
+            tableView.setContentOffset(CGPoint(x: 0, y: finalMaxOffset), animated: true)
+            isProgrammaticPin = previousProgrammaticPin
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.scrollAnimationFallbackDelay) { [weak self] in
+                guard let self, self.scrollAnimationGeneration == generation, self.isAnimatingScrollToBottom else { return }
+                self.isAnimatingScrollToBottom = false
+                self.pinToBottomIfFollowing()
+            }
+            return
+        }
+        scrollAnimationGeneration += 1
+        isAnimatingScrollToBottom = false
+        let previousProgrammaticPin = isProgrammaticPin
         isProgrammaticPin = true
-        tableView.scrollToRow(at: lastIndex, at: .bottom, animated: false)
-        // scrollToRow 依赖自动估算行高，长 Markdown 行在首次布局前高度未解析，
-        // 落点可能偏离真实底部；强制布局后按 contentSize 精确吸附到底。
+        defer { isProgrammaticPin = previousProgrammaticPin }
+        if !isRowVisible(lastIndex.row) {
+            tableView.scrollToRow(at: lastIndex, at: .bottom, animated: false)
+        }
         tableView.layoutIfNeeded()
+        recordVisibleRowHeights()
         let minOffset = -tableView.adjustedContentInset.top
         let maxOffset = max(minOffset, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
-        tableView.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: false)
-        isProgrammaticPin = false
-        // 语义上「滚到底」就是恢复跟随，避免 didScroll 用未解析的估算高度误判脱胶。
+        if abs(maxOffset - tableView.contentOffset.y) > Self.glueOffsetTolerance {
+            tableView.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: false)
+        }
         isGluedToBottom = true
     }
 
     private func handleContentLayout() {
+        reconcileMultiSelectStateIfNeeded()
         let contentHeight = tableView.contentSize.height
         let previousHeight = lastKnownContentHeight
         lastKnownContentHeight = contentHeight
+        guard !isApplyingRowUpdates, !isProgrammaticPin, !isAnimatingScrollToBottom else { return }
         guard contentHeight > previousHeight, previousHeight > 0 else { return }
         pinToBottomIfFollowing()
     }
 
     private func pinToBottomIfFollowing() {
         guard hasPerformedInitialScroll, !messages.isEmpty else { return }
+        guard !isApplyingRowUpdates, !isProgrammaticPin, !isAnimatingScrollToBottom else { return }
         guard isGluedToBottom, streamFollowSuppressedMsgID == nil else { return }
         guard !isUserScrollSession, !tableView.isDragging, !tableView.isDecelerating else { return }
+        let previousProgrammaticPin = isProgrammaticPin
+        isProgrammaticPin = true
+        defer { isProgrammaticPin = previousProgrammaticPin }
         tableView.layoutIfNeeded()
         let minOffset = -tableView.adjustedContentInset.top
         let maxOffset = max(minOffset, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
         guard abs(maxOffset - tableView.contentOffset.y) > Self.glueOffsetTolerance else { return }
-        isProgrammaticPin = true
         tableView.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: false)
-        isProgrammaticPin = false
     }
 
     private func scheduleSettlePin() {
@@ -1173,22 +1564,54 @@ final class MessageListViewImpl: RTCBaseView {
         let newHeight = tableView.bounds.height
         let oldHeight = lastTableBoundsHeight
         lastTableBoundsHeight = newHeight
+        let newWidth = tableView.bounds.width
+        if lastTableBoundsWidth > 0, abs(newWidth - lastTableBoundsWidth) > Self.glueOffsetTolerance {
+            rowHeightCache.removeAll()
+        }
+        lastTableBoundsWidth = newWidth
         guard oldHeight > 0, newHeight > 0, newHeight != oldHeight, !messages.isEmpty else { return }
-        let wasAtBottom = tableView.contentOffset.y + oldHeight >= tableView.contentSize.height - Self.nearBottomThreshold
-        guard wasAtBottom else { return }
-        let delta = newHeight - oldHeight
         let minOffset = -tableView.adjustedContentInset.top
         let maxOffset = max(minOffset, tableView.contentSize.height - newHeight + tableView.adjustedContentInset.bottom)
-        let glued = min(max(tableView.contentOffset.y - delta, minOffset), maxOffset)
-        if abs(glued - tableView.contentOffset.y) > Self.glueOffsetTolerance {
+        let shouldFollow = hasPerformedInitialScroll && isGluedToBottom
+            && streamFollowSuppressedMsgID == nil && !isUserScrollSession
+            && !tableView.isDragging && !tableView.isDecelerating
+        let targetY: CGFloat
+        if shouldFollow {
+            targetY = maxOffset
+        } else {
+            let delta = newHeight - oldHeight
+            guard delta < 0 else { return }
+            let oldMaxOffset = max(minOffset, tableView.contentSize.height - oldHeight + tableView.adjustedContentInset.bottom)
+            guard oldMaxOffset - tableView.contentOffset.y <= Self.nearBottomThreshold else { return }
+            targetY = min(max(tableView.contentOffset.y - delta, minOffset), maxOffset)
+        }
+        if abs(targetY - tableView.contentOffset.y) > Self.glueOffsetTolerance {
+            let previousProgrammaticPin = isProgrammaticPin
             isProgrammaticPin = true
-            tableView.setContentOffset(CGPoint(x: 0, y: glued), animated: false)
-            isProgrammaticPin = false
+            defer { isProgrammaticPin = previousProgrammaticPin }
+            tableView.setContentOffset(CGPoint(x: 0, y: targetY), animated: false)
         }
     }
 
+    private func performInitialLocationIfNeeded() {
+        guard !isLoadingInitialLocation, let msgID = pendingInitialLocateMsgID,
+              !isApplyingRowUpdates, tableView.bounds.height > 0,
+              let index = messages.firstIndex(where: { $0.msgID == msgID }) else { return }
+        pendingInitialLocateMsgID = nil
+        scrollAndHighlight(msgID: msgID, at: index)
+        updateFloatingEntryForScroll()
+    }
+
+    private func completeInitialScrollAfterUserInteractionIfNeeded() {
+        guard userHasInteracted, !hasPerformedInitialScroll, pendingInitialLocateMsgID == nil,
+              !isApplyingRowUpdates, !messages.isEmpty, tableView.bounds.height > 0 else { return }
+        hasPerformedInitialScroll = true
+        pendingInitialScroll = false
+        isGluedToBottom = isNearBottom()
+    }
+
     private func performInitialScrollToBottomIfNeeded() {
-        guard pendingInitialScroll, !hasPerformedInitialScroll,
+        guard pendingInitialLocateMsgID == nil, pendingInitialScroll, !hasPerformedInitialScroll,
               !messages.isEmpty, tableView.bounds.height > 0 else { return }
         scrollToBottom(animated: false)
         hasPerformedInitialScroll = true
@@ -1281,8 +1704,14 @@ final class MessageListViewImpl: RTCBaseView {
         for (ra, rb) in zip(a, b) {
             if ra.reactionID != rb.reactionID
                 || ra.totalUserCount != rb.totalUserCount
-                || ra.reactedByMyself != rb.reactedByMyself {
+                || ra.reactedByMyself != rb.reactedByMyself
+                || ra.partialUserList.count != rb.partialUserList.count {
                 return false
+            }
+            for (ua, ub) in zip(ra.partialUserList, rb.partialUserList) {
+                if ua.userID != ub.userID || ua.nickname != ub.nickname {
+                    return false
+                }
             }
         }
         return true
@@ -1293,6 +1722,9 @@ final class MessageListViewImpl: RTCBaseView {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
 
+            for msgID in msgIDs {
+                self.rowHeightCache.removeValue(forKey: msgID)
+            }
             let wasNearBottom = self.isNearBottom()
 
             var newlyShownReactionBars: [MessageReactionBarView] = []
@@ -1346,6 +1778,7 @@ final class MessageListViewImpl: RTCBaseView {
                 guard tapped.status != .violation else { return }
                 self?.openMergedDetail(tapped)
             },
+            conversationID: viewModel.conversationID,
             audioPlaybackScope: audioPlaybackScope
         )
     }
@@ -1356,21 +1789,16 @@ final class MessageListViewImpl: RTCBaseView {
     }
 
     private func presentImageViewer(for message: MessageInfo) {
-        let provider = ImageViewerDataProvider(conversationID: viewModel.conversationID, currentMessage: message)
+        let provider = ImageViewerDataProvider(
+            conversationID: viewModel.conversationID,
+            currentMessage: messages.first { $0.msgID == message.msgID } ?? message,
+            liveMessagesPublisher: viewModel.$messageList.eraseToAnyPublisher()
+        )
         provider.loadInitial { [weak self] elements, index in
             guard let self = self, !elements.isEmpty else { return }
             let viewer = ImageViewerController(elements: elements, initialIndex: index, provider: provider)
             self.findViewController()?.present(viewer, animated: true)
         }
-    }
-
-    private func presentReactionDetail(for message: MessageInfo) {
-        guard !message.reactionList.isEmpty else { return }
-        let detail = ReactionDetailViewController(
-            message: message,
-            currentUserID: viewModel.currentUserID
-        )
-        findViewController()?.present(detail, animated: true)
     }
 
     private func presentReadReceiptDetail(message: MessageInfo) {
@@ -1483,11 +1911,19 @@ final class MessageListViewImpl: RTCBaseView {
         return callModel.isExcludeFromHistory
     }
 
+    private var occludedBottomHeight: CGFloat {
+        externalBottomInset + multiSelectBottomInset
+    }
+
+    private func visibleTableViewportHeight() -> CGFloat {
+        max(tableView.bounds.height - occludedBottomHeight, 0)
+    }
+
     private func updateFloatingEntryForScroll() {
         floatingEntryController.onMentionTargetVisibilityChanged(currentMentionTargetVisibility())
         floatingEntryController.onScroll(
             distanceFromLatest: distanceFromLatestMessage(),
-            viewportHeight: tableView.bounds.height,
+            viewportHeight: visibleTableViewportHeight(),
             isLatestCompletelyVisible: isLatestMessageCompletelyVisible(),
             isReturnMessageCompletelyVisible: isBackToQuoteReturnMessageCompletelyVisible()
         )
@@ -1505,12 +1941,14 @@ final class MessageListViewImpl: RTCBaseView {
 
     private func distanceFromLatestMessage() -> CGFloat {
         if isLatestMessageCompletelyVisible() { return 0 }
-        return max(tableView.contentSize.height - (tableView.contentOffset.y + tableView.bounds.height), 0)
+        let visibleBottomY = tableView.contentOffset.y + tableView.bounds.height - occludedBottomHeight
+        return max(tableView.contentSize.height - visibleBottomY, 0)
     }
 
     private func isLatestMessageCompletelyVisible() -> Bool {
         guard !messages.isEmpty else { return true }
-        let distanceFromBottom = tableView.contentSize.height - (tableView.contentOffset.y + tableView.bounds.height)
+        let visibleBottomY = tableView.contentOffset.y + tableView.bounds.height - occludedBottomHeight
+        let distanceFromBottom = tableView.contentSize.height - visibleBottomY
         return distanceFromBottom <= Self.latestFullyVisibleThreshold
     }
 
@@ -1544,7 +1982,7 @@ final class MessageListViewImpl: RTCBaseView {
         guard let visible = tableView.indexPathsForVisibleRows, visible.contains(indexPath) else { return false }
         let rect = tableView.rectForRow(at: indexPath)
         let viewport = CGRect(x: 0, y: tableView.contentOffset.y,
-                              width: tableView.bounds.width, height: tableView.bounds.height)
+                              width: tableView.bounds.width, height: visibleTableViewportHeight())
         return viewport.contains(rect)
     }
 
@@ -1607,9 +2045,11 @@ final class MessageListViewImpl: RTCBaseView {
         pendingMentionSequence = target.sequence
         viewModel.loadOlderMessagesUntilSequence(target.sequence, maxLoadCount: Self.mentionLocateMaxLoadCount) { [weak self] in
             guard let self = self else { return }
-            if let sequence = self.pendingMentionSequence,
-               !self.messages.contains(where: { $0.sequence == sequence }) {
+            if let sequence = self.pendingMentionSequence {
                 self.pendingMentionSequence = nil
+                if let index = self.messages.firstIndex(where: { $0.sequence == sequence }) {
+                    self.scrollAndHighlight(msgID: self.messages[index].msgID, at: index)
+                }
             }
             self.updateFloatingEntryForScroll()
         }
@@ -1702,8 +2142,7 @@ final class MessageListViewImpl: RTCBaseView {
     private func finishJumpScrollIfNeeded(msgID: String) {
         isJumpScrolling = false
         // 跳转落点可能就在底部附近（如跳到最新消息）：按真实落点恢复跟随状态。
-        let distanceFromBottom = tableView.contentSize.height - (tableView.contentOffset.y + tableView.bounds.height)
-        isGluedToBottom = distanceFromBottom <= Self.nearBottomThreshold
+        isGluedToBottom = isNearBottom()
         guard let index = messages.firstIndex(where: { $0.msgID == msgID }), index < messages.count else {
             return
         }
@@ -1711,16 +2150,14 @@ final class MessageListViewImpl: RTCBaseView {
     }
 
     private func requestResend(_ message: MessageInfo) {
-        let alert = UIAlertController(
-            title: LocalizedChatString("TipsConfirmResendMessage"),
-            message: nil,
-            preferredStyle: .alert
+        WindowAlertManager.shared.showAlert(
+            message: LocalizedChatString("TipsConfirmResendMessage"),
+            cancelText: LocalizedChatString("Cancel"),
+            confirmText: LocalizedChatString("Confirm"),
+            onConfirm: { [weak self] in
+                self?.viewModel.resendMessage(message)
+            }
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Confirm"), style: .default) { [weak self] _ in
-            self?.viewModel.resendMessage(message)
-        })
-        findViewController()?.present(alert, animated: true)
     }
 
     private func postMentionNotification(for message: MessageInfo) {
@@ -1762,7 +2199,8 @@ final class MessageListViewImpl: RTCBaseView {
         MessageActionMenuController.shared.showAuxiliaryMenu(
             actions: actions,
             message: message,
-            anchorFrameInWindow: anchorFrame
+            anchorFrameInWindow: anchorFrame,
+            source: self
         )
     }
 
@@ -1931,7 +2369,13 @@ extension MessageListViewImpl: UITableViewDataSource {
             context: makeContext(for: message),
             isMultiSelectMode: viewModel.isMultiSelectMode,
             isSelected: viewModel.isSelected(message),
-            auxiliaryTextState: viewModel.auxiliaryTextState(for: message)
+            auxiliaryTextState: viewModel.auxiliaryTextState(for: message),
+            reactionUsersProvider: { [weak self] msg, reaction in
+                self?.viewModel.resolveReactionUsers(message: msg, reaction: reaction) ?? reaction.partialUserList
+            },
+            onReactionEmojiTap: { [weak self] msg, reaction in
+                self?.viewModel.toggleReaction(message: msg, reactionID: reaction.reactionID)
+            }
         )
         cell.onAvatarTap = { [weak self] tapped in self?.onUserClick?(tapped.from.userID) }
         cell.onAvatarLongPress = { [weak self] longPressed in self?.postMentionNotification(for: longPressed) }
@@ -1940,11 +2384,27 @@ extension MessageListViewImpl: UITableViewDataSource {
         cell.onBubbleLongPress = { [weak self] pressed, frameInWindow in
             self?.handleBubbleLongPress(pressed, bubbleFrameInWindow: frameInWindow)
         }
-        cell.onReactionBarTap = { [weak self] tapped in self?.presentReactionDetail(for: tapped) }
         cell.onAuxiliaryTextLongPress = { [weak self] msg, text, anchorFrame in
             self?.handleAuxiliaryTextLongPress(message: msg, text: text, anchorFrame: anchorFrame)
         }
         cell.onReadReceiptTap = { [weak self] tapped in self?.presentReadReceiptDetail(message: tapped) }
+    }
+}
+
+extension MessageListViewImpl: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let hitView = touch.view else { return true }
+        var view: UIView? = hitView
+        while let current = view, current !== tableView {
+            if current is UIControl {
+                return false
+            }
+            if let content = current as? MessageContentView, content.shouldIgnoreBlankAreaTap(on: hitView) {
+                return false
+            }
+            view = current.superview
+        }
+        return true
     }
 }
 
@@ -1958,25 +2418,36 @@ extension MessageListViewImpl: UITableViewDelegate {
         viewModel.toggleSelection(messages[indexPath.row])
     }
 
+    func tableView(_ tableView: UITableView, estimatedHeightForRowAt indexPath: IndexPath) -> CGFloat {
+        guard indexPath.row < messages.count else { return Self.estimatedRowHeight }
+        return rowHeightCache[messages[indexPath.row].msgID] ?? Self.estimatedRowHeight
+    }
+
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         userHasInteracted = true
         isUserScrollSession = true
         pendingInitialScroll = false
+        isAnimatingScrollToBottom = false
+        scrollAnimationGeneration += 1
+        pendingAnimatedInsertMsgIDs.removeAll()
         if let lastMessage = messages.last, isStreamingMessage(lastMessage) {
             streamFollowSuppressedMsgID = lastMessage.msgID
         }
+        completeInitialScrollAfterUserInteractionIfNeeded()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard hasPerformedInitialScroll else { return }
 
-        let suppressPagination = isJumpScrolling || pendingScrollToQuoteInfo != nil || pendingFloatingScrollToMsgID != nil || pendingMentionSequence != nil
-        if scrollView.contentOffset.y <= Self.loadMoreThreshold,
-           viewModel.hasMoreOlderMessage, !isLoadingOlder, !suppressPagination {
+        let suppressPagination = isJumpScrolling || isProgrammaticPin || isApplyingRowUpdates || isAnimatingScrollToBottom || pendingScrollToQuoteInfo != nil || pendingFloatingScrollToMsgID != nil || pendingMentionSequence != nil
+        if scrollView.contentOffset.y + scrollView.adjustedContentInset.top <= Self.loadMoreThreshold,
+           viewModel.hasMoreOlderMessage, !isLoadingOlder, deferredPrependMessages == nil, !suppressPagination {
             isLoadingOlder = true
-            viewModel.loadOlderMessages()
+            viewModel.loadOlderMessages { [weak self] in
+                DispatchQueue.main.async { self?.isLoadingOlder = false }
+            }
         }
-        let distanceFromBottom = scrollView.contentSize.height - (scrollView.contentOffset.y + scrollView.bounds.height)
+        let distanceFromBottom = self.distanceFromBottom()
         // 跟随状态只响应用户滚动：reloadData 行高重估、程序滚动、contentSize 变化引发的
         // 瞬态偏移不应打断贴底跟随，否则长消息渲染过程中会偶发停在半屏。
         if !isProgrammaticPin, scrollView.isTracking || scrollView.isDecelerating {
@@ -1988,12 +2459,18 @@ extension MessageListViewImpl: UITableViewDelegate {
         if distanceFromBottom <= Self.loadMoreThreshold,
            viewModel.hasMoreNewerMessage, !isLoadingNewer, !suppressPagination {
             isLoadingNewer = true
-            viewModel.loadNewerMessages()
+            viewModel.loadNewerMessages { [weak self] in
+                DispatchQueue.main.async { self?.isLoadingNewer = false }
+            }
         }
         updateFloatingEntryForScroll()
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        if isAnimatingScrollToBottom {
+            isAnimatingScrollToBottom = false
+            pinToBottomIfFollowing()
+        }
         guard isJumpScrolling, let msgID = pendingHighlightMsgID, !msgID.isEmpty else { return }
         finishJumpScrollIfNeeded(msgID: msgID)
     }
@@ -2018,12 +2495,57 @@ extension MessageListViewImpl: UITableViewDelegate {
     }
 
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        guard let msgID = pendingHighlightMsgID,
+        if indexPath.row < messages.count {
+            let msgID = messages[indexPath.row].msgID
+            let height = cell.bounds.height
+            if !msgID.isEmpty, height > 0 {
+                rowHeightCache[msgID] = height
+            }
+            if !isMeasuringLayout {
+                if !msgID.isEmpty, pendingAnimatedInsertMsgIDs.remove(msgID) != nil {
+                    animateIncomingCell(cell)
+                } else if cell.alpha != 1 {
+                    cell.alpha = 1
+                }
+            }
+        }
+        guard !isMeasuringLayout,
+              let msgID = pendingHighlightMsgID,
               indexPath.row < messages.count,
               messages[indexPath.row].msgID == msgID,
               let messageCell = cell as? MessageBaseCell else { return }
         pendingHighlightPlayed = true
         messageCell.playHighlightAnimation()
+    }
+
+    private func animateIncomingCell(_ cell: UITableViewCell) {
+        cell.layer.removeAllAnimations()
+        cell.alpha = 0
+        let runAnimation = { [weak cell] in
+            guard let cell else { return }
+            UIView.animate(
+                withDuration: Self.incomingCellAnimationDuration,
+                delay: 0,
+                options: [.curveEaseOut, .allowUserInteraction],
+                animations: {
+                    cell.alpha = 1
+                }
+            )
+        }
+        if UIView.areAnimationsEnabled {
+            runAnimation()
+        } else {
+            DispatchQueue.main.async(execute: runAnimation)
+        }
+    }
+
+    func tableView(_ tableView: UITableView, didEndDisplaying cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        guard indexPath.row < messages.count else { return }
+        let msgID = messages[indexPath.row].msgID
+        let height = cell.bounds.height
+        if !msgID.isEmpty, height > 0 {
+            rowHeightCache[msgID] = height
+        }
     }
 }
 

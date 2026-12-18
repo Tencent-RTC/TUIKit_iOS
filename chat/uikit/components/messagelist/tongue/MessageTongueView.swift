@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import UIKit
 import SnapKit
@@ -5,14 +6,14 @@ import SnapKit
 final class MessageTongueView: UIControl {
     private enum Style {
         static let minWidth: CGFloat = 94
-        static let height: CGFloat = 35
-        static let cornerRadius: CGFloat = 7
+        static let height: CGFloat = 36
+        static let cornerRadius: CGFloat = 18
         static let horizontalPadding: CGFloat = 10
         static let iconWidth: CGFloat = 12
         static let iconHeight: CGFloat = 11
         static let iconTextSpacing: CGFloat = 6
         static let shadowOpacity: Float = 0.12
-        static let shadowRadius: CGFloat = 6
+        static let shadowRadius: CGFloat = 4
         static let shadowOffset = CGSize(width: 0, height: 2)
         static let iconViewportWidth: CGFloat = 24
         static let iconViewportHeight: CGFloat = 22
@@ -24,15 +25,40 @@ final class MessageTongueView: UIControl {
 
     private let stack = UIStackView()
 
+    private var themeCancellable: AnyCancellable?
+
     // MARK: - Init
 
     init() {
         super.init(frame: .zero)
         buildUI()
+        applyTheme()
+        observeThemeChanges()
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            applyTheme()
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if !bounds.isEmpty {
+            layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: Style.cornerRadius).cgPath
+        }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.hasDifferentColorAppearance(comparedTo: traitCollection) == true {
+            applyTheme()
+        }
     }
 
     // MARK: - Configure
@@ -45,8 +71,6 @@ final class MessageTongueView: UIControl {
     }
 
     private func buildUI() {
-        let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.floatingColorDefault
         layer.cornerRadius = Style.cornerRadius
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = Style.shadowOpacity
@@ -54,11 +78,9 @@ final class MessageTongueView: UIControl {
         layer.shadowOffset = Style.shadowOffset
 
         iconView.image = Self.makeDoubleArrowImage()
-        iconView.tintColor = colors.textColorLink
         iconView.contentMode = .scaleAspectFit
 
         textLabel.font = FontScheme.caption2Regular
-        textLabel.textColor = colors.textColorLink
         textLabel.textAlignment = .center
 
         stack.axis = .horizontal
@@ -82,6 +104,22 @@ final class MessageTongueView: UIControl {
             make.height.equalTo(Style.height)
             make.width.greaterThanOrEqualTo(Style.minWidth)
         }
+    }
+
+    private func applyTheme() {
+        let colors = TUIChatKitTheme.colors
+        let contentColor = colors.buttonColorPrimaryDefault.resolvedColor(with: traitCollection)
+        backgroundColor = colors.bgColorBubbleReciprocal.resolvedColor(with: traitCollection)
+        iconView.tintColor = contentColor
+        textLabel.textColor = contentColor
+    }
+
+    private func observeThemeChanges() {
+        themeCancellable = ThemeState.shared.$currentTheme
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.applyTheme()
+            }
     }
 
     private static func makeDoubleArrowImage() -> UIImage {

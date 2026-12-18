@@ -20,13 +20,19 @@ internal final class AICallViewControllerImpl: NSObject {
 
     private static let orbSizeFull: CGFloat = 280
     private static let orbSizeCompact: CGFloat = 72
-    private static let orbCompactContainerHeight: CGFloat = 104
+    private static let orbCompactContainerHeight: CGFloat = 72
     private static let topBarHeight: CGFloat = 56
-    private static let buttonSize: CGFloat = 56
+    private static let buttonSize: CGFloat = 68
     private static let buttonSpacing: CGFloat = 16
+    // 07-03: translucent white action circles (15%), muted state brightens to 35%.
+    private static let actionFillAlpha: CGFloat = 0.15
+    private static let mutedFillAlpha: CGFloat = 0.35
 
     private let robotUserID: String
     private let config: AICallConfig
+    private let uiOptions: AICallUiOptions
+    private var decorations: AICallDecorations?
+    private var didEndCall = false
 
     private let topBar = UIView()
     private let modePillLabel = UILabel()
@@ -54,9 +60,10 @@ internal final class AICallViewControllerImpl: NSObject {
     private var isMuted = false
     private var listeningFailed = false
 
-    internal init(robotUserID: String, config: AICallConfig) {
+    internal init(robotUserID: String, config: AICallConfig, uiOptions: AICallUiOptions) {
         self.robotUserID = robotUserID
         self.config = config
+        self.uiOptions = uiOptions
         super.init()
     }
 
@@ -68,29 +75,40 @@ internal final class AICallViewControllerImpl: NSObject {
     internal func viewDidLoad() {
         setupViews()
         activateConstraints()
+        orbView.auroraStyle = uiOptions.auroraStyle
+        decorations = AICallDecorations(options: uiOptions, root: view, topBar: topBar, pill: modePillLabel,
+                                        status: statusLabel, buttons: buttonRow, disclaimer: disclaimerLabel) { [weak self] in
+            self?.controller?.debugSnapshot() ?? ""
+        }
         renderState(.idle)
         observeNotifications()
         UIApplication.shared.isIdleTimerDisabled = true
         ensureMicrophonePermission()
     }
 
+    internal func viewWillAppear() { orbView.animationEnabled = true }
+
     internal func viewDidDisappear(_ animated: Bool) {
-        if isBeingDismissed {
+        orbView.animationEnabled = false
+        if isBeingDismissed, !didEndCall {
+            didEndCall = true
             UIApplication.shared.isIdleTimerDisabled = false
+            decorations?.stop()
             controller?.release()
             controller = nil
+            owner?.onCallEnded?()
         }
     }
 
     private func setupViews() {
         view.backgroundColor = UIColor(red: 0x12 / 255.0, green: 0x14 / 255.0, blue: 0x17 / 255.0, alpha: 1)
 
-        modePillLabel.text = LocalizedChatString("DemoAICallModeFree")
-        modePillLabel.font = .systemFont(ofSize: 14)
-        modePillLabel.textColor = .white
+        modePillLabel.text = LocalizedChatString("AICallModeFree")
+        modePillLabel.font = FontScheme.fontCaption
+        modePillLabel.textColor = TUIChatKitTheme.colors.textColorButton.withAlphaComponent(0.6)
         modePillLabel.textAlignment = .center
         modePillLabel.backgroundColor = UIColor.white.withAlphaComponent(0.1)
-        modePillLabel.layer.cornerRadius = 16
+        modePillLabel.layer.cornerRadius = CGFloat(RadiusScheme.alertRadius)
         modePillLabel.clipsToBounds = true
         topBar.addSubview(modePillLabel)
 
@@ -102,7 +120,7 @@ internal final class AICallViewControllerImpl: NSObject {
 
         orbContainer.addSubview(orbView)
 
-        statusLabel.font = .systemFont(ofSize: 14)
+        statusLabel.font = FontScheme.fontSubBody
         statusLabel.textColor = UIColor(red: 0xB8 / 255.0, green: 0xBD / 255.0, blue: 0xC4 / 255.0, alpha: 1)
         statusLabel.textAlignment = .center
 
@@ -113,18 +131,21 @@ internal final class AICallViewControllerImpl: NSObject {
         buttonRow.addArrangedSubview(subtitleButton)
         buttonRow.addArrangedSubview(hangupButton)
 
-        configureCircleButton(micButton, icon: "mic.fill", background: UIColor.white.withAlphaComponent(0.12))
-        configureCircleButton(subtitleButton, icon: "captions.bubble.fill", background: UIColor.white.withAlphaComponent(0.12))
-        configureCircleButton(hangupButton, icon: "phone.down.fill", background: .systemRed)
+        let colors = TUIChatKitTheme.colors
+        let actionFill = colors.textColorButton.withAlphaComponent(Self.actionFillAlpha)
+        configureCircleButton(micButton, image: AtomicXChatResources.image(named: "ai_call_mute"), background: actionFill)
+        configureCircleButton(subtitleButton, image: Self.symbol("captions.bubble.fill"), background: actionFill)
+        configureCircleButton(hangupButton, image: AtomicXChatResources.image(named: "ai_call_hangup"),
+                              background: colors.buttonColorHangupDefault)
         micButton.addTarget(self, action: #selector(handleMicTapped), for: .touchUpInside)
         subtitleButton.addTarget(self, action: #selector(handleSubtitleTapped), for: .touchUpInside)
         hangupButton.addTarget(self, action: #selector(handleHangupTapped), for: .touchUpInside)
         micButton.accessibilityLabel = "mic"
         subtitleButton.accessibilityLabel = "subtitle"
-        hangupButton.accessibilityLabel = LocalizedChatString("DemoAICallHangup")
+        hangupButton.accessibilityLabel = LocalizedChatString("AICallHangup")
 
-        disclaimerLabel.text = LocalizedChatString("DemoAICallDisclaimer")
-        disclaimerLabel.font = .systemFont(ofSize: 11)
+        disclaimerLabel.text = LocalizedChatString("AICallDisclaimer")
+        disclaimerLabel.font = FontScheme.fontTip
         disclaimerLabel.textColor = UIColor(red: 0x6E / 255.0, green: 0x74 / 255.0, blue: 0x7C / 255.0, alpha: 1)
         disclaimerLabel.textAlignment = .center
 
@@ -135,14 +156,15 @@ internal final class AICallViewControllerImpl: NSObject {
         view.addSubview(disclaimerLabel)
     }
 
-    private func configureCircleButton(_ button: UIButton, icon: String, background: UIColor) {
-        button.setImage(
-            UIImage(systemName: icon)?
-                .withConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .medium))
-                .withRenderingMode(.alwaysTemplate),
-            for: .normal
-        )
-        button.tintColor = .white
+    private static func symbol(_ name: String) -> UIImage? {
+        return UIImage(systemName: name)?
+            .withConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .medium))
+            .withRenderingMode(.alwaysTemplate)
+    }
+
+    private func configureCircleButton(_ button: UIButton, image: UIImage?, background: UIColor) {
+        button.setImage(image?.withRenderingMode(.alwaysTemplate), for: .normal)
+        button.tintColor = TUIChatKitTheme.colors.textColorButton
         button.backgroundColor = background
         button.layer.cornerRadius = Self.buttonSize / 2
         button.clipsToBounds = true
@@ -216,7 +238,7 @@ internal final class AICallViewControllerImpl: NSObject {
         case .granted:
             startController()
         case .denied:
-            WindowToastManager.shared.info(LocalizedChatString("DemoAICallPermissionDenied"))
+            WindowToastManager.shared.info(LocalizedChatString("AICallPermissionDenied"))
             dismiss(animated: true)
         default:
             AVAudioSession.sharedInstance().requestRecordPermission { [weak self] granted in
@@ -225,7 +247,7 @@ internal final class AICallViewControllerImpl: NSObject {
                     if granted {
                         self.startController()
                     } else {
-                        WindowToastManager.shared.info(LocalizedChatString("DemoAICallPermissionDenied"))
+                        WindowToastManager.shared.info(LocalizedChatString("AICallPermissionDenied"))
                         self.dismiss(animated: true)
                     }
                 }
@@ -241,6 +263,7 @@ internal final class AICallViewControllerImpl: NSObject {
             return
         }
         self.controller = controller
+        decorations?.startTimer()
     }
 
     @objc private func handleMicTapped() {
@@ -249,24 +272,15 @@ internal final class AICallViewControllerImpl: NSObject {
             return
         }
         isMuted = !isMuted
-        micButton.setImage(
-            UIImage(systemName: isMuted ? "mic.slash.fill" : "mic.fill")?
-                .withConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .medium))
-                .withRenderingMode(.alwaysTemplate),
-            for: .normal
-        )
+        micButton.backgroundColor = TUIChatKitTheme.colors.textColorButton
+            .withAlphaComponent(isMuted ? Self.mutedFillAlpha : Self.actionFillAlpha)
         controller?.setMuted(isMuted)
         renderState(currentState)
     }
 
     @objc private func handleSubtitleTapped() {
         subtitleVisible = !subtitleVisible
-        subtitleButton.setImage(
-            UIImage(systemName: subtitleVisible ? "captions.bubble.fill" : "captions.bubble")?
-                .withConfiguration(UIImage.SymbolConfiguration(pointSize: 20, weight: .medium))
-                .withRenderingMode(.alwaysTemplate),
-            for: .normal
-        )
+        subtitleButton.setImage(Self.symbol(subtitleVisible ? "captions.bubble.fill" : "captions.bubble"), for: .normal)
         applySubtitleVisibility()
     }
 
@@ -304,6 +318,7 @@ internal final class AICallViewControllerImpl: NSObject {
         let showPanel = shouldShowTranscriptPanel()
         if showPanel, transcriptView == nil {
             let transcriptView = AICallTranscriptView()
+            transcriptView.plainTranscript = uiOptions.plainTranscript
             transcriptContainer.addSubview(transcriptView)
             transcriptView.snp.makeConstraints { make in
                 make.edges.equalToSuperview()
@@ -338,24 +353,24 @@ internal final class AICallViewControllerImpl: NSObject {
 
     private func renderState(_ state: AICallState) {
         currentState = state
-        let showMuted = isMuted && (state == .listening || state == .idle)
         orbView.setState(isMuted ? .listening : state)
         let key: String
-        if showMuted {
-            key = "DemoAICallMuted"
+        if isMuted {
+            key = "AICallMuted"
         } else if listeningFailed {
-            key = "DemoAICallStartFailedRetry"
+            key = "AICallStartFailedRetry"
         } else {
             switch state {
             case .listening, .idle:
-                key = "DemoAICallListening"
+                key = "AICallListening"
             case .thinking:
-                key = "DemoAICallThinking"
+                key = "AICallThinking"
             case .speaking:
-                key = "DemoAICallSpeaking"
+                key = "AICallSpeaking"
             }
         }
         statusLabel.text = LocalizedChatString(key)
+        decorations?.update(muted: isMuted, failed: listeningFailed, entries: latestEntries)
     }
 }
 
@@ -371,6 +386,7 @@ extension AICallViewControllerImpl: AICallControllerDelegate {
         AICallLog("[AICallUI] transcript entries=\(entries.count) main=\(Thread.isMainThread) last=\"\(entries.last?.text.prefix(20) ?? "")\"")
         latestEntries = entries
         transcriptView?.submit(entries)
+        decorations?.update(muted: isMuted, failed: listeningFailed, entries: entries)
         applySubtitleVisibility()
     }
 
@@ -382,15 +398,18 @@ extension AICallViewControllerImpl: AICallControllerDelegate {
         let key: String
         switch error {
         case .audioUnavailable:
-            key = "DemoAICallAudioUnavailable"
+            key = "AICallAudioUnavailable"
         case .playbackUnavailable:
-            key = "DemoAICallPlaybackUnavailable"
+            key = "AICallPlaybackUnavailable"
         case .asrStartFailed:
-            key = "DemoAICallStartFailed"
+            key = "AICallStartFailed"
         case .sendFailed:
-            key = "DemoAICallSendFailed"
+            key = "AICallSendFailed"
         case .replyTimeout:
-            key = "DemoAICallReplyTimeout"
+            key = "AICallReplyTimeout"
+        case .asrServiceUnavailable:
+            showAsrServiceUnavailableDialog()
+            return
         }
         WindowToastManager.shared.info(LocalizedChatString(key))
     }
@@ -398,5 +417,22 @@ extension AICallViewControllerImpl: AICallControllerDelegate {
     func callControllerDidFailListening(_ controller: AICallController) {
         listeningFailed = true
         renderState(currentState)
+    }
+
+    func callControllerDidEnrollVoiceprint(_ controller: AICallController) {
+        WindowToastManager.shared.info(LocalizedChatString("AICallVoiceprintEnrolled"))
+    }
+
+    private func showAsrServiceUnavailableDialog() {
+        guard let owner, owner.presentedViewController == nil else { return }
+        WindowAlertManager.shared.showAlert(
+            title: LocalizedChatString("AICallAsrUnavailableTitle"),
+            message: LocalizedChatString("AICallAsrUnavailableContent"),
+            confirmText: LocalizedChatString("AICallAsrUnavailableExit"),
+            isMaskDismissible: false,
+            onConfirm: { [weak self] in
+                self?.dismiss(animated: true)
+            }
+        )
     }
 }

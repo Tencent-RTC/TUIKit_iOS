@@ -15,11 +15,11 @@ final class ChatSettingRowView: UIControl {
         didSet { isUserInteractionEnabled = isEnabled }
     }
 
-    private static let horizontalPadding: CGFloat = 14
+    private static let horizontalPadding: CGFloat = MetricsScheme.screenPaddingH
 
     private static let verticalPadding: CGFloat = 12
 
-    private static let rowMinHeight: CGFloat = 48
+    private static let rowMinHeight: CGFloat = MetricsScheme.settingCellH
 
     private static let accessorySize: CGFloat = 16
 
@@ -111,11 +111,11 @@ final class ChatSettingRowView: UIControl {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        titleLabel.font = FontScheme.caption1Regular
-        titleLabel.textColor = colors.textColorSecondary
-        valueLabel.font = FontScheme.caption1Regular
-        valueLabel.textColor = colors.textColorPrimary
+        backgroundColor = colors.listColorDefault
+        titleLabel.font = FontScheme.fontBody
+        titleLabel.textColor = colors.textColorPrimary
+        valueLabel.font = FontScheme.fontSubBody
+        valueLabel.textColor = colors.textColorSecondary
         valueLabel.textAlignment = LanguageHelper.isRTL ? .left : .right
         valueLabel.lineBreakMode = .byTruncatingTail
         accessoryImageView.tintColor = colors.textColorTertiary
@@ -126,13 +126,15 @@ final class ChatSettingRowView: UIControl {
 final class ChatSettingToggleRowView: UIView {
     var onToggle: ((Bool) -> Void)?
 
-    private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let horizontalPadding: CGFloat = MetricsScheme.screenPaddingH
 
-    private static let verticalPadding: CGFloat = 10
+    private static let verticalPadding: CGFloat = 12
+
+    private static let rowMinHeight: CGFloat = MetricsScheme.settingCellH
 
     private let titleLabel = UILabel()
 
-    private let toggle = UISwitch()
+    private let toggle = ChatSwitch()
 
     init(title: String, isOn: Bool = false) {
         super.init(frame: .zero)
@@ -140,7 +142,7 @@ final class ChatSettingToggleRowView: UIView {
         activateConstraints()
         setupViewStyle()
         titleLabel.text = title
-        toggle.isOn = isOn
+        toggle.setOn(isOn, animated: false)
         toggle.addTarget(self, action: #selector(handleToggleChanged), for: .valueChanged)
     }
 
@@ -169,14 +171,16 @@ final class ChatSettingToggleRowView: UIView {
             make.centerY.equalToSuperview()
             make.leading.greaterThanOrEqualTo(titleLabel.snp.trailing).offset(Self.horizontalPadding)
         }
+        snp.makeConstraints { make in
+            make.height.greaterThanOrEqualTo(Self.rowMinHeight)
+        }
     }
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        titleLabel.font = FontScheme.caption1Regular
-        titleLabel.textColor = colors.textColorSecondary
-        toggle.onTintColor = colors.switchColorOn
+        backgroundColor = colors.listColorDefault
+        titleLabel.font = FontScheme.fontBody
+        titleLabel.textColor = colors.textColorPrimary
     }
 
     @objc private func handleToggleChanged() {
@@ -187,9 +191,7 @@ final class ChatSettingToggleRowView: UIView {
 final class ChatSettingActionRowView: UIControl {
     private static let verticalPadding: CGFloat = 15
 
-    private static let rowMinHeight: CGFloat = 56
-
-    private static let fontSize: CGFloat = 17
+    private static let rowMinHeight: CGFloat = MetricsScheme.settingCellH
 
     private let titleLabel = UILabel()
 
@@ -204,8 +206,8 @@ final class ChatSettingActionRowView: UIControl {
             make.top.equalToSuperview().offset(Self.verticalPadding)
             make.bottom.equalToSuperview().offset(-Self.verticalPadding)
         }
-        backgroundColor = TUIChatKitTheme.colors.bgColorOperate
-        titleLabel.font = .systemFont(ofSize: Self.fontSize)
+        backgroundColor = TUIChatKitTheme.colors.listColorDefault
+        titleLabel.font = FontScheme.fontBody
         titleLabel.textColor = textColor
         titleLabel.text = title
     }
@@ -217,13 +219,13 @@ final class ChatSettingActionRowView: UIControl {
 
 // MARK: - Section Helpers
 
-private let chatSettingSectionSpacerHeight: CGFloat = 10
+private let chatSettingSectionSpacerHeight: CGFloat = MetricsScheme.groupGap
 
-private let chatSettingRowDividerHeight: CGFloat = 0.5
+private let chatSettingRowDividerHeight: CGFloat = MetricsScheme.hairline
 
 func makeChatSettingSectionSpacer() -> UIView {
     let spacer = UIView()
-    spacer.backgroundColor = TUIChatKitTheme.colors.bgColorTopBar
+    spacer.backgroundColor = TUIChatKitTheme.colors.bgColorDefault
     spacer.snp.makeConstraints { make in
         make.height.equalTo(chatSettingSectionSpacerHeight)
     }
@@ -231,10 +233,17 @@ func makeChatSettingSectionSpacer() -> UIView {
 }
 
 func makeChatSettingRowDivider() -> UIView {
+    let container = UIView()
+    container.backgroundColor = TUIChatKitTheme.colors.listColorDefault
     let divider = UIView()
     divider.backgroundColor = TUIChatKitTheme.colors.strokeColorPrimary
-    divider.snp.makeConstraints { make in
+    container.addSubview(divider)
+    container.snp.makeConstraints { make in
         make.height.equalTo(chatSettingRowDividerHeight)
     }
-    return divider
+    divider.snp.makeConstraints { make in
+        make.top.bottom.trailing.equalToSuperview()
+        make.leading.equalToSuperview().offset(MetricsScheme.screenPaddingH)
+    }
+    return container
 }

@@ -8,22 +8,25 @@ final class MessageActionMenuController: NSObject {
 
     private enum Metric {
         static let menuCornerRadius = CGFloat(RadiusScheme.smallRadius)
-        static let arrowWidth: CGFloat = 14
+        static let arrowWidth: CGFloat = 16
         static let arrowHeight: CGFloat = 8
 
         static let columns = 5
         static let pageRows = 2
 
-        static let cellWidth: CGFloat = 52
-        static let cellHeight: CGFloat = 68
+        static let cellWidth = MetricsScheme.menuItemSize
+        static let cellHeight = MetricsScheme.menuItemSize
 
-        static let auxiliaryCellWidth: CGFloat = 50
-        static let auxiliaryCellHeight: CGFloat = 58
+        static let auxiliaryCellWidth = MetricsScheme.menuItemSize
+        static let auxiliaryCellHeight = MetricsScheme.menuItemSize
 
-        static let pagePadding = CGFloat(SpacingScheme.iconTextSpacing)
+        static let pagePadding = CGFloat(SpacingScheme.smallSpacing)
+        static let pageVerticalPadding = CGFloat(SpacingScheme.iconTextSpacing)
 
-        static let rowDividerHeight: CGFloat = 1
+        static let rowDividerHeight: CGFloat = 0
         static let rowDividerSideMargin = CGFloat(SpacingScheme.smallSpacing)
+        // Divider between the quick-reaction row and the action grid: white @ 8% (02-05 #271:92).
+        static let reactionDividerAlpha: CGFloat = 0.08
         static let screenPadding = CGFloat(SpacingScheme.smallSpacing)
         static let bubbleSpacing = CGFloat(SpacingScheme.iconTextSpacing)
         static let minEdgeSpacing = CGFloat(SpacingScheme.smallSpacing)
@@ -31,15 +34,11 @@ final class MessageActionMenuController: NSObject {
         static let indicatorDotSize: CGFloat = 6
         static let indicatorDotSpacing = CGFloat(SpacingScheme.iconTextSpacing)
         static let indicatorVerticalPadding = CGFloat(SpacingScheme.smallSpacing)
-        static let indicatorInactiveAlpha: CGFloat = 64.0 / 255.0
-
         static var indicatorAreaHeight: CGFloat {
             return indicatorDotSize + indicatorVerticalPadding * 2
         }
 
         static let overlayAlpha: CGFloat = 0.001
-        static let rowDividerAlpha: CGFloat = 140.0 / 255.0
-        static let switchAnimationDuration: TimeInterval = 0.22
         static let menuAppearDuration: TimeInterval = 0.2
         static let menuAppearScale: CGFloat = 0.95
     }
@@ -80,17 +79,11 @@ final class MessageActionMenuController: NSObject {
 
     private weak var menuBubbleView: UIView?
 
-    private weak var activeMenuContent: UIView?
-
-    private weak var activeEmojiPanel: ReactionEmojiPanelView?
-
-    private var isEmojiExpanded = false
-
-    private var menuIsAbove = true
-
     private var collapsedContentSize: CGSize = .zero
 
-    private var expandedContentSize: CGSize = .zero
+    /// Per-presentation cell width: min(design width, available width / columns), so the
+    /// card always fits on narrow screens (02-05 design width is 64).
+    private var resolvedCellWidth: CGFloat = Metric.cellWidth
 
     // MARK: - Public
 
@@ -100,7 +93,7 @@ final class MessageActionMenuController: NSObject {
               conversationID: String,
               auxiliaryHiddenIDs: Set<String> = [],
               source: AnyObject? = nil) {
-        var actions = MessageActionMenuProvider.visibleActions(
+        let actions = MessageActionMenuProvider.visibleActions(
             for: message,
             config: config,
             conversationID: conversationID,
@@ -111,9 +104,6 @@ final class MessageActionMenuController: NSObject {
         let showReactionEntry = config._isSupportReaction
             && message.status == .sendSuccess
             && !EmojiManager.shared.getPickerEmojis().isEmpty
-        if showReactionEntry {
-            actions.append(makeReactionEntryAction())
-        }
         presentMenu(
             actions: actions,
             message: message,
@@ -126,14 +116,15 @@ final class MessageActionMenuController: NSObject {
 
     func showAuxiliaryMenu(actions: [MessageActionMenuAction],
                            message: MessageInfo,
-                           anchorFrameInWindow: CGRect) {
+                           anchorFrameInWindow: CGRect,
+                           source: AnyObject? = nil) {
         presentMenu(
             actions: actions,
             message: message,
             anchorFrameInWindow: anchorFrameInWindow,
             hasReactionEntry: false,
             style: .auxiliary,
-            source: nil
+            source: source
         )
     }
 
@@ -143,8 +134,9 @@ final class MessageActionMenuController: NSObject {
                              hasReactionEntry: Bool,
                              style: MenuStyle,
                              source: AnyObject?) {
-        guard let window = Self.keyWindow(), !actions.isEmpty else { return }
+        guard let window = (source as? UIView)?.window ?? Self.keyWindow(), !actions.isEmpty else { return }
         dismiss()
+        resolvedCellWidth = Self.resolveCellWidth(style: style, availableWidth: window.bounds.width)
 
         let overlay = MessageActionMenuOverlayView(frame: window.bounds)
         overlay.backgroundColor = UIColor.black.withAlphaComponent(Metric.overlayAlpha)
@@ -175,26 +167,12 @@ final class MessageActionMenuController: NSObject {
         overlayView?.removeFromSuperview()
         overlayView = nil
         menuBubbleView = nil
-        activeMenuContent = nil
-        activeEmojiPanel = nil
-        isEmojiExpanded = false
     }
 
     // MARK: - Helpers
 
     private override init() {
         super.init()
-    }
-
-    private func makeReactionEntryAction() -> MessageActionMenuAction {
-        var action = MessageActionMenuAction(
-            ID: MessageActionIDs.reaction,
-            iconName: "message_reaction",
-            systemIconFallback: "face.smiling",
-            label: LocalizedChatString("Reaction")
-        ) { _, _ in }
-        action.isReactionEntry = true
-        return action
     }
 
     private func buildMenuView(actions: [MessageActionMenuAction],
@@ -209,21 +187,14 @@ final class MessageActionMenuController: NSObject {
             forceFullColumns: hasReactionEntry,
             style: style
         )
-        activeMenuContent = menuContent.view
-
         let switchArea = UIStackView()
         switchArea.axis = .vertical
         switchArea.spacing = 0
         switchArea.alignment = .center
-        switchArea.addArrangedSubview(menuContent.view)
 
-        collapsedContentSize = CGSize(width: menuContent.cardWidth, height: menuContent.height)
-        expandedContentSize = collapsedContentSize
-
+        var contentHeight = menuContent.height
         if hasReactionEntry {
             let panel = ReactionEmojiPanelView(message: message)
-            panel.isHidden = true
-            panel.onCollapse = { [weak self] in self?.toggleEmojiPanel() }
             panel.onMore = { [weak self, weak source] in
                 self?.dismiss()
                 ReactionEmojiPickerViewController.present(message: message, source: source)
@@ -242,9 +213,24 @@ final class MessageActionMenuController: NSObject {
                 )
             }
             switchArea.addArrangedSubview(panel)
-            activeEmojiPanel = panel
-            expandedContentSize = CGSize(width: menuContent.cardWidth, height: ReactionEmojiPanelView.panelHeight)
+            panel.snp.makeConstraints { make in
+                make.width.equalTo(menuContent.cardWidth)
+            }
+            let divider = UIView()
+            divider.backgroundColor = TUIChatKitTheme.colors.textColorFloating.withAlphaComponent(Metric.reactionDividerAlpha)
+            switchArea.addArrangedSubview(divider)
+            divider.snp.makeConstraints { make in
+                make.width.equalTo(menuContent.cardWidth - Metric.pagePadding * 2)
+                make.height.equalTo(MetricsScheme.hairline)
+            }
+            contentHeight += ReactionEmojiPanelView.rowHeight + MetricsScheme.hairline
         }
+        switchArea.addArrangedSubview(menuContent.view)
+        menuContent.view.snp.makeConstraints { make in
+            make.width.equalTo(menuContent.cardWidth)
+            make.height.equalTo(menuContent.height)
+        }
+        collapsedContentSize = CGSize(width: menuContent.cardWidth, height: contentHeight)
 
         bubble.setContent(switchArea)
         return bubble
@@ -259,7 +245,7 @@ final class MessageActionMenuController: NSObject {
         if pages.count <= 1 {
             let items = pages.first ?? []
             let columnCount = forceFullColumns ? Metric.columns : max(1, min(items.count, Metric.columns))
-            let cardWidth = style.cellWidth * CGFloat(columnCount) + Metric.pagePadding * 2
+            let cardWidth = resolvedCellWidth * CGFloat(columnCount) + Metric.pagePadding * 2
             let pageView = buildMenuPage(items: items, columnCount: columnCount, message: message, style: style)
             let height = menuPageHeight(rowCount: max(1, (items.count + columnCount - 1) / columnCount), style: style)
             pageView.frame = CGRect(x: 0, y: 0, width: cardWidth, height: height)
@@ -267,7 +253,7 @@ final class MessageActionMenuController: NSObject {
         }
 
         let columnCount = Metric.columns
-        let cardWidth = style.cellWidth * CGFloat(columnCount) + Metric.pagePadding * 2
+        let cardWidth = resolvedCellWidth * CGFloat(columnCount) + Metric.pagePadding * 2
         let pagerHeight = menuPageHeight(rowCount: Metric.pageRows, style: style)
         let pagerView = MessageActionMenuPager(
             pages: pages,
@@ -284,11 +270,15 @@ final class MessageActionMenuController: NSObject {
         return MenuContentLayout(view: pagerView, cardWidth: cardWidth, height: totalHeight)
     }
 
+    private static func resolveCellWidth(style: MenuStyle, availableWidth: CGFloat) -> CGFloat {
+        let available = availableWidth - Metric.screenPadding * 2 - Metric.pagePadding * 2
+        guard available > 0 else { return 1 }
+        return max(1, min(style.cellWidth, floor(available / CGFloat(Metric.columns))))
+    }
+
     private func menuPageHeight(rowCount: Int, style: MenuStyle) -> CGFloat {
         let rows = max(1, rowCount)
-        return Metric.pagePadding * 2
-            + style.cellHeight * CGFloat(rows)
-            + Metric.rowDividerHeight * CGFloat(rows - 1)
+        return Metric.pageVerticalPadding * 2 + style.cellHeight * CGFloat(rows)
     }
 
     private func buildMenuPage(items: [MessageActionMenuAction],
@@ -301,15 +291,15 @@ final class MessageActionMenuController: NSObject {
         page.spacing = 0
         page.alignment = .leading
         page.layoutMargins = UIEdgeInsets(
-            top: Metric.pagePadding,
+            top: Metric.pageVerticalPadding,
             left: Metric.pagePadding,
-            bottom: Metric.pagePadding,
+            bottom: Metric.pageVerticalPadding,
             right: Metric.pagePadding
         )
         page.isLayoutMarginsRelativeArrangement = true
 
-        let contentWidth = style.cellWidth * CGFloat(columnCount)
-        for (rowIndex, rowItems) in rows.enumerated() {
+        let contentWidth = resolvedCellWidth * CGFloat(columnCount)
+        for rowItems in rows {
             let rowStack = UIStackView()
             rowStack.axis = .horizontal
             rowStack.spacing = 0
@@ -320,7 +310,7 @@ final class MessageActionMenuController: NSObject {
             for _ in rowItems.count ..< columnCount {
                 let spacer = UIView()
                 spacer.snp.makeConstraints { make in
-                    make.width.equalTo(style.cellWidth)
+                    make.width.equalTo(resolvedCellWidth)
                     make.height.equalTo(style.cellHeight)
                 }
                 rowStack.addArrangedSubview(spacer)
@@ -329,53 +319,8 @@ final class MessageActionMenuController: NSObject {
                 make.width.equalTo(contentWidth)
             }
             page.addArrangedSubview(rowStack)
-            if rowIndex < rows.count - 1 {
-                page.addArrangedSubview(makeRowDivider(width: contentWidth))
-            }
         }
         return page
-    }
-
-    private func makeRowDivider(width: CGFloat) -> UIView {
-        let line = UIView()
-        line.backgroundColor = TUIChatKitTheme.colors.strokeColorPrimary.withAlphaComponent(Metric.rowDividerAlpha)
-        line.snp.makeConstraints { make in
-            make.width.equalTo(width - Metric.rowDividerSideMargin * 2)
-            make.height.equalTo(Metric.rowDividerHeight)
-        }
-        return line
-    }
-
-    private func toggleEmojiPanel() {
-        guard let overlay = overlayView,
-              let bubble = menuBubbleView,
-              let menuContent = activeMenuContent,
-              let panel = activeEmojiPanel else { return }
-        isEmojiExpanded.toggle()
-        menuContent.isHidden = isEmojiExpanded
-        panel.isHidden = !isEmojiExpanded
-
-        overlay.layoutIfNeeded()
-        let contentHeight = isEmojiExpanded ? expandedContentSize.height : collapsedContentSize.height
-        let targetHeight = contentHeight + Metric.arrowHeight
-        var frame = bubble.frame
-        if menuIsAbove {
-            frame.origin.y = frame.maxY - targetHeight
-        }
-        frame.size.height = targetHeight
-
-        let safeTop = overlay.safeAreaInsets.top
-        let safeBottom = overlay.safeAreaInsets.bottom
-        if menuIsAbove {
-            frame.origin.y = max(safeTop + Metric.minEdgeSpacing, frame.origin.y)
-        } else {
-            frame.origin.y = min(frame.origin.y, overlay.bounds.height - safeBottom - Metric.minEdgeSpacing - frame.height)
-        }
-
-        UIView.animate(withDuration: Metric.switchAnimationDuration, delay: 0, options: [.curveEaseInOut]) {
-            bubble.frame = frame
-            bubble.layoutIfNeeded()
-        }
     }
 
     private func makeButton(action: MessageActionMenuAction,
@@ -383,15 +328,11 @@ final class MessageActionMenuController: NSObject {
                             style: MenuStyle) -> UIControl {
         let control = MessageActionMenuButton(action: action, metrics: style.buttonMetrics) { [weak self] in
             guard let self = self else { return }
-            if action.isReactionEntry {
-                self.toggleEmojiPanel()
-                return
-            }
             self.dismiss()
             action.handler(message, MessageActionStore.create(message: message))
         }
         control.snp.makeConstraints { make in
-            make.width.equalTo(style.cellWidth)
+            make.width.equalTo(resolvedCellWidth)
             make.height.equalTo(style.cellHeight)
         }
         return control
@@ -410,17 +351,19 @@ final class MessageActionMenuController: NSObject {
         let overlayWidth = overlay.bounds.width
         let overlayHeight = overlay.bounds.height
 
-        let maxContentHeight = max(menuHeight, expandedContentSize.height + Metric.arrowHeight)
         let spaceAbove = bubbleFrame.minY - safeTop
-        let showAbove = spaceAbove >= (maxContentHeight + Metric.bubbleSpacing + Metric.minEdgeSpacing)
-        menuIsAbove = showAbove
-        menuView.setArrow(showAbove: showAbove)
+        let showAbove = spaceAbove >= (menuHeight + Metric.bubbleSpacing + Metric.minEdgeSpacing)
 
         let bubbleCenterX = bubbleFrame.midX
         var menuX = bubbleCenterX - menuWidth / 2
-        menuX = max(Metric.screenPadding, min(menuX, overlayWidth - Metric.screenPadding - menuWidth))
+        let maxMenuX = overlayWidth - Metric.screenPadding - menuWidth
+        if maxMenuX < Metric.screenPadding {
+            // Not enough room for the side paddings: center instead of clamping into an empty range.
+            menuX = (overlayWidth - menuWidth) / 2
+        } else {
+            menuX = max(Metric.screenPadding, min(menuX, maxMenuX))
+        }
         let arrowOffsetX = bubbleCenterX - (menuX + menuWidth / 2)
-        menuView.setArrowOffset(arrowOffsetX)
 
         let menuY: CGFloat
         if showAbove {
@@ -432,6 +375,9 @@ final class MessageActionMenuController: NSObject {
         }
 
         menuView.frame = CGRect(x: menuX, y: menuY, width: menuWidth, height: menuHeight)
+        menuView.setArrow(showAbove: showAbove)
+        menuView.setArrowOffset(arrowOffsetX)
+        menuView.layoutIfNeeded()
     }
 
     private func animateIn(_ menuView: UIView) {
@@ -611,7 +557,7 @@ private final class MessageActionMenuPager: UIView, UIScrollViewDelegate {
     }
 
     private func updateIndicator(currentPage: Int) {
-        let activeColor = TUIChatKitTheme.colors.textColorPrimary
+        let activeColor = TUIChatKitTheme.colors.textColorFloating
         for (index, dot) in indicatorDots.enumerated() {
             dot.backgroundColor = activeColor.withAlphaComponent(
                 index == currentPage ? 1.0 : Self.indicatorInactiveAlpha
@@ -632,9 +578,9 @@ final class MessageActionMenuBubbleView: UIView {
     private var arrowOffsetX: CGFloat = 0
 
     private enum Metric {
-        static let cornerRadius: CGFloat = 7
-        static let arrowWidth: CGFloat = 12
-        static let arrowHeight: CGFloat = 6
+        static let cornerRadius = CGFloat(RadiusScheme.smallRadius)
+        static let arrowWidth: CGFloat = 16
+        static let arrowHeight: CGFloat = 8
 
         static let contentTopPadding: CGFloat = 0
         static let contentBottomPadding: CGFloat = 0
@@ -649,7 +595,7 @@ final class MessageActionMenuBubbleView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         layer.addSublayer(shapeLayer)
-        shapeLayer.fillColor = TUIChatKitTheme.colors.dropdownColorDefault.cgColor
+        shapeLayer.fillColor = TUIChatKitTheme.colors.floatingColorDefault.resolvedColor(with: traitCollection).cgColor
         layer.shadowColor = UIColor(white: 0, alpha: Metric.shadowAlpha).cgColor
         layer.shadowRadius = Metric.shadowRadius
         layer.shadowOpacity = 1
@@ -675,10 +621,7 @@ final class MessageActionMenuBubbleView: UIView {
     }
 
     func setArrowOffset(_ offset: CGFloat) {
-
-        let half = bounds.width / 2
-        let limit = max(0, half - Metric.cornerRadius - Metric.arrowWidth / 2)
-        arrowOffsetX = max(-limit, min(offset, limit))
+        arrowOffsetX = offset
         setNeedsLayout()
     }
 
@@ -696,6 +639,11 @@ final class MessageActionMenuBubbleView: UIView {
         layer.shadowPath = shapeLayer.path
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        shapeLayer.fillColor = TUIChatKitTheme.colors.floatingColorDefault.resolvedColor(with: traitCollection).cgColor
+    }
+
     override func systemLayoutSizeFitting(_ targetSize: CGSize) -> CGSize {
         let contentSize = contentContainer.subviews.first?
             .systemLayoutSizeFitting(UIView.layoutFittingCompressedSize) ?? .zero
@@ -706,10 +654,16 @@ final class MessageActionMenuBubbleView: UIView {
 
     private func bubblePath() -> UIBezierPath {
         let rect = bounds
-        let radius = Metric.cornerRadius
-        let arrowWidth = Metric.arrowWidth
         let arrowHeight = Metric.arrowHeight
-        let centerX = rect.width / 2 + arrowOffsetX
+        guard rect.width > 0, rect.height > arrowHeight else {
+            return UIBezierPath()
+        }
+        let bodyHeight = rect.height - arrowHeight
+        let radius = min(Metric.cornerRadius, min(rect.width, bodyHeight) / 2)
+        let arrowHalfWidth = min(Metric.arrowWidth / 2, max(0, rect.width / 2 - radius))
+        let limit = max(0, rect.width / 2 - radius - arrowHalfWidth)
+        let clampedOffsetX = max(-limit, min(arrowOffsetX, limit))
+        let centerX = rect.width / 2 + clampedOffsetX
         let path = UIBezierPath()
 
         if showAbove {
@@ -717,18 +671,18 @@ final class MessageActionMenuBubbleView: UIView {
             let bodyRect = CGRect(x: 0, y: 0, width: rect.width, height: bodyBottom)
             path.append(UIBezierPath(roundedRect: bodyRect, cornerRadius: radius))
             let arrow = UIBezierPath()
-            arrow.move(to: CGPoint(x: centerX - arrowWidth / 2, y: bodyBottom))
+            arrow.move(to: CGPoint(x: centerX - arrowHalfWidth, y: bodyBottom))
             arrow.addLine(to: CGPoint(x: centerX, y: rect.maxY))
-            arrow.addLine(to: CGPoint(x: centerX + arrowWidth / 2, y: bodyBottom))
+            arrow.addLine(to: CGPoint(x: centerX + arrowHalfWidth, y: bodyBottom))
             arrow.close()
             path.append(arrow)
         } else {
-            let bodyRect = CGRect(x: 0, y: arrowHeight, width: rect.width, height: rect.height - arrowHeight)
+            let bodyRect = CGRect(x: 0, y: arrowHeight, width: rect.width, height: bodyHeight)
             path.append(UIBezierPath(roundedRect: bodyRect, cornerRadius: radius))
             let arrow = UIBezierPath()
-            arrow.move(to: CGPoint(x: centerX - arrowWidth / 2, y: arrowHeight))
+            arrow.move(to: CGPoint(x: centerX - arrowHalfWidth, y: arrowHeight))
             arrow.addLine(to: CGPoint(x: centerX, y: rect.minY))
-            arrow.addLine(to: CGPoint(x: centerX + arrowWidth / 2, y: arrowHeight))
+            arrow.addLine(to: CGPoint(x: centerX + arrowHalfWidth, y: arrowHeight))
             arrow.close()
             path.append(arrow)
         }
@@ -745,18 +699,13 @@ struct MessageActionMenuButtonMetrics {
     let titleBottomMargin: CGFloat
 
     static let standard = MessageActionMenuButtonMetrics(
-        iconSize: 20,
-        iconTopMargin: CGFloat(SpacingScheme.bubbleSpacing),
-        iconTitleSpacing: CGFloat(SpacingScheme.iconTextSpacing),
-        titleBottomMargin: CGFloat(SpacingScheme.smallSpacing)
+        iconSize: 22,
+        iconTopMargin: 10,
+        iconTitleSpacing: 6,
+        titleBottomMargin: CGFloat(SpacingScheme.iconTextSpacing)
     )
 
-    static let compact = MessageActionMenuButtonMetrics(
-        iconSize: 20,
-        iconTopMargin: CGFloat(SpacingScheme.smallSpacing),
-        iconTitleSpacing: CGFloat(SpacingScheme.iconTextSpacing),
-        titleBottomMargin: CGFloat(SpacingScheme.smallSpacing)
-    )
+    static let compact = standard
 }
 
 final class MessageActionMenuButton: UIControl {
@@ -782,10 +731,10 @@ final class MessageActionMenuButton: UIControl {
     private func buildUI(action: MessageActionMenuAction, metrics: MessageActionMenuButtonMetrics) {
         let colors = TUIChatKitTheme.colors
         iconView.contentMode = .scaleAspectFit
-        iconView.tintColor = colors.textColorPrimary
+        iconView.tintColor = colors.textColorFloating
         iconView.image = Self.icon(named: action.iconName, fallback: action.systemIconFallback)
-        titleLabel.font = FontScheme.caption3Regular
-        titleLabel.textColor = colors.textColorPrimary
+        titleLabel.font = FontScheme.fontCaption
+        titleLabel.textColor = colors.textColorFloating
         titleLabel.textAlignment = .center
         titleLabel.numberOfLines = Self.titleMaxLines
         titleLabel.lineBreakMode = .byTruncatingTail

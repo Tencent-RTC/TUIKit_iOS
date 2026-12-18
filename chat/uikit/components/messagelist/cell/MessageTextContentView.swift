@@ -3,12 +3,25 @@ import UIKit
 import SnapKit
 import AtomicXCore
 
-final class MessageTextContentView: UIView, MessageContentView {
-    private static let horizontalInset = CGFloat(SpacingScheme.iconIconSpacing)
+final class MessageTextContentView: UIView, MessageContentView, MessageBubbleMaxWidthUpdatable {
+    private static let horizontalInset = MetricsScheme.chatBubblePaddingH
 
-    private static let verticalInset = CGFloat(SpacingScheme.smallSpacing)
+    private static let verticalInset = MetricsScheme.chatBubblePaddingV
 
-    private static let lineSpacingMultiplier: CGFloat = 0.3
+    // Design body text: 17pt with a 24pt line box (141%).
+    private static let lineHeight: CGFloat = 24
+
+    // 参照微信：气泡内表情与汉字基本等大、相邻几乎紧挨，一行能放更多表情；行高沿用正文 24pt
+    private static let inlineEmojiSize: CGFloat = MetricsScheme.inlineEmojiSize
+
+    private static func paragraphStyle(font: UIFont) -> (NSParagraphStyle, CGFloat) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .natural
+        let target = max(lineHeight, font.lineHeight)
+        paragraph.minimumLineHeight = target
+        paragraph.maximumLineHeight = target
+        return (paragraph, (target - font.lineHeight) / 4)
+    }
 
     private var maxBubbleWidth: CGFloat = UIScreen.main.bounds.width * ChatMessageListConfig.defaultBubbleMaxWidthRatio
 
@@ -33,9 +46,18 @@ final class MessageTextContentView: UIView, MessageContentView {
 
     func bind(message: MessageInfo, context: MessageContentContext) {
         maxBubbleWidth = UIScreen.main.bounds.width * context.config._bubbleMaxWidthRatio
-        textLabel.preferredMaxLayoutWidth = maxBubbleWidth - Self.horizontalInset * 2
+        textLabel.preferredMaxLayoutWidth = max(0, maxBubbleWidth - Self.horizontalInset * 2)
         let text = Self.currentText(from: message)
         applyText(text, isSelf: context.isSelf, isLeft: context.isLeft)
+    }
+
+    func updateMaxBubbleWidth(_ maxWidth: CGFloat) {
+        let clamped = max(Self.horizontalInset * 2, maxWidth)
+        guard abs(maxBubbleWidth - clamped) > 0.5 else { return }
+        maxBubbleWidth = clamped
+        let maxTextWidth = max(0, clamped - Self.horizontalInset * 2)
+        textLabel.preferredMaxLayoutWidth = maxTextWidth
+        maxWidthConstraint?.update(offset: maxTextWidth)
     }
 
     // MARK: - Private
@@ -55,7 +77,7 @@ final class MessageTextContentView: UIView, MessageContentView {
 
     private func setupViewStyle() {
         textLabel.numberOfLines = 0
-        textLabel.font = FontScheme.caption1Regular
+        textLabel.font = FontScheme.fontBody
         textLabel.textAlignment = .natural
         textLabel.preferredMaxLayoutWidth = maxBubbleWidth - Self.horizontalInset * 2
     }
@@ -79,14 +101,13 @@ final class MessageTextContentView: UIView, MessageContentView {
     }
 
     private func plainAttributedString(from text: String, textColor: UIColor) -> NSAttributedString {
-        let font = FontScheme.caption1Regular
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .natural
-        paragraph.lineSpacing = font.lineHeight * Self.lineSpacingMultiplier
+        let font = FontScheme.fontBody
+        let (paragraph, baselineOffset) = Self.paragraphStyle(font: font)
         return NSAttributedString(string: text, attributes: [
             .font: font,
             .foregroundColor: textColor,
-            .paragraphStyle: paragraph
+            .paragraphStyle: paragraph,
+            .baselineOffset: baselineOffset
         ])
     }
 
@@ -107,16 +128,13 @@ final class MessageTextContentView: UIView, MessageContentView {
     private func emojiAttributedString(from text: String, textColor: UIColor) -> NSAttributedString {
         let source = EmojiManager.shared.createAttributedStringFromEmojiCodes(from: text)
         let mutable = NSMutableAttributedString(attributedString: source)
-        let fullRange = NSRange(location: 0, length: mutable.length)
-        mutable.enumerateAttribute(.attachment, in: fullRange, options: []) { value, range, _ in
-            guard value == nil else { return }
-            mutable.addAttribute(.font, value: FontScheme.caption1Regular, range: range)
-            mutable.addAttribute(.foregroundColor, value: textColor, range: range)
-        }
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .natural
-        paragraph.lineSpacing = FontScheme.caption1Regular.lineHeight * Self.lineSpacingMultiplier
-        mutable.addAttribute(.paragraphStyle, value: paragraph, range: fullRange)
+        EmojiManager.shared.applyInlineEmojiLayout(
+            to: mutable,
+            font: FontScheme.fontBody,
+            textColor: textColor,
+            emojiSize: Self.inlineEmojiSize,
+            lineHeight: Self.lineHeight
+        )
         return mutable
     }
 }

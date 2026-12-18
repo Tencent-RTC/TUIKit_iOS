@@ -42,10 +42,8 @@ internal enum CustomLinkMessageManager {
     internal static func makeMenuAction(conversationID: String, enableReadReceipt: Bool) -> MessageInputMenuAction {
         return MessageInputMenuAction(
             ID: menuActionID,
-            title: LocalizedChatString("DemoChatCustomMessageMenuTitle"),
-            iconName: "",
-            icon: UIImage(systemName: "paperplane.fill")?
-                .withTintColor(TUIChatKitTheme.colors.textColorSecondary, renderingMode: .alwaysOriginal),
+            title: LocalizedDemoString("DemoChatCustomMessageMenuTitle"),
+            iconName: "more_custom_message",
             onClick: {
                 sendExampleMessage(conversationID: conversationID, enableReadReceipt: enableReadReceipt)
             }
@@ -53,7 +51,7 @@ internal enum CustomLinkMessageManager {
     }
 
     private static func sendExampleMessage(conversationID: String, enableReadReceipt: Bool) {
-        let text = LocalizedChatString("DemoChatCustomMessageContent")
+        let text = LocalizedDemoString("DemoChatCustomMessageContent")
         let payload: [String: Any] = [
             "businessID": CustomLinkMessage.businessID,
             "text": text,
@@ -110,10 +108,11 @@ private final class CustomLinkMessageContentView: UIView, MessageContentView {
         linkURL = URL(string: link)
         linkLabel.isHidden = link.isEmpty
         linkLabel.attributedText = makeAttributedText(
-            LocalizedChatString("DemoChatCustomMessageViewDetails"),
+            LocalizedDemoString("DemoChatCustomMessageViewDetails"),
             fontSize: Self.linkFontSize,
-            color: colors.textColorLink,
-            multiplier: Self.linkLineSpacingMultiplier
+            color: message.isSentBySelf ? colors.textColorAntiPrimary : colors.textColorLink,
+            multiplier: Self.linkLineSpacingMultiplier,
+            underlined: message.isSentBySelf
         )
         isUserInteractionEnabled = !link.isEmpty && !context.isMultiSelectMode
     }
@@ -150,7 +149,7 @@ private final class CustomLinkMessageContentView: UIView, MessageContentView {
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openLink)))
     }
 
-    private func makeAttributedText(_ text: String, fontSize: CGFloat, color: UIColor, multiplier: CGFloat) -> NSAttributedString {
+    private func makeAttributedText(_ text: String, fontSize: CGFloat, color: UIColor, multiplier: CGFloat, underlined: Bool = false) -> NSAttributedString {
         let font = UIFont.systemFont(ofSize: fontSize)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .natural
@@ -158,6 +157,7 @@ private final class CustomLinkMessageContentView: UIView, MessageContentView {
         return NSAttributedString(string: text, attributes: [
             .font: font,
             .foregroundColor: color,
+            .underlineStyle: underlined ? NSUnderlineStyle.single.rawValue : 0,
             .paragraphStyle: paragraph
         ])
     }

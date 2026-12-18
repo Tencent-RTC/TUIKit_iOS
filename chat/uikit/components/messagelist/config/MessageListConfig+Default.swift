@@ -3,10 +3,12 @@ import UIKit
 import AtomicXCore
 
 extension ChatMessageListConfig {
-    static let defaultCellSpacing: CGFloat = 10.0
-    static let defaultHorizontalPadding = CGFloat(SpacingScheme.bubbleSpacing)
-    static let defaultAvatarSpacing = CGFloat(SpacingScheme.smallSpacing)
-    static let defaultBubbleMaxWidthRatio: CGFloat = 0.72
+    // cellSpacing pads both top and bottom of every row, so half of the 16pt design gap.
+    static let defaultCellSpacing: CGFloat = MetricsScheme.chatCellSpacing / 2
+    static let defaultHorizontalPadding = CGFloat(SpacingScheme.iconIconSpacing)
+    static let defaultAvatarSpacing = MetricsScheme.chatAvatarSpacing
+    // Design artboard is 375pt wide with a 240pt bubble cap; keep the ratio on other screen sizes.
+    static let defaultBubbleMaxWidthRatio: CGFloat = MetricsScheme.chatBubbleMaxW / 375
 }
 
 extension ChatMessageListConfig {
@@ -110,7 +112,7 @@ extension ChatMessageListConfig {
     }
 
     var _isShowRightAvatar: Bool {
-        isShowRightAvatar ?? false
+        isShowRightAvatar ?? true
     }
 
     var _isShowRightNickname: Bool {

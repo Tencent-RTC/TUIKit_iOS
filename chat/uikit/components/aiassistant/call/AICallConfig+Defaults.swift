@@ -2,13 +2,11 @@ extension AICallConfig {
     public init(
         ttsSpeed: Float? = nil,
         syncTextWithSpeech: Bool? = nil,
-        silenceHoldMs: Int? = nil,
         thinkingTimeoutMs: Int? = nil,
         enableVoiceprintDenoise: Bool? = nil
     ) {
         self.userTTSSpeed = ttsSpeed
         self.userSyncTextWithSpeech = syncTextWithSpeech
-        self.userSilenceHoldMs = silenceHoldMs
         self.userThinkingTimeoutMs = thinkingTimeoutMs
         self.userEnableVoiceprintDenoise = enableVoiceprintDenoise
     }
@@ -23,12 +21,6 @@ extension AICallConfig {
     public var syncTextWithSpeech: Bool {
         get { userSyncTextWithSpeech ?? false }
         set { userSyncTextWithSpeech = newValue }
-    }
-
-    /// 结束一句话所需的静音或识别文本稳定时长，单位毫秒，默认 3000。
-    public var silenceHoldMs: Int {
-        get { userSilenceHoldMs ?? AICallConstants.silenceHoldMs }
-        set { userSilenceHoldMs = newValue }
     }
 
     /// 等待 AI 回复的超时，单位毫秒，默认 30000。

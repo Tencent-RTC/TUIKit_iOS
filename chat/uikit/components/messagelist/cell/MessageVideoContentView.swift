@@ -9,7 +9,7 @@ final class MessageVideoContentView: UIView, MessageContentView {
 
     private static let minSize: CGFloat = 80
 
-    private static let cornerRadius = CGFloat(RadiusScheme.alertRadius)
+    private static let cornerRadius = MetricsScheme.chatBubbleRadius
 
     private static let playButtonSize: CGFloat = 44
 
@@ -111,7 +111,7 @@ final class MessageVideoContentView: UIView, MessageContentView {
             playIconView.tintColor = .white
         }
 
-        durationLabel.font = FontScheme.caption3Regular
+        durationLabel.font = FontScheme.fontCaption
         durationLabel.textColor = .white
         durationLabel.backgroundColor = UIColor(white: 0, alpha: Self.durationChipBackgroundAlpha)
         durationLabel.textAlignment = .center

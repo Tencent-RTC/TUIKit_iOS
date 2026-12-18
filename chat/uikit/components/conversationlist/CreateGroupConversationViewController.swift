@@ -31,7 +31,7 @@ final class CreateGroupConversationViewController: UIViewController, SystemNavig
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
         view.backgroundColor = colors.bgColorOperate
-        title = LocalizedChatString("CreateGroupTitle")
+        title = LocalizedChatString("ChatsNewGroupText")
         navigationItem.leftBarButtonItem = BackBarButtonFactory.makeBackBarButtonItem(
             target: self,
             action: #selector(handleCancel),

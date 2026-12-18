@@ -31,13 +31,15 @@ final class AZOrderedListView: RTCBaseView {
         didSet { refreshHeaderVisibility() }
     }
 
-    var itemTitleFontSize: CGFloat = 18
+    var itemTitleFontSize: CGFloat = 17
+
+    var sectionHeaderBackgroundColor: UIColor = TUIChatKitTheme.colors.bgColorBottomBar
 
     var emptyText: String = LocalizedChatString("NoUser") {
         didSet { emptyLabel.text = emptyText }
     }
 
-    private static let rowHeight: CGFloat = 60
+    private static let rowHeight: CGFloat = MetricsScheme.contactItemH
 
     private static let sectionHeaderHeight: CGFloat = 32
 
@@ -156,7 +158,7 @@ final class AZOrderedListView: RTCBaseView {
     }
 
     public override func setupViewStyle() {
-        let color = TUIChatKitTheme.colors.bgColorOperate
+        let color = TUIChatKitTheme.colors.listColorDefault
         backgroundColor = color
         tableView.backgroundColor = color
     }
@@ -248,11 +250,11 @@ extension AZOrderedListView: UITableViewDelegate {
         guard showIndexBar else { return nil }
         let colors = TUIChatKitTheme.colors
         let container = UIView()
-        container.backgroundColor = colors.bgColorInput
+        container.backgroundColor = sectionHeaderBackgroundColor
         let label = UILabel()
         label.text = sections[section].sectionTitle
-        label.font = FontScheme.caption2Bold
-        label.textColor = colors.textColorPrimary
+        label.font = FontScheme.fontSummary
+        label.textColor = colors.textColorSecondary
         container.addSubview(label)
         label.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(Self.sectionHeaderHorizontalPadding)

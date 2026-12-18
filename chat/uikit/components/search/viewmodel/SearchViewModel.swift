@@ -68,7 +68,11 @@ final class SearchViewModel {
     func loadMoreMessages() {
         guard hasMoreMessageResults, !isLoadingMore else { return }
         isLoadingMore = true
-        store.searchMore(searchType: .message) { _ in }
+        store.searchMore(searchType: .message) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.isLoadingMore = false
+            }
+        }
     }
 
     private func subscribeState() {

@@ -43,6 +43,10 @@ final class MessageInputView: UIView {
         impl.cancelVoiceRecording()
     }
 
+    func dismissInputPanels() {
+        impl.dismissInputPanels()
+    }
+
     private func constructViewHierarchy() {
         addSubview(impl)
     }

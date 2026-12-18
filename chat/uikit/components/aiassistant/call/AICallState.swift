@@ -13,6 +13,7 @@ enum AICallError {
     case asrStartFailed
     case sendFailed
     case replyTimeout
+    case asrServiceUnavailable
 }
 
 struct AICallTranscriptEntry {

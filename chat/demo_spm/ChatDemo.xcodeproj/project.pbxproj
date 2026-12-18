@@ -1,0 +1,739 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 71;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		161326BF2F693A6F00EBFF2E /* CoreTelephony.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 161326BE2F693A6F00EBFF2E /* CoreTelephony.framework */; };
+
+
+		16CF01AA000000000000AA03 /* ChatFlowCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000AA02 /* ChatFlowCoordinator.swift */; };
+		16CF01AA000000000000BB03 /* VoiceMessageSettingPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000BB02 /* VoiceMessageSettingPages.swift */; };
+		16CF01AA000000000000CC01 /* DemoPageConfigs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000CC02 /* DemoPageConfigs.swift */; };
+
+		16CF01AA000000000000CC07 /* CustomLinkMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000CC08 /* CustomLinkMessage.swift */; };
+		16CF01AA000000000000DD01 /* HomeTabBarController+Tabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000DD02 /* HomeTabBarController+Tabs.swift */; };
+		16CF01AA000000000000DD03 /* HomeTabBarController+UnreadBadges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000DD04 /* HomeTabBarController+UnreadBadges.swift */; };
+		16CF01AA000000000000DD05 /* HomeTabBarController+Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000DD06 /* HomeTabBarController+Appearance.swift */; };
+
+		16CF01AA000000000000DD09 /* HiddenBarNavigationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000DD0A /* HiddenBarNavigationController.swift */; };
+		16CF01AA000000000000DD0C /* HomeTabBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000DD0B /* HomeTabBarView.swift */; };
+		16CF01AA000000000000EF01 /* DemoLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000EF02 /* DemoLocalization.swift */; };
+		16CF01AA000000000000EF03 /* DemoLocalizable.bundle in Resources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000EF04 /* DemoLocalizable.bundle */; };
+
+
+
+
+
+		A32424E72E6EC0050075F614 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32424DB2E6EC0050075F614 /* SettingsPage.swift */; };
+		A32424EB2E6EC0050075F614 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32424DE2E6EC0050075F614 /* AppDelegate.swift */; };
+		A32424EC2E6EC0050075F614 /* HomePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32424D92E6EC0050075F614 /* HomePage.swift */; };
+		A32424EE2E6EC0050075F614 /* GenerateTestUserSig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32424E12E6EC0050075F614 /* GenerateTestUserSig.swift */; };
+		A32424EF2E6EC0050075F614 /* LoginPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32424DA2E6EC0050075F614 /* LoginPage.swift */; };
+		A32424F12E6EC0050075F614 /* appConfig.json in Resources */ = {isa = PBXBuildFile; fileRef = A32424DD2E6EC0050075F614 /* appConfig.json */; };
+		A32424F32E6EC0050075F614 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A32424DF2E6EC0050075F614 /* Assets.xcassets */; };
+		A32424F52E6EC0050075F614 /* RootViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32424F42E6EC0050075F614 /* RootViewController.swift */; };
+
+		AB00000000000000000000AC /* LoginSubviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00000000000000000000AD /* LoginSubviews.swift */; };
+
+
+		AB00000000000000000000C1 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00000000000000000000C2 /* SceneDelegate.swift */; };
+
+
+		AB00000000000000000003D1 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AB00000000000000000003D2 /* InfoPlist.strings */; };
+		AB00000000000000000003D7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AB00000000000000000003D8 /* PrivacyInfo.xcprivacy */; };
+
+
+		AB00000000000000000007F1 /* DemoLocalizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = AB00000000000000000007F2 /* DemoLocalizable.strings */; };
+		AB00000000000000000008A1 /* phone_ringing.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = AB00000000000000000008A2 /* phone_ringing.mp3 */; };
+		B77FA34A30D38D0A00F9C9E2 /* TUIChatKit in Frameworks */ = {isa = PBXBuildFile; productRef = B77FA34930D38D0A00F9C9E2 /* TUIChatKit */; };
+		B77FA34D30D38D2800F9C9E2 /* TUIChatKit in Frameworks */ = {isa = PBXBuildFile; productRef = B77FA34C30D38D2800F9C9E2 /* TUIChatKit */; };
+		B77FA35430D38E6A00F9C9E2 /* TUIChatKit in Frameworks */ = {isa = PBXBuildFile; productRef = B77FA35330D38E6A00F9C9E2 /* TUIChatKit */; };
+		B77FA35730D38E9000F9C9E2 /* TUICallKit_Swift in Frameworks */ = {isa = PBXBuildFile; productRef = B77FA35630D38E9000F9C9E2 /* TUICallKit_Swift */; };
+		D2CC39C3B973239BAC1A0839 /* TUIRoomKit in Frameworks */ = {isa = PBXBuildFile; productRef = FCBD6D86929D9C5086422EBA /* TUIRoomKit */; };
+
+
+
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+
+
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		161326BE2F693A6F00EBFF2E /* CoreTelephony.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreTelephony.framework; path = System/Library/Frameworks/CoreTelephony.framework; sourceTree = SDKROOT; };
+
+
+		161326D12F697B0000EBFF2E /* ChatDemo-Debug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "ChatDemo-Debug.entitlements"; sourceTree = "<group>"; };
+		161326D22F697B0100EBFF2E /* ChatDemo-Release.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "ChatDemo-Release.entitlements"; sourceTree = "<group>"; };
+
+		16CF01AA000000000000AA02 /* ChatFlowCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatFlowCoordinator.swift; sourceTree = "<group>"; };
+		16CF01AA000000000000BB02 /* VoiceMessageSettingPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMessageSettingPages.swift; sourceTree = "<group>"; };
+		16CF01AA000000000000CC02 /* DemoPageConfigs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoPageConfigs.swift; sourceTree = "<group>"; };
+
+		16CF01AA000000000000CC08 /* CustomLinkMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomLinkMessage.swift; sourceTree = "<group>"; };
+		16CF01AA000000000000DD02 /* HomeTabBarController+Tabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeTabBarController+Tabs.swift"; sourceTree = "<group>"; };
+		16CF01AA000000000000DD04 /* HomeTabBarController+UnreadBadges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeTabBarController+UnreadBadges.swift"; sourceTree = "<group>"; };
+		16CF01AA000000000000DD06 /* HomeTabBarController+Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeTabBarController+Appearance.swift"; sourceTree = "<group>"; };
+
+		16CF01AA000000000000DD0A /* HiddenBarNavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenBarNavigationController.swift; sourceTree = "<group>"; };
+		16CF01AA000000000000DD0B /* HomeTabBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTabBarView.swift; sourceTree = "<group>"; };
+		16CF01AA000000000000EF02 /* DemoLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoLocalization.swift; sourceTree = "<group>"; };
+		16CF01AA000000000000EF04 /* DemoLocalizable.bundle */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = DemoLocalizable.bundle; sourceTree = "<group>"; };
+
+
+
+
+
+		A30527642E6EC1B700276146 /* ChatDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChatDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A32424D92E6EC0050075F614 /* HomePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePage.swift; sourceTree = "<group>"; };
+		A32424DA2E6EC0050075F614 /* LoginPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginPage.swift; sourceTree = "<group>"; };
+		A32424DB2E6EC0050075F614 /* SettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPage.swift; sourceTree = "<group>"; };
+		A32424DD2E6EC0050075F614 /* appConfig.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = appConfig.json; sourceTree = "<group>"; };
+		A32424DE2E6EC0050075F614 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A32424DF2E6EC0050075F614 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A32424E12E6EC0050075F614 /* GenerateTestUserSig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateTestUserSig.swift; sourceTree = "<group>"; };
+		A32424E22E6EC0050075F614 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A32424F42E6EC0050075F614 /* RootViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootViewController.swift; sourceTree = "<group>"; };
+
+		AB00000000000000000000AD /* LoginSubviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginSubviews.swift; sourceTree = "<group>"; };
+
+
+		AB00000000000000000000C2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+
+		AB00000000000000000000E8 /* ChatDemo-AppStore.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "ChatDemo-AppStore.entitlements"; sourceTree = "<group>"; };
+
+		AB00000000000000000003D3 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		AB00000000000000000003D4 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		AB00000000000000000003D5 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		AB00000000000000000003D6 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		AB00000000000000000003D8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+
+
+		AB00000000000000000007F3 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/DemoLocalizable.strings"; sourceTree = "<group>"; };
+		AB00000000000000000007F4 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/DemoLocalizable.strings"; sourceTree = "<group>"; };
+		AB00000000000000000007F5 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/DemoLocalizable.strings; sourceTree = "<group>"; };
+		AB00000000000000000007F6 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/DemoLocalizable.strings; sourceTree = "<group>"; };
+		AB00000000000000000008A2 /* phone_ringing.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = phone_ringing.mp3; sourceTree = "<group>"; };
+
+
+
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		B77FA36B30D39A7C00F9C9E2 /* Room */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Room; sourceTree = "<group>"; };
+
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+
+		736B3438CD4CFAA7939F606F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B77FA34D30D38D2800F9C9E2 /* TUIChatKit in Frameworks */,
+				161326BF2F693A6F00EBFF2E /* CoreTelephony.framework in Frameworks */,
+				B77FA35730D38E9000F9C9E2 /* TUICallKit_Swift in Frameworks */,
+				B77FA34A30D38D0A00F9C9E2 /* TUIChatKit in Frameworks */,
+				D2CC39C3B973239BAC1A0839 /* TUIRoomKit in Frameworks */,
+				B77FA35430D38E6A00F9C9E2 /* TUIChatKit in Frameworks */,
+
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		06152C22A88379FD87B6CFAF = {
+			isa = PBXGroup;
+			children = (
+				A32424E62E6EC0050075F614 /* ChatDemo */,
+
+
+				93794F2383C516BE71859D82 /* Products */,
+				65D6509523A1AF803D6EEA96 /* Frameworks */,
+			);
+			sourceTree = "<group>";
+		};
+
+		65D6509523A1AF803D6EEA96 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				161326BE2F693A6F00EBFF2E /* CoreTelephony.framework */,
+
+
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		93794F2383C516BE71859D82 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A30527642E6EC1B700276146 /* ChatDemo.app */,
+
+
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A32424DC2E6EC0050075F614 /* Pages */ = {
+			isa = PBXGroup;
+			children = (
+				AB00000000000000000000E9 /* Home */,
+				AB00000000000000000000EA /* Login */,
+				AB00000000000000000000EB /* Settings */,
+			);
+			path = Pages;
+			sourceTree = "<group>";
+		};
+		A32424E62E6EC0050075F614 /* ChatDemo */ = {
+			isa = PBXGroup;
+			children = (
+				AB00000000000000000000E0 /* Sources */,
+				AB00000000000000000000E1 /* Resources */,
+				AB00000000000000000000E2 /* Configuration */,
+			);
+			path = ChatDemo;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000000E0 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				B77FA36B30D39A7C00F9C9E2 /* Room */,
+				AB00000000000000000000E3 /* App */,
+				A32424DC2E6EC0050075F614 /* Pages */,
+				AB00000000000000000000E4 /* Navigation */,
+
+				A32424E12E6EC0050075F614 /* GenerateTestUserSig.swift */,
+				AB00000000000000000000E7 /* Support */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000000E1 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A32424DF2E6EC0050075F614 /* Assets.xcassets */,
+
+
+				AB00000000000000000003D2 /* InfoPlist.strings */,
+				AB00000000000000000007F2 /* DemoLocalizable.strings */,
+				AB00000000000000000003D8 /* PrivacyInfo.xcprivacy */,
+				AB00000000000000000008A2 /* phone_ringing.mp3 */,
+				16CF01AA000000000000EF04 /* DemoLocalizable.bundle */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000000E2 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				A32424E22E6EC0050075F614 /* Info.plist */,
+				161326D12F697B0000EBFF2E /* ChatDemo-Debug.entitlements */,
+				161326D22F697B0100EBFF2E /* ChatDemo-Release.entitlements */,
+				AB00000000000000000000E8 /* ChatDemo-AppStore.entitlements */,
+				A32424DD2E6EC0050075F614 /* appConfig.json */,
+			);
+			path = Configuration;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000000E3 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A32424DE2E6EC0050075F614 /* AppDelegate.swift */,
+				AB00000000000000000000C2 /* SceneDelegate.swift */,
+				A32424F42E6EC0050075F614 /* RootViewController.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000000E4 /* Navigation */ = {
+			isa = PBXGroup;
+			children = (
+				16CF01AA000000000000AA02 /* ChatFlowCoordinator.swift */,
+				16CF01AA000000000000CC02 /* DemoPageConfigs.swift */,
+
+				16CF01AA000000000000CC08 /* CustomLinkMessage.swift */,
+
+			);
+			path = Navigation;
+			sourceTree = "<group>";
+		};
+
+		AB00000000000000000000E7 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+
+				16CF01AA000000000000EF02 /* DemoLocalization.swift */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000000E9 /* Home */ = {
+			isa = PBXGroup;
+			children = (
+				A32424D92E6EC0050075F614 /* HomePage.swift */,
+				16CF01AA000000000000DD02 /* HomeTabBarController+Tabs.swift */,
+				16CF01AA000000000000DD04 /* HomeTabBarController+UnreadBadges.swift */,
+				16CF01AA000000000000DD06 /* HomeTabBarController+Appearance.swift */,
+
+				16CF01AA000000000000DD0A /* HiddenBarNavigationController.swift */,
+				16CF01AA000000000000DD0B /* HomeTabBarView.swift */,
+			);
+			path = Home;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000000EA /* Login */ = {
+			isa = PBXGroup;
+			children = (
+				A32424DA2E6EC0050075F614 /* LoginPage.swift */,
+
+				AB00000000000000000000AD /* LoginSubviews.swift */,
+			);
+			path = Login;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000000EB /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				A32424DB2E6EC0050075F614 /* SettingsPage.swift */,
+
+				16CF01AA000000000000BB02 /* VoiceMessageSettingPages.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+
+
+		F46C707D758A05C4A3BEE0B2 /* ChatDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3543F57F37ECC8690B63763D /* Build configuration list for PBXNativeTarget "ChatDemo" */;
+			buildPhases = (
+				960AC3DB982879A761D2CE93 /* Sources */,
+				736B3438CD4CFAA7939F606F /* Frameworks */,
+				CEAD06132DA9128900E92F24 /* Resources */,
+
+			);
+			buildRules = (
+			);
+			dependencies = (
+
+			);
+			fileSystemSynchronizedGroups = (
+				B77FA36B30D39A7C00F9C9E2 /* Room */,
+			);
+			name = ChatDemo;
+			packageProductDependencies = (
+				FCBD6D86929D9C5086422EBA /* TUIRoomKit */,
+
+				B77FA34930D38D0A00F9C9E2 /* TUIChatKit */,
+				B77FA34C30D38D2800F9C9E2 /* TUIChatKit */,
+				B77FA35330D38E6A00F9C9E2 /* TUIChatKit */,
+				B77FA35630D38E9000F9C9E2 /* TUICallKit_Swift */,
+			);
+			productName = ChatApp;
+			productReference = A30527642E6EC1B700276146 /* ChatDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E6F3900DD7B5D309DE65B878 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 2630;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+
+				};
+			};
+			buildConfigurationList = 11AB62D2545EF2D0C5E3D465 /* Build configuration list for PBXProject "ChatDemo" */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				"zh-Hans",
+				"zh-Hant",
+				ar,
+			);
+			mainGroup = 06152C22A88379FD87B6CFAF;
+			packageReferences = (
+				AD1EC1F64E0845F06584E3B2 /* XCLocalSwiftPackageReference "../../room" */,
+
+				B77FA35230D38E6900F9C9E2 /* XCLocalSwiftPackageReference "../uikit" */,
+				B77FA35530D38E9000F9C9E2 /* XCLocalSwiftPackageReference "../../call/TUICallKit_Swift" */,
+
+			);
+			productRefGroup = 93794F2383C516BE71859D82 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F46C707D758A05C4A3BEE0B2 /* ChatDemo */,
+
+
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+
+		CEAD06132DA9128900E92F24 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A32424F12E6EC0050075F614 /* appConfig.json in Resources */,
+				A32424F32E6EC0050075F614 /* Assets.xcassets in Resources */,
+				16CF01AA000000000000EF03 /* DemoLocalizable.bundle in Resources */,
+
+
+				AB00000000000000000003D1 /* InfoPlist.strings in Resources */,
+				AB00000000000000000007F1 /* DemoLocalizable.strings in Resources */,
+				AB00000000000000000003D7 /* PrivacyInfo.xcprivacy in Resources */,
+				AB00000000000000000008A1 /* phone_ringing.mp3 in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+
+		960AC3DB982879A761D2CE93 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A32424E72E6EC0050075F614 /* SettingsPage.swift in Sources */,
+
+				16CF01AA000000000000BB03 /* VoiceMessageSettingPages.swift in Sources */,
+
+
+				A32424EB2E6EC0050075F614 /* AppDelegate.swift in Sources */,
+				A32424F52E6EC0050075F614 /* RootViewController.swift in Sources */,
+				A32424EC2E6EC0050075F614 /* HomePage.swift in Sources */,
+				16CF01AA000000000000DD01 /* HomeTabBarController+Tabs.swift in Sources */,
+				16CF01AA000000000000DD03 /* HomeTabBarController+UnreadBadges.swift in Sources */,
+				16CF01AA000000000000DD05 /* HomeTabBarController+Appearance.swift in Sources */,
+
+				16CF01AA000000000000DD09 /* HiddenBarNavigationController.swift in Sources */,
+				16CF01AA000000000000DD0C /* HomeTabBarView.swift in Sources */,
+
+
+
+				16CF01AA000000000000AA03 /* ChatFlowCoordinator.swift in Sources */,
+				16CF01AA000000000000EF01 /* DemoLocalization.swift in Sources */,
+				16CF01AA000000000000CC01 /* DemoPageConfigs.swift in Sources */,
+
+				16CF01AA000000000000CC07 /* CustomLinkMessage.swift in Sources */,
+				A32424EE2E6EC0050075F614 /* GenerateTestUserSig.swift in Sources */,
+				A32424EF2E6EC0050075F614 /* LoginPage.swift in Sources */,
+
+				AB00000000000000000000AC /* LoginSubviews.swift in Sources */,
+				AB00000000000000000000C1 /* SceneDelegate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		AB00000000000000000003D2 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				AB00000000000000000003D3 /* zh-Hans */,
+				AB00000000000000000003D4 /* zh-Hant */,
+				AB00000000000000000003D5 /* en */,
+				AB00000000000000000003D6 /* ar */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		AB00000000000000000007F2 /* DemoLocalizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				AB00000000000000000007F3 /* zh-Hans */,
+				AB00000000000000000007F4 /* zh-Hant */,
+				AB00000000000000000007F5 /* en */,
+				AB00000000000000000007F6 /* ar */,
+			);
+			name = DemoLocalizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		125C9F740FAC230133E7F6D4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "ChatDemo/Configuration/ChatDemo-Release.entitlements";
+				CODE_SIGN_IDENTITY = "";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = "";
+				INFOPLIST_FILE = ChatDemo/Configuration/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.imchat.imchat.uikit;
+				PRODUCT_NAME = ChatDemo;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+
+
+		240EC12F542C9CCC37C0E58F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		480FED4839B73279DD6FF84B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "ChatDemo/Configuration/ChatDemo-Debug.entitlements";
+				CODE_SIGN_IDENTITY = "";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = "";
+				INFOPLIST_FILE = ChatDemo/Configuration/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.tencent.tuikit.demo.xa;
+				PRODUCT_NAME = ChatDemo;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		63F55C054D324B9D41E23953 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+
+
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		11AB62D2545EF2D0C5E3D465 /* Build configuration list for PBXProject "ChatDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				240EC12F542C9CCC37C0E58F /* Debug */,
+				63F55C054D324B9D41E23953 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+
+		3543F57F37ECC8690B63763D /* Build configuration list for PBXNativeTarget "ChatDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				480FED4839B73279DD6FF84B /* Debug */,
+				125C9F740FAC230133E7F6D4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AD1EC1F64E0845F06584E3B2 /* XCLocalSwiftPackageReference "../../room" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../room;
+		};
+		B77FA35230D38E6900F9C9E2 /* XCLocalSwiftPackageReference "../uikit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../uikit;
+		};
+		B77FA35530D38E9000F9C9E2 /* XCLocalSwiftPackageReference "../../call/TUICallKit_Swift" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../call/TUICallKit_Swift;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+
+
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+
+		B77FA34930D38D0A00F9C9E2 /* TUIChatKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TUIChatKit;
+		};
+		B77FA34C30D38D2800F9C9E2 /* TUIChatKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TUIChatKit;
+		};
+		B77FA35330D38E6A00F9C9E2 /* TUIChatKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TUIChatKit;
+		};
+		B77FA35630D38E9000F9C9E2 /* TUICallKit_Swift */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TUICallKit_Swift;
+		};
+
+
+		FCBD6D86929D9C5086422EBA /* TUIRoomKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD1EC1F64E0845F06584E3B2 /* XCLocalSwiftPackageReference "../../room" */;
+			productName = TUIRoomKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = E6F3900DD7B5D309DE65B878 /* Project object */;
+}

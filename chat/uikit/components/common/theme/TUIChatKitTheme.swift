@@ -6,6 +6,18 @@ public enum TUIChatKitTheme {
     public static var colors: TUIChatKitColorScheme {
         return TUIChatKitColorScheme()
     }
+
+    public static var fonts: SemanticFontScheme {
+        return FontScheme
+    }
+
+    public static var metrics: SemanticMetricsScheme {
+        return MetricsScheme
+    }
+
+    public static var spacing: SemanticSpacingScheme { SpacingScheme }
+
+    public static var radius: SemanticRadiusScheme { RadiusScheme }
 }
 
 public struct TUIChatKitColorScheme {
@@ -86,6 +98,52 @@ public struct TUIChatKitColorScheme {
     public var listColorDefault: UIColor { dynamic(\.listColorDefault) }
 
     public var switchColorOn: UIColor { dynamic(\.switchColorOn) }
+
+    public var bgColorDialogModule: UIColor { dynamic(\.bgColorDialogModule) }
+
+    public var bgColorFunction: UIColor { dynamic(\.bgColorFunction) }
+
+    public var bgColorTagMask: UIColor { dynamic(\.bgColorTagMask) }
+
+    public var bgColorElementMask: UIColor { dynamic(\.bgColorElementMask) }
+
+    public var bgColorEmojiPanel: UIColor { dynamic(\.bgColorEmojiPanel) }
+
+    public var textColorSummary: UIColor { dynamic(\.textColorSummary) }
+
+    public var textColorFloating: UIColor { dynamic(\.textColorFloating) }
+
+    public var listColorHover: UIColor { dynamic(\.listColorHover) }
+
+    public var listColorFocused: UIColor { dynamic(\.listColorFocused) }
+
+    public var buttonColorPrimaryActive: UIColor { dynamic(\.buttonColorPrimaryActive) }
+
+    public var buttonColorSecondaryActive: UIColor { dynamic(\.buttonColorSecondaryActive) }
+
+    public var buttonColorAccept: UIColor { dynamic(\.buttonColorAccept) }
+
+    public var floatingColorOperate: UIColor { dynamic(\.floatingColorOperate) }
+
+    public var dropdownColorActive: UIColor { dynamic(\.dropdownColorActive) }
+
+    public var checkboxColorSelected: UIColor { dynamic(\.checkboxColorSelected) }
+
+    public var switchColorOff: UIColor { dynamic(\.switchColorOff) }
+
+    public var tabColorSelected: UIColor { dynamic(\.tabColorSelected) }
+
+    public var tabColorUnselected: UIColor { dynamic(\.tabColorUnselected) }
+
+    public var toastColorDefault: UIColor { dynamic(\.toastColorDefault) }
+
+    public var tagColorLevel1: UIColor { dynamic(\.tagColorLevel1) }
+
+    public var tagColorLevel2: UIColor { dynamic(\.tagColorLevel2) }
+
+    public var tagColorLevel3: UIColor { dynamic(\.tagColorLevel3) }
+
+    public var tagColorLevel4: UIColor { dynamic(\.tagColorLevel4) }
 
     public var clearColor: UIColor { dynamic(\.clearColor) }
 

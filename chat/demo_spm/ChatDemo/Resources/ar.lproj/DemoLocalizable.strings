@@ -1,0 +1,4 @@
+/* Demo-only strings. Resolved by LocalizedDemoString() with the in-app language (LanguageHelper). */
+
+/* 06-14 logout confirm sheet description */
+"DemoLogoutConfirmMessage" = "لن يؤدي تسجيل الخروج إلى حذف أي سجلات سابقة، ويمكنك الاستمرار في استخدام هذا الحساب عند تسجيل الدخول في المرة القادمة.";

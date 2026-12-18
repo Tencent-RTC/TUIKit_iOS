@@ -148,9 +148,9 @@ final class MergedMessageDetailViewController: UIViewController, SystemNavigatio
     }
 
     private func setupViewStyle() {
-        let listColor = TUIChatKitTheme.colors.listColorDefault
-        view.backgroundColor = listColor
-        tableView.backgroundColor = listColor
+        let backgroundColor = TUIChatKitTheme.colors.bgColorDefault
+        view.backgroundColor = backgroundColor
+        tableView.backgroundColor = backgroundColor
     }
 
     private func registerCells() {
@@ -263,6 +263,8 @@ final class MergedMessageDetailViewController: UIViewController, SystemNavigatio
                 guard tapped.status != .violation else { return }
                 self?.openInnerMergedDetail(tapped)
             },
+            conversationID: message.conversationType == .c2c && !message.to.isEmpty
+                ? ChatUtil.getC2CConversationID(message.to) : nil,
             audioPlaybackScope: audioPlaybackScope
         )
     }
@@ -359,9 +361,7 @@ final class MergedMessageDetailViewController: UIViewController, SystemNavigatio
     }
 
     private func isQuotedOriginalUnreachable(_ quoteInfo: MessageQuoteInfo) -> Bool {
-        if quoteInfo.status == .revoked { return true }
-        if quoteInfo.status == .deleted, quoteInfo.messagePayload == nil { return true }
-        return false
+        return quoteInfo.status == .deleted || quoteInfo.status == .revoked
     }
 
     private func indexOfLoadedQuotedMessage(_ quoteInfo: MessageQuoteInfo) -> Int? {

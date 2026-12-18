@@ -1,0 +1,4 @@
+/* Demo-only strings. Resolved by LocalizedDemoString() with the in-app language (LanguageHelper). */
+
+/* 06-14 logout confirm sheet description */
+"DemoLogoutConfirmMessage" = "退出後不會刪除任何歷史資料，下次登入依然可以使用本帳號。";

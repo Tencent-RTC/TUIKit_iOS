@@ -4,16 +4,16 @@ import ImSDK_Plus
 final class RealtimeASRSessionImpl {
     static let errStartTimeout: Int32 = -1001
 
-    private static let baseUploadBatchFrames = 5
-    private static let baseFrameDurationMs = 20
+    private static let uploadBatchDurationMs = 120
+    private static let baseFrameDurationMs = 40
     private static let flushLogThreshold = 3
     private static let flushLogInterval = 50
 
     weak var owner: RealtimeASRSession?
     var language = "zh"
     var startTimeoutMs = 5000
-    var uploadBatchFrames = RealtimeASRSessionImpl.baseUploadBatchFrames
-    var uploadMaxFramesPerCall = 100
+    var uploadBatchFrames = RealtimeASRSessionImpl.uploadBatchDurationMs / RealtimeASRSessionImpl.baseFrameDurationMs
+    var uploadMaxFramesPerCall = 50
     var onLog: ((String) -> Void)?
     var onError: ((Int32, String) -> Void)?
 
@@ -90,7 +90,7 @@ final class RealtimeASRSessionImpl {
 
     func applyOpusFrameDuration(_ frameDurationMs: Int) {
         guard frameDurationMs > 0 else { return }
-        uploadBatchFrames = max(1, Self.baseUploadBatchFrames * Self.baseFrameDurationMs / frameDurationMs)
+        uploadBatchFrames = max(1, Self.uploadBatchDurationMs / frameDurationMs)
     }
 
     func stop(onStopped: (() -> Void)? = nil) {

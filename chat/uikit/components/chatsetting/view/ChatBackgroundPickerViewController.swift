@@ -6,7 +6,7 @@ import Kingfisher
 final class ChatBackgroundPickerViewController: UIViewController {
     private static let panelHeightRatio: CGFloat = 0.65
 
-    private static let panelCornerRadius: CGFloat = CGFloat(RadiusScheme.largeRadius)
+    private static let panelCornerRadius: CGFloat = MetricsScheme.sheetRadius
 
     private static let headerHorizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
@@ -22,7 +22,6 @@ final class ChatBackgroundPickerViewController: UIViewController {
 
     private static let previewHeight: CGFloat = 120
 
-    private static let dimAlpha: CGFloat = 0.4
 
     private let conversationID: String
 
@@ -38,7 +37,11 @@ final class ChatBackgroundPickerViewController: UIViewController {
 
     private let titleLabel = UILabel()
 
-    private let closeButton = UIButton(type: .custom)
+    private let closeButton: ExpandedHitButton = {
+        let button = ExpandedHitButton(type: .custom)
+        button.hitAreaExpansion = 6
+        return button
+    }()
 
     private var collectionView: UICollectionView?
 
@@ -115,18 +118,18 @@ final class ChatBackgroundPickerViewController: UIViewController {
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
         view.backgroundColor = .clear
-        dimView.backgroundColor = UIColor.black.withAlphaComponent(Self.dimAlpha)
-        panelView.backgroundColor = colors.bgColorOperate
+        dimView.backgroundColor = TUIChatKitTheme.colors.bgColorMask
+        panelView.backgroundColor = colors.listColorDefault
         panelView.layer.cornerRadius = Self.panelCornerRadius
         panelView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         panelView.layer.masksToBounds = true
         titleLabel.text = LocalizedChatString("SelectChatBackground")
-        titleLabel.font = FontScheme.caption1Bold
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         closeButton.setTitle("×", for: .normal)
         closeButton.setTitleColor(colors.textColorSecondary, for: .normal)
         closeButton.titleLabel?.font = FontScheme.body3Regular
-        collectionView?.backgroundColor = colors.bgColorOperate
+        collectionView?.backgroundColor = colors.listColorDefault
     }
 
     @objc private func handleDismiss() {
@@ -196,7 +199,7 @@ final class ChatBackgroundPreviewCell: UICollectionViewCell {
             make.center.equalToSuperview()
         }
         let colors = TUIChatKitTheme.colors
-        contentView.backgroundColor = colors.bgColorTopBar
+        contentView.backgroundColor = colors.bgColorDefault
         contentView.layer.cornerRadius = Self.contentCornerRadius
         contentView.layer.masksToBounds = true
         previewImageView.contentMode = .scaleAspectFill

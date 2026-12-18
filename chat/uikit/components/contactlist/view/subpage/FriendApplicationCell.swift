@@ -14,9 +14,9 @@ final class FriendApplicationCell: UITableViewCell {
 
     private static let buttonWidth: CGFloat = 70
 
-    private static let buttonHeight: CGFloat = 32
+    private static let buttonHeight: CGFloat = MetricsScheme.smallButtonH
 
-    private static let buttonCornerRadius: CGFloat = 10
+    private static let buttonCornerRadius: CGFloat = MetricsScheme.smallButtonRadius
 
     private static let buttonSpacing: CGFloat = 10
 
@@ -114,11 +114,11 @@ final class FriendApplicationCell: UITableViewCell {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorOperate
-        contentView.backgroundColor = colors.bgColorOperate
-        nameLabel.font = FontScheme.caption2Regular
+        backgroundColor = colors.listColorDefault
+        contentView.backgroundColor = colors.listColorDefault
+        nameLabel.font = FontScheme.fontBody
         nameLabel.textColor = colors.textColorPrimary
-        wordingLabel.font = FontScheme.caption3Regular
+        wordingLabel.font = FontScheme.fontSummary
         wordingLabel.textColor = colors.textColorSecondary
         styleActionButton(
             acceptButton,
@@ -143,7 +143,7 @@ final class FriendApplicationCell: UITableViewCell {
                                    borderColor: UIColor?) {
         button.setTitle(title, for: .normal)
         button.setTitleColor(titleColor, for: .normal)
-        button.titleLabel?.font = FontScheme.caption2Regular
+        button.titleLabel?.font = FontScheme.fontSummary
         button.backgroundColor = backgroundColor
         button.layer.cornerRadius = Self.buttonCornerRadius
         button.layer.masksToBounds = true

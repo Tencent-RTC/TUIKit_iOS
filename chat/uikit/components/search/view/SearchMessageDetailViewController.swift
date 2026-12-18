@@ -9,7 +9,7 @@ final class SearchMessageDetailViewController: UIViewController {
 
     private static let dividerHorizontalInset: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let dividerHeight: CGFloat = 0.5
+    private static let dividerHeight: CGFloat = MetricsScheme.hairline
 
     private static let loadMorePrefetchThreshold = 3
 
@@ -38,6 +38,8 @@ final class SearchMessageDetailViewController: UIViewController {
     private let dividerView = UIView()
 
     private let statusView = SearchStatusView()
+
+    private let statusBarBackdropView = UIView()
 
     private lazy var tableView: UITableView = {
         let table = UITableView(frame: .zero, style: .plain)
@@ -91,6 +93,7 @@ final class SearchMessageDetailViewController: UIViewController {
         }
         headerView.onTap = { [weak self] in self?.handleHeaderTap() }
 
+        view.addSubview(statusBarBackdropView)
         view.addSubview(searchBar)
         view.addSubview(headerView)
         view.addSubview(dividerView)
@@ -100,6 +103,10 @@ final class SearchMessageDetailViewController: UIViewController {
         searchBar.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
+        }
+        statusBarBackdropView.snp.makeConstraints { make in
+            make.top.leading.trailing.equalToSuperview()
+            make.bottom.equalTo(searchBar.snp.top)
         }
         headerView.snp.makeConstraints { make in
             make.top.equalTo(searchBar.snp.bottom)
@@ -124,8 +131,10 @@ final class SearchMessageDetailViewController: UIViewController {
 
     private func setupStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorOperate
-        tableView.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = colors.bgColorDefault
+        // 状态栏区域与搜索栏（SearchFieldBar: listColorDefault）同色
+        statusBarBackdropView.backgroundColor = colors.listColorDefault
+        tableView.backgroundColor = colors.listColorDefault
         dividerView.backgroundColor = colors.strokeColorPrimary
         headerView.configure(name: conversationName, avatarURL: conversationAvatar)
     }
@@ -203,26 +212,26 @@ extension SearchMessageDetailViewController: UITableViewDataSource {
         let title = SearchHighlightBuilder.attributedText(
             text: senderName,
             keyword: "",
-            font: FontScheme.caption2Bold,
+            font: FontScheme.fontBody,
             normalColor: colors.textColorPrimary,
-            highlightColor: colors.textColorLink
+            highlightColor: colors.buttonColorPrimaryDefault
         )
         let subtitle: NSAttributedString
         if abstract.contains("[TUIEmoji_") {
             subtitle = SearchHighlightBuilder.attributedTextWithEmoji(
                 text: abstract,
                 keyword: currentKeyword,
-                font: FontScheme.caption3Regular,
+                font: FontScheme.fontSummary,
                 normalColor: colors.textColorSecondary,
-                highlightColor: colors.textColorLink
+                highlightColor: colors.buttonColorPrimaryDefault
             )
         } else {
             subtitle = SearchHighlightBuilder.attributedText(
                 text: abstract,
                 keyword: currentKeyword,
-                font: FontScheme.caption3Regular,
+                font: FontScheme.fontSummary,
                 normalColor: colors.textColorSecondary,
-                highlightColor: colors.textColorLink
+                highlightColor: colors.buttonColorPrimaryDefault
             )
         }
         cell.configure(
@@ -246,7 +255,7 @@ extension SearchMessageDetailViewController: UITableViewDelegate {
     }
 
     func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        if indexPath.row == messages.count - Self.loadMorePrefetchThreshold {
+        if indexPath.row >= messages.count - Self.loadMorePrefetchThreshold {
             viewModel.loadMoreMessages()
         }
     }
@@ -323,13 +332,14 @@ final class SearchConversationHeaderView: UIView {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        backgroundColor = colors.bgColorTopBar
-        nameLabel.font = FontScheme.caption1Bold
+        backgroundColor = colors.listColorDefault
+        nameLabel.font = FontScheme.body5Medium
         nameLabel.textColor = colors.textColorPrimary
         nameLabel.numberOfLines = 1
         nameLabel.lineBreakMode = .byTruncatingTail
-        chevronView.image = UIImage(systemName: "chevron.right")
-        chevronView.tintColor = colors.textColorSecondary
+        chevronView.image = AtomicXChatResources.image(named: "search_more_arrow")?
+            .withRenderingMode(.alwaysTemplate).imageFlippedForRightToLeftLayoutDirection()
+        chevronView.tintColor = colors.textColorTertiary
         chevronView.contentMode = .scaleAspectFit
     }
 

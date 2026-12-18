@@ -2,6 +2,10 @@ import Foundation
 import UIKit
 import AtomicXCore
 
+protocol MessageBubbleMaxWidthUpdatable: AnyObject {
+    func updateMaxBubbleWidth(_ maxWidth: CGFloat)
+}
+
 enum MessageContentViewFactory {
 
     static func makeContentView(for kind: MessageContentKind) -> MessageContentView {

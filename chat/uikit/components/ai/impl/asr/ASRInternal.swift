@@ -3,10 +3,15 @@ import ImSDK_Plus
 import TXLiteAVSDK_VoiceAI_iOS
 
 struct RealtimeASRResponse {
+    static let sliceTypeStable = 2
+
     let sessionID: String
     let chunkIndex: Int
     let isFinished: Bool
     let text: String
+    let sliceType: Int
+
+    var isSentenceStable: Bool { sliceType == Self.sliceTypeStable }
 }
 
 final class RealtimeASRResponseListener: NSObject, V2TIMSDKListener {
@@ -80,6 +85,7 @@ protocol VoiceAIAudioEngineDelegate: AnyObject {
     func voiceAIAudioEngine(_ engine: VoiceAIAudioEngine, didOutputOpus packet: Data)
     func voiceAIAudioEngine(_ engine: VoiceAIAudioEngine, didDetectOpusFormat frameDurationMs: Int, sampleRate: Int, channels: Int)
     func voiceAIAudioEngine(_ engine: VoiceAIAudioEngine, didFail message: String)
+    func voiceAIAudioEngineDidActivateVoiceprint(_ engine: VoiceAIAudioEngine)
 }
 
 final class VoiceAIAudioEngine: NSObject {

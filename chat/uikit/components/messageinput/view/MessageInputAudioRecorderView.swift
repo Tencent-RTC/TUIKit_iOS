@@ -36,6 +36,8 @@ enum AudioRecorderGesturePolicy {
 final class MessageInputAudioRecorderView: UIView {
     private let backgroundView = RecorderGradientBackgroundView()
 
+    private let arcView = AudioRecorderReleaseArcView()
+
     private let statusLabel = UILabel()
 
     private let cancelButton = RecorderCircleButton()
@@ -60,23 +62,31 @@ final class MessageInputAudioRecorderView: UIView {
 
     private static let autoStopCountdownThresholdMs: Int = 10000
 
-    private static let gradientLocations: [CGFloat] = [0, 0.42, 0.67, 1.0]
-
     private let maxDurationMs: Int
     private let allowSendOriginalVoice: Bool
     private let initialFinger: CGPoint
 
-    private let actionSize: CGFloat = 80
+    // 02-17/02-18: 72pt translucent circles (84pt when the finger is over them), 56pt from the screen edges.
+    private let actionSize: CGFloat = 72
 
-    private let cancelLeftMargin: CGFloat = CGFloat(SpacingScheme.maxSpacing)
+    private let activeActionSize: CGFloat = 84
 
-    private let cancelBottomMargin: CGFloat = 107
+    private let cancelLeftMargin: CGFloat = CGFloat(SpacingScheme.largeSpacing)
 
-    private let transcribeRightMargin: CGFloat = CGFloat(SpacingScheme.maxSpacing)
+    private let cancelBottomMargin: CGFloat = 210
 
-    private let transcribeBottomMargin: CGFloat = 107
+    private let transcribeRightMargin: CGFloat = CGFloat(SpacingScheme.largeSpacing)
 
-    private let statusBottomMargin: CGFloat = 199
+    private let transcribeBottomMargin: CGFloat = 210
+
+    private let statusBottomMargin: CGFloat = 148
+
+    // Bottom arc send area keeps the design artboard's 375x130 aspect.
+    private static let arcAspectRatio: CGFloat = 130.0 / 375.0
+
+    private static let idleActionAlpha: CGFloat = 0.18
+
+    private static let statusTextAlpha: CGFloat = 0.8
 
     private let statusHorizontalMargin: CGFloat = CGFloat(SpacingScheme.contentSpacing)
 
@@ -86,7 +96,7 @@ final class MessageInputAudioRecorderView: UIView {
 
     private static let compactArrowHeight: CGFloat = 8
 
-    private let bubbleBottomMargin: CGFloat = 231
+    private let bubbleBottomMargin: CGFloat = 320
 
     private let compactBubbleHeight: CGFloat = CGFloat(SpacingScheme.iconIconSpacing) * 2 + MessageInputAudioRecorderView.compactWaveformRowHeight + MessageInputAudioRecorderView.compactArrowHeight
 
@@ -185,22 +195,24 @@ final class MessageInputAudioRecorderView: UIView {
         let cancelActive = action == .cancel
         let transcribeActive = action == .transcribe
 
+        let idleColor = colors.textColorButton.withAlphaComponent(Self.idleActionAlpha)
         cancelButton.setActive(
             cancelActive,
-            idleColor: colors.buttonColorSecondaryDefault,
-            activeColor: colors.buttonColorHangupDefault,
-            contentColor: cancelActive ? colors.textColorButton : colors.textColorPrimary
+            idleColor: idleColor,
+            activeColor: colors.listColorDefault,
+            contentColor: cancelActive ? colors.textColorPrimary : colors.textColorButton
         )
         transcribeButton.setActive(
             transcribeActive,
-            idleColor: colors.buttonColorSecondaryDefault,
-            activeColor: colors.buttonColorPrimaryDefault,
-            contentColor: transcribeActive ? colors.textColorButton : colors.textColorPrimary
+            idleColor: idleColor,
+            activeColor: colors.listColorDefault,
+            contentColor: transcribeActive ? colors.textColorPrimary : colors.textColorButton
         )
+        arcView.setInactive(cancelActive || transcribeActive)
 
-        let bubbleColor: UIColor = cancelActive ? colors.buttonColorHangupDefault : colors.buttonColorPrimaryDefault
+        let bubbleColor: UIColor = cancelActive ? colors.textColorError : colors.bgColorBubbleOwn
         bubbleView.setBubbleColor(bubbleColor)
-        bubbleView.setContentColor(colors.textColorButton)
+        bubbleView.setContentColor(colors.textColorAntiPrimary)
         bubbleView.setPowerLevel(powerLevel)
         bubbleView.setDuration(durationMs)
     }
@@ -215,19 +227,24 @@ final class MessageInputAudioRecorderView: UIView {
         let height = bounds.height
         let isRTL = effectiveUserInterfaceLayoutDirection == .rightToLeft
 
-        let cancelX = isRTL ? width - cancelLeftMargin - actionSize : cancelLeftMargin
+        let arcHeight = width * Self.arcAspectRatio
+        arcView.frame = CGRect(x: 0, y: height - arcHeight, width: width, height: arcHeight)
+
+        let cancelSize = lastAction == .cancel ? activeActionSize : actionSize
+        let cancelX = isRTL ? width - cancelLeftMargin - cancelSize : cancelLeftMargin
         cancelButton.frame = CGRect(
             x: cancelX,
-            y: height - cancelBottomMargin - actionSize,
-            width: actionSize,
-            height: actionSize
+            y: height - cancelBottomMargin - cancelSize,
+            width: cancelSize,
+            height: cancelSize
         )
-        let transcribeX = isRTL ? transcribeRightMargin : width - transcribeRightMargin - actionSize
+        let transcribeSize = lastAction == .transcribe ? activeActionSize : actionSize
+        let transcribeX = isRTL ? transcribeRightMargin : width - transcribeRightMargin - transcribeSize
         transcribeButton.frame = CGRect(
             x: transcribeX,
-            y: height - transcribeBottomMargin - actionSize,
-            width: actionSize,
-            height: actionSize
+            y: height - transcribeBottomMargin - transcribeSize,
+            width: transcribeSize,
+            height: transcribeSize
         )
 
         statusLabel.numberOfLines = 0
@@ -283,6 +300,7 @@ final class MessageInputAudioRecorderView: UIView {
 
     private func constructHierarchy() {
         addSubview(backgroundView)
+        addSubview(arcView)
         addSubview(statusLabel)
         addSubview(cancelButton)
         addSubview(transcribeButton)
@@ -290,18 +308,22 @@ final class MessageInputAudioRecorderView: UIView {
     }
 
     private func setupStyle() {
-        backgroundColor = .clear
-        backgroundView.setGradientSpec(gradientColors(base: TUIChatKitTheme.colors.bgColorOperate), Self.gradientLocations)
-        statusLabel.font = FontScheme.caption2Medium
+        // Near-opaque scrim (as in WeChat) so the chat text underneath does not interfere.
+        backgroundColor = UIColor.black.withAlphaComponent(0.7)
+        backgroundView.isHidden = true
+        arcView.setInactive(false)
+        statusLabel.font = FontScheme.fontSummary
         statusLabel.textAlignment = .center
         statusLabel.numberOfLines = 0
-        statusLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
+        statusLabel.textColor = TUIChatKitTheme.colors.textColorButton.withAlphaComponent(Self.statusTextAlpha)
         statusLabel.text = LocalizedChatString(allowSendOriginalVoice ? "message_input_release_send_hint" : "InputRecordSlideToCancel")
         cancelButton.isHidden = !allowSendOriginalVoice
         transcribeButton.isHidden = !allowSendOriginalVoice
 
-        cancelButton.setTitle(LocalizedChatString("message_input_cancel"))
-        transcribeButton.setTitle(LocalizedChatString("message_input_transcribe_to_text"))
+        cancelButton.setIcon(AtomicXChatResources.image(named: "recorder_cancel"))
+        cancelButton.accessibilityLabel = LocalizedChatString("message_input_cancel")
+        transcribeButton.setTitle(LocalizedChatString("message_input_transcribe_glyph"))
+        transcribeButton.accessibilityLabel = LocalizedChatString("message_input_transcribe_to_text")
     }
 
     private func action(for state: AudioRecorderRecordUiState) -> AudioRecorderReleaseAction {
@@ -335,14 +357,6 @@ final class MessageInputAudioRecorderView: UIView {
         return max(Int(ceil(Double(remaining) / 1000)), 1)
     }
 
-    private func gradientColors(base: UIColor) -> [UIColor] {
-        return [
-            base.withAlphaComponent(0),
-            base.withAlphaComponent(0xB3 / 255.0),
-            base,
-            base
-        ]
-    }
 }
 
 // MARK: - 渐变背景（顶到底，对齐 Android `AudioRecorderOverlayBackgroundPolicy`）
@@ -833,16 +847,23 @@ final class RecorderBubbleView: UIView {
 final class RecorderCircleButton: UIView {
     private static let titleMinimumScaleFactor: CGFloat = 0.6
 
+    private static let iconSize: CGFloat = 28
+
     private let circleView = UIView()
 
     private let titleLabel = UILabel()
+
+    private let iconView = UIImageView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         circleView.layer.masksToBounds = true
         addSubview(circleView)
         circleView.addSubview(titleLabel)
-        titleLabel.font = FontScheme.caption1Bold
+        circleView.addSubview(iconView)
+        iconView.contentMode = .scaleAspectFit
+        isAccessibilityElement = true
+        titleLabel.font = FontScheme.fontPageTitle.withWeight(.semibold)
         titleLabel.textAlignment = .center
         titleLabel.adjustsFontSizeToFitWidth = true
         titleLabel.minimumScaleFactor = Self.titleMinimumScaleFactor
@@ -854,13 +875,20 @@ final class RecorderCircleButton: UIView {
 
     func setTitle(_ text: String) {
         titleLabel.text = text
+        accessibilityLabel = text
+    }
+
+    func setIcon(_ image: UIImage?) {
+        iconView.image = image?.withRenderingMode(.alwaysTemplate)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         circleView.frame = bounds
         circleView.layer.cornerRadius = bounds.width / 2
-        titleLabel.frame = bounds
+        titleLabel.frame = bounds.insetBy(dx: CGFloat(SpacingScheme.iconTextSpacing), dy: 0)
+        iconView.frame = CGRect(x: (bounds.width - Self.iconSize) / 2, y: (bounds.height - Self.iconSize) / 2,
+                                width: Self.iconSize, height: Self.iconSize)
     }
 
     func setActive(_ active: Bool, idleColor: UIColor, activeColor: UIColor, contentColor: UIColor) {
@@ -871,5 +899,83 @@ final class RecorderCircleButton: UIView {
         if titleLabel.textColor != contentColor {
             titleLabel.textColor = contentColor
         }
+        iconView.tintColor = contentColor
+    }
+}
+
+// MARK: - 底部弧形发送区（对齐 Android：发送态 bgColorBottomBar，滑到取消/转文字时 floatingColorDefault）
+
+private final class AudioRecorderReleaseArcView: UIView {
+    private static let curveHeightRatio: CGFloat = 40.0 / 130.0
+    private static let iconTopRatio: CGFloat = 34.0 / 130.0
+    private static let iconSize: CGFloat = 30
+
+    private let gradientLayer = CAGradientLayer()
+    private let maskLayer = CAShapeLayer()
+    private let iconView = UIImageView()
+    private var isInactive = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        gradientLayer.startPoint = CGPoint(x: 0.5, y: 0)
+        gradientLayer.endPoint = CGPoint(x: 0.5, y: 1)
+        gradientLayer.mask = maskLayer
+        layer.addSublayer(gradientLayer)
+
+        iconView.contentMode = .scaleAspectFit
+        iconView.image = AtomicXChatResources.image(named: "recorder_send_voice")?.withRenderingMode(.alwaysTemplate)
+        addSubview(iconView)
+        applyColors()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func setInactive(_ inactive: Bool) {
+        isInactive = inactive
+        applyColors()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        gradientLayer.frame = bounds
+        maskLayer.path = arcPath(in: bounds).cgPath
+        let iconTop = bounds.height * Self.iconTopRatio
+        iconView.frame = CGRect(
+            x: (bounds.width - Self.iconSize) / 2,
+            y: iconTop,
+            width: Self.iconSize,
+            height: Self.iconSize
+        )
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        applyColors()
+    }
+
+    private func applyColors() {
+        let colors = TUIChatKitTheme.colors
+        let resolvedTrait = traitCollection
+        let fill = (isInactive ? colors.floatingColorDefault : colors.bgColorBottomBar)
+            .resolvedColor(with: resolvedTrait).cgColor
+        gradientLayer.colors = [fill, fill]
+        iconView.tintColor = isInactive ? colors.textColorTertiary : colors.textColorSecondary
+    }
+
+    private func arcPath(in rect: CGRect) -> UIBezierPath {
+        let curveHeight = rect.height * Self.curveHeightRatio
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY + curveHeight))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.minY + curveHeight),
+            controlPoint: CGPoint(x: rect.midX, y: rect.minY - curveHeight)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.close()
+        return path
     }
 }

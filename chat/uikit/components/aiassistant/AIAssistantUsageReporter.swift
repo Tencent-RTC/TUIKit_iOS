@@ -12,8 +12,8 @@ enum AIAssistantUsageReporter {
         reportOnce(code: sendMessageMetricsCode)
     }
 
-    static func reportInvokeCallOnce() {
-        reportOnce(code: invokeCallMetricsCode)
+    static func reportInvokeCall() {
+        report(code: invokeCallMetricsCode)
     }
 
     private static func reportOnce(code: Int) {
@@ -21,6 +21,10 @@ enum AIAssistantUsageReporter {
         let inserted = reportedCodes.insert(code).inserted
         reportedCodesLock.unlock()
         guard inserted else { return }
+        report(code: code)
+    }
+
+    private static func report(code: Int) {
         let param = "{\"UIComponentType\":\(code)}" as NSString
         DispatchQueue.main.async {
             V2TIMManager.sharedInstance().callExperimentalAPI(

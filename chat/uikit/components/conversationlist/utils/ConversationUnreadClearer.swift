@@ -1,8 +1,19 @@
 import Foundation
 import AtomicXCore
 
-enum ConversationUnreadClearer {
+public enum ConversationUnreadClearer {
     private static let unmarkBatchSize = 100
+
+    public static func clearAllUnread(store: ConversationListStore, completion: CompletionClosure? = nil) {
+        let markedIDs = unique(
+            store.state.value.conversationList
+                .filter { $0.conversationMarkList.contains(.unread) }
+                .map { $0.conversationID }
+        )
+        unmark(store: store, ids: markedIDs, from: 0) {
+            store.clearConversationUnreadCount(conversationID: "", completion: completion)
+        }
+    }
 
     static func clearConversationsUnread(
         store: ConversationListStore,

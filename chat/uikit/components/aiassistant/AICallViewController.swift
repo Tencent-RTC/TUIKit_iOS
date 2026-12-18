@@ -3,8 +3,11 @@ import UIKit
 public final class AICallViewController: UIViewController {
     private let implementation: AICallViewControllerImpl
 
-    public init(robotUserID: String, config: AICallConfig? = nil) {
-        implementation = AICallViewControllerImpl(robotUserID: robotUserID, config: config ?? AICallConfig())
+    public var onCallEnded: (() -> Void)?
+
+    public init(robotUserID: String, config: AICallConfig? = nil, uiOptions: AICallUiOptions? = nil) {
+        implementation = AICallViewControllerImpl(robotUserID: robotUserID, config: config ?? AICallConfig(),
+                                                 uiOptions: uiOptions ?? AICallUiOptions())
         super.init(nibName: nil, bundle: nil)
         implementation.owner = self
         modalPresentationStyle = .fullScreen
@@ -19,6 +22,11 @@ public final class AICallViewController: UIViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         implementation.viewDidLoad()
+    }
+
+    public override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        implementation.viewWillAppear()
     }
 
     public override func viewDidDisappear(_ animated: Bool) {

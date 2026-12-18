@@ -48,7 +48,10 @@ class VideoPlayer: ObservableObject {
         isPresented = true
     }
 
-    func playWithUIKit(videoData: VideoData, onPresented: (() -> Void)? = nil, onDismiss: (() -> Void)? = nil) {
+    func playWithUIKit(videoData: VideoData,
+                       placeholderImage: UIImage? = nil,
+                       onPresented: (() -> Void)? = nil,
+                       onDismiss: (() -> Void)? = nil) {
         NotificationCenter.default.post(name: .chatVideoPlaybackDidStart, object: nil)
         currentVideoData = videoData
 
@@ -64,7 +67,7 @@ class VideoPlayer: ObservableObject {
         let playerVC = AVPlayerViewController()
         playerVC.player = player
 
-        let containerVC = VideoPlayerContainerViewController(playerViewController: playerVC)
+        let containerVC = VideoPlayerContainerViewController(playerViewController: playerVC, placeholderImage: placeholderImage)
         containerVC.onDismiss = {
             Self.deactivatePlaybackAudioSession()
             onDismiss?()
@@ -78,7 +81,7 @@ class VideoPlayer: ObservableObject {
             while let presented = topVC.presentedViewController {
                 topVC = presented
             }
-            topVC.present(containerVC, animated: true) {
+            topVC.present(containerVC, animated: placeholderImage == nil) {
                 player.play()
                 onPresented?()
             }
@@ -146,8 +149,19 @@ class VideoPlayerContainerViewController: UIViewController {
 
     private let playerViewController: AVPlayerViewController
 
-    init(playerViewController: AVPlayerViewController) {
+    private let placeholderImage: UIImage?
+
+    private var placeholderView: UIImageView?
+
+    private var readyForDisplayObservation: NSKeyValueObservation?
+
+    private var isPlayerReadyForDisplay = false
+
+    private var hasAppeared = false
+
+    init(playerViewController: AVPlayerViewController, placeholderImage: UIImage? = nil) {
         self.playerViewController = playerViewController
+        self.placeholderImage = placeholderImage
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -164,13 +178,61 @@ class VideoPlayerContainerViewController: UIViewController {
         playerViewController.view.frame = view.bounds
         playerViewController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         playerViewController.didMove(toParent: self)
+        installPlaceholderIfNeeded()
+    }
+
+    override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        if presentedViewController == nil, let presenting = presentingViewController {
+            presenting.dismiss(animated: flag, completion: completion)
+            return
+        }
+        super.dismiss(animated: flag, completion: completion)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if let placeholderView, let overlayView = placeholderView.superview {
+            placeholderView.frame = overlayView.bounds
+        }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        hasAppeared = true
+        removePlaceholderIfReady()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        guard isBeingDismissed || presentingViewController == nil else { return }
+        guard isBeingDismissed || presentingViewController == nil || presentingViewController?.isBeingDismissed == true else { return }
         playerViewController.player?.pause()
+        readyForDisplayObservation = nil
         onDismiss?()
         onDismiss = nil
+    }
+
+    private func installPlaceholderIfNeeded() {
+        guard let placeholderImage, let overlayView = playerViewController.contentOverlayView else { return }
+        let imageView = UIImageView(image: placeholderImage)
+        imageView.contentMode = .scaleAspectFit
+        imageView.backgroundColor = .black
+        imageView.frame = overlayView.bounds
+        imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        overlayView.addSubview(imageView)
+        placeholderView = imageView
+        readyForDisplayObservation = playerViewController.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] controller, _ in
+            guard controller.isReadyForDisplay else { return }
+            DispatchQueue.main.async {
+                self?.isPlayerReadyForDisplay = true
+                self?.removePlaceholderIfReady()
+            }
+        }
+    }
+
+    private func removePlaceholderIfReady() {
+        guard placeholderView != nil, hasAppeared, isPlayerReadyForDisplay else { return }
+        readyForDisplayObservation = nil
+        placeholderView?.removeFromSuperview()
+        placeholderView = nil
     }
 }

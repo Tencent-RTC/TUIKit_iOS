@@ -11,6 +11,9 @@ public enum ChatCallEventPublisher {
     static let keyTimeout = "timeout"
     static let keyCallID = "callId"
 
+    /// Optional host guard for outgoing calls and joining an existing call, invoked on the UI thread.
+    public static var canStartCall: (() -> Bool)?
+
     public static let defaultTimeoutSeconds = 30
 
     public enum MediaType: String {
@@ -30,7 +33,7 @@ public enum ChatCallEventPublisher {
         chatGroupID: String? = nil,
         timeout: Int = ChatCallEventPublisher.defaultTimeoutSeconds
     ) {
-        guard !participantIDs.isEmpty else { return }
+        guard !participantIDs.isEmpty, canStartCall?() != false else { return }
         var userInfo: [String: Any] = [
             keyParticipantIDs: participantIDs,
             keyMediaType: mediaType.rawValue,
@@ -43,7 +46,7 @@ public enum ChatCallEventPublisher {
     }
 
     static func publishStartJoin(callID: String) {
-        guard !callID.isEmpty else { return }
+        guard !callID.isEmpty, canStartCall?() != false else { return }
         NotificationCenter.default.post(
             name: startJoinEventName,
             object: nil,

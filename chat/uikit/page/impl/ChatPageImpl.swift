@@ -5,11 +5,11 @@ import SnapKit
 import UIKit
 
 internal final class ChatPageImpl: PageImplementation {
-    private static let navBarHeight: CGFloat = 48
+    private static let navBarHeight = MetricsScheme.navBarH
 
     private static let navHorizontalInset: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let backButtonSize: CGFloat = 28
+    private static let backButtonSize: CGFloat = 24
 
     private static let moreButtonSize: CGFloat = 24
 
@@ -53,10 +53,6 @@ internal final class ChatPageImpl: PageImplementation {
 
     private static let unreadBadgeMaxCount: Int = 99
 
-    private static let titleFontSize: CGFloat = 17
-
-    private static let moreIconPointSize: CGFloat = 20
-
     private let conversation: ConversationInfo
 
     private let locateMessage: MessageInfo?
@@ -81,9 +77,9 @@ internal final class ChatPageImpl: PageImplementation {
 
     private let titleLabel = UILabel()
 
-    private let moreButton = UIButton(type: .system)
+    private let moreButton = ExpandedHitButton(type: .system)
 
-    private let cancelMultiSelectButton = UIButton(type: .system)
+    private let cancelMultiSelectButton = ExpandedHitButton(type: .system)
 
     private let divider = UIView()
 
@@ -131,8 +127,6 @@ internal final class ChatPageImpl: PageImplementation {
         return view
     }()
 
-    private var createdMessageInputView: MessageInputView?
-
     private lazy var messageInputView: MessageInputView = {
         let view = MessageInputView(
             conversationID: conversation.id,
@@ -145,11 +139,32 @@ internal final class ChatPageImpl: PageImplementation {
                 self?.updateTitleForPeerTyping(isTyping)
             } : nil
         )
-        createdMessageInputView = view
         return view
     }()
 
     private var inputCollapseConstraint: NSLayoutConstraint?
+
+    /// 输入框正上方的宿主视图（如 AI 助手的快捷回复）：占位参与布局，消息列表收缩到它上方。
+    internal var inputTopAccessoryView: UIView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            updateInputTopAccessory()
+        }
+    }
+
+    private let inputTopAccessoryContainer = UIView()
+
+    private var inputTopAccessoryZeroHeight: NSLayoutConstraint?
+
+    internal var messageListFooterOverlay: UIView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            updateFooterOverlay()
+        }
+    }
+
+    private static let footerSideInset: CGFloat = 12
+    private static let footerBottomInset: CGFloat = 8
 
     internal var topBannerView: UIView? {
         didSet {
@@ -214,6 +229,11 @@ internal final class ChatPageImpl: PageImplementation {
         bindUnreadBadge()
         bindChatBackground()
         updateTopBannerLayout()
+        updateFooterOverlay()
+    }
+
+    internal func viewDidLayoutSubviews() {
+        updateMessageListBottomInset()
     }
 
     internal func viewWillAppear(_ animated: Bool) {
@@ -222,7 +242,13 @@ internal final class ChatPageImpl: PageImplementation {
 
     internal func viewWillDisappear(_ animated: Bool) {
         messageListView.hostVisibilityDidChange(false)
-        createdMessageInputView?.cancelVoiceRecording()
+        messageInputView.cancelVoiceRecording()
+        messageInputView.endEditing(true)
+    }
+
+    internal func dismissInputPanels() {
+        guard isViewLoaded else { return }
+        messageInputView.dismissInputPanels()
     }
 
     // MARK: - Actions
@@ -238,6 +264,7 @@ internal final class ChatPageImpl: PageImplementation {
             navigationBar.addSubview(cancelMultiSelectButton)
             view.addSubview(divider)
         }
+        view.addSubview(inputTopAccessoryContainer)
         view.addSubview(messageListView)
         view.addSubview(messageInputView)
         view.addSubview(sendFailureBar)
@@ -296,7 +323,7 @@ internal final class ChatPageImpl: PageImplementation {
         messageListView.snp.makeConstraints { make in
             make.top.equalTo(divider.snp.bottom)
             make.leading.trailing.equalToSuperview()
-            make.bottom.equalTo(messageInputView.snp.top)
+            make.bottom.equalTo(inputTopAccessoryContainer.snp.top)
         }
 
         activateInputAndFailureConstraints()
@@ -306,11 +333,19 @@ internal final class ChatPageImpl: PageImplementation {
         messageListView.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
-            make.bottom.equalTo(messageInputView.snp.top)
+            make.bottom.equalTo(inputTopAccessoryContainer.snp.top)
         }
     }
 
     private func activateInputAndFailureConstraints() {
+        inputTopAccessoryContainer.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview()
+            make.bottom.equalTo(messageInputView.snp.top)
+        }
+        let zeroHeight = inputTopAccessoryContainer.heightAnchor.constraint(equalToConstant: 0)
+        zeroHeight.isActive = true
+        inputTopAccessoryZeroHeight = zeroHeight
+
         messageInputView.snp.makeConstraints { make in
             make.leading.trailing.bottom.equalToSuperview()
         }
@@ -343,6 +378,41 @@ internal final class ChatPageImpl: PageImplementation {
         moreButton.addTarget(self, action: #selector(handleMoreTapped), for: .touchUpInside)
     }
 
+    private func updateInputTopAccessory() {
+        guard isViewLoaded else { return }
+        if let accessory = inputTopAccessoryView {
+            inputTopAccessoryContainer.addSubview(accessory)
+            accessory.snp.makeConstraints { $0.edges.equalToSuperview() }
+            inputTopAccessoryZeroHeight?.isActive = false
+        } else {
+            inputTopAccessoryZeroHeight?.isActive = true
+        }
+    }
+
+    private func updateFooterOverlay() {
+        guard isViewLoaded else { return }
+        if let overlay = messageListFooterOverlay {
+            view.insertSubview(overlay, belowSubview: sendFailureBar)
+            overlay.isHidden = isInMultiSelectMode
+            overlay.snp.remakeConstraints {
+                $0.leading.trailing.equalToSuperview().inset(Self.footerSideInset)
+                $0.bottom.equalTo(messageInputView.snp.top).offset(-Self.footerBottomInset)
+            }
+        }
+        updateMessageListBottomInset()
+        view.setNeedsLayout()
+    }
+
+    private func updateMessageListBottomInset() {
+        let inset: CGFloat
+        if let overlay = messageListFooterOverlay, !overlay.isHidden, !isInMultiSelectMode {
+            inset = overlay.bounds.height + Self.footerBottomInset
+        } else {
+            inset = 0
+        }
+        messageListView.setContentBottomInset(inset)
+    }
+
     private func updateTopBannerLayout() {
         guard isViewLoaded else { return }
         if let banner = topBannerView {
@@ -358,7 +428,7 @@ internal final class ChatPageImpl: PageImplementation {
             messageListView.snp.remakeConstraints { make in
                 make.top.equalTo(banner.snp.bottom)
                 make.leading.trailing.equalToSuperview()
-                make.bottom.equalTo(messageInputView.snp.top)
+                make.bottom.equalTo(inputTopAccessoryContainer.snp.top)
             }
         } else {
             messageListView.snp.remakeConstraints { make in
@@ -368,7 +438,7 @@ internal final class ChatPageImpl: PageImplementation {
                     make.top.equalTo(view.safeAreaLayoutGuide)
                 }
                 make.leading.trailing.equalToSuperview()
-                make.bottom.equalTo(messageInputView.snp.top)
+                make.bottom.equalTo(inputTopAccessoryContainer.snp.top)
             }
         }
     }
@@ -404,7 +474,8 @@ internal final class ChatPageImpl: PageImplementation {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = colors.bgColorDefault
+        navigationBar.backgroundColor = colors.bgColorDefault
 
         sendFailureBar.backgroundColor = colors.bgColorOperate
         sendFailureBar.layer.cornerRadius = Self.failureBarCornerRadius
@@ -421,7 +492,7 @@ internal final class ChatPageImpl: PageImplementation {
         sendFailureLabel.numberOfLines = Self.failureBarMaxLineCount
         sendFailureLabel.textAlignment = .natural
 
-        if let backImage = AtomicXChatResources.image(named: "contact_info_back") {
+        if let backImage = AtomicXChatResources.image(named: "chat_nav_back") {
             backButton.setImage(backImage.withRenderingMode(.alwaysTemplate), for: .normal)
         } else {
             backButton.setImage(
@@ -442,27 +513,23 @@ internal final class ChatPageImpl: PageImplementation {
         unreadBadgeLabel.textAlignment = .center
 
         titleLabel.text = conversation.title ?? conversation.conversationID
-        titleLabel.font = .systemFont(ofSize: Self.titleFontSize, weight: .bold)
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.textAlignment = .center
 
-        moreButton.setImage(
-            UIImage(systemName: "ellipsis")?
-                .withConfiguration(UIImage.SymbolConfiguration(pointSize: Self.moreIconPointSize, weight: .semibold)),
-            for: .normal
-        )
-        moreButton.tintColor = colors.textColorSecondary
+        moreButton.setImage(AtomicXChatResources.image(named: "chat_nav_more")?.withRenderingMode(.alwaysTemplate), for: .normal)
+        moreButton.tintColor = colors.textColorPrimary
         moreButton.isHidden = !isShowMoreButton
 
         cancelMultiSelectButton.setTitle(LocalizedChatString("Cancel"), for: .normal)
-        cancelMultiSelectButton.setTitleColor(colors.textColorLink, for: .normal)
-        cancelMultiSelectButton.titleLabel?.font = FontScheme.caption1Regular
+        cancelMultiSelectButton.setTitleColor(colors.textColorPrimary, for: .normal)
+        cancelMultiSelectButton.titleLabel?.font = FontScheme.fontBody
         cancelMultiSelectButton.contentHorizontalAlignment = .leading
         cancelMultiSelectButton.isHidden = true
 
         divider.backgroundColor = colors.strokeColorPrimary
-        messageInputView.backgroundColor = colors.bgColorOperate
+        messageInputView.backgroundColor = colors.bgColorBottomBar
     }
 
     private func showSendFailure(_ reason: String) -> Bool {
@@ -524,6 +591,8 @@ internal final class ChatPageImpl: PageImplementation {
             messageInputView.endEditing(true)
         }
         messageInputView.isHidden = multiSelect
+        messageListFooterOverlay?.isHidden = multiSelect
+        updateMessageListBottomInset()
         inputCollapseConstraint?.isActive = multiSelect
         backButton.isHidden = multiSelect
         moreButton.isHidden = multiSelect || !isShowMoreButton

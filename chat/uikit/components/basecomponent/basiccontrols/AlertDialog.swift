@@ -21,9 +21,9 @@ private final class AlertDialogView: UIView {
 
     var onDismiss: (() -> Void)?
 
-    private static let dialogWidth: CGFloat = 327
+    private static let dialogWidth: CGFloat = MetricsScheme.dialogW
 
-    private static let cornerRadius: CGFloat = CGFloat(RadiusScheme.superLargeRadius)
+    private static let cornerRadius: CGFloat = MetricsScheme.dialogRadius
 
     private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.normalSpacing)
 
@@ -37,13 +37,13 @@ private final class AlertDialogView: UIView {
 
     private static let messageMaxHeight: CGFloat = 330
 
-    private static let messageLineSpacing: CGFloat = 6
+    private static let messageLineSpacing: CGFloat = 8
 
-    private static let buttonSpacingHeight: CGFloat = 20
+    private static let buttonSpacingHeight: CGFloat = 12
 
     private static let buttonRowHeight: CGFloat = 56
 
-    private static let dividerWidth: CGFloat = 1
+    private static let dividerWidth: CGFloat = MetricsScheme.hairline
 
     private let titleLabel = UILabel()
 
@@ -55,6 +55,8 @@ private final class AlertDialogView: UIView {
 
     private let buttonStack = UIStackView()
 
+    private let buttonDivider = UIView()
+
     private var messageScrollViewTopToTitle: NSLayoutConstraint!
 
     private var messageScrollViewTopToSuper: NSLayoutConstraint!
@@ -65,12 +67,12 @@ private final class AlertDialogView: UIView {
 
     private var topDividerTopToSuper: NSLayoutConstraint!
 
-    init(title: String?, message: String?, cancelText: String?, confirmText: String) {
+    init(title: String?, message: String?, cancelText: String?, confirmText: String, isDestructive: Bool = false) {
         super.init(frame: .zero)
         constructViewHierarchy()
         activateConstraints()
         setupViewStyle()
-        configure(title: title, message: message, cancelText: cancelText, confirmText: confirmText)
+        configure(title: title, message: message, cancelText: cancelText, confirmText: confirmText, isDestructive: isDestructive)
     }
 
     required init?(coder: NSCoder) {
@@ -83,6 +85,7 @@ private final class AlertDialogView: UIView {
         messageScrollView.addSubview(messageLabel)
         addSubview(topDivider)
         addSubview(buttonStack)
+        addSubview(buttonDivider)
     }
 
     private func activateConstraints() {
@@ -91,7 +94,15 @@ private final class AlertDialogView: UIView {
         messageLabel.translatesAutoresizingMaskIntoConstraints = false
         topDivider.translatesAutoresizingMaskIntoConstraints = false
         buttonStack.translatesAutoresizingMaskIntoConstraints = false
+        buttonDivider.translatesAutoresizingMaskIntoConstraints = false
+        let messageFitHeight = messageScrollView.heightAnchor.constraint(equalTo: messageLabel.heightAnchor)
+        messageFitHeight.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            messageFitHeight,
+            buttonDivider.topAnchor.constraint(equalTo: buttonStack.topAnchor),
+            buttonDivider.bottomAnchor.constraint(equalTo: buttonStack.bottomAnchor),
+            buttonDivider.centerXAnchor.constraint(equalTo: buttonStack.centerXAnchor),
+            buttonDivider.widthAnchor.constraint(equalToConstant: Self.dividerWidth),
             widthAnchor.constraint(equalToConstant: Self.dialogWidth),
             titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: Self.titleTopPadding),
             titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.horizontalPadding),
@@ -125,20 +136,21 @@ private final class AlertDialogView: UIView {
         backgroundColor = colors.bgColorDialog
         layer.cornerRadius = Self.cornerRadius
         layer.masksToBounds = true
-        titleLabel.font = ThemeState.shared.fonts.body4Bold
+        titleLabel.font = ThemeState.shared.fonts.body5Semibold
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 0
         messageLabel.font = ThemeState.shared.fonts.caption1Regular
+        messageLabel.textAlignment = .center
         messageLabel.textColor = colors.textColorSecondary
         messageLabel.numberOfLines = 0
-        topDivider.backgroundColor = colors.strokeColorModule
+        topDivider.backgroundColor = colors.strokeColorPrimary
         buttonStack.axis = .horizontal
         buttonStack.distribution = .fillEqually
         buttonStack.spacing = 0
     }
 
-    private func configure(title: String?, message: String?, cancelText: String?, confirmText: String) {
+    private func configure(title: String?, message: String?, cancelText: String?, confirmText: String, isDestructive: Bool) {
         let hasTitle = !(title ?? "").isEmpty
         let hasMessage = !(message ?? "").isEmpty
         titleLabel.text = title
@@ -146,6 +158,7 @@ private final class AlertDialogView: UIView {
         if hasMessage {
             let paragraphStyle = NSMutableParagraphStyle()
             paragraphStyle.lineSpacing = Self.messageLineSpacing
+            paragraphStyle.alignment = .center
             messageLabel.attributedText = NSAttributedString(
                 string: message ?? "",
                 attributes: [
@@ -167,25 +180,25 @@ private final class AlertDialogView: UIView {
         }
 
         if let cancelText = cancelText {
-            let cancelButton = makeButton(title: cancelText, color: TUIChatKitTheme.colors.textColorPrimary)
+            let cancelButton = makeButton(title: cancelText, color: TUIChatKitTheme.colors.textColorPrimary,
+                                          font: ThemeState.shared.fonts.fontBody)
             cancelButton.addTarget(self, action: #selector(handleCancel), for: .touchUpInside)
             buttonStack.addArrangedSubview(cancelButton)
-            let divider = UIView()
-            divider.backgroundColor = TUIChatKitTheme.colors.strokeColorModule
-            divider.translatesAutoresizingMaskIntoConstraints = false
-            divider.widthAnchor.constraint(equalToConstant: Self.dividerWidth).isActive = true
-            buttonStack.addArrangedSubview(divider)
         }
-        let confirmButton = makeButton(title: confirmText, color: TUIChatKitTheme.colors.textColorLink)
+        buttonDivider.backgroundColor = TUIChatKitTheme.colors.strokeColorPrimary
+        buttonDivider.isHidden = cancelText == nil
+        let confirmButton = makeButton(title: confirmText,
+                                       color: isDestructive ? TUIChatKitTheme.colors.textColorError : TUIChatKitTheme.colors.textColorLink,
+                                       font: ThemeState.shared.fonts.body5Semibold)
         confirmButton.addTarget(self, action: #selector(handleConfirm), for: .touchUpInside)
         buttonStack.addArrangedSubview(confirmButton)
     }
 
-    private func makeButton(title: String, color: UIColor) -> UIButton {
+    private func makeButton(title: String, color: UIColor, font: UIFont) -> UIButton {
         let button = UIButton(type: .custom)
         button.setTitle(title, for: .normal)
         button.setTitleColor(color, for: .normal)
-        button.titleLabel?.font = ThemeState.shared.fonts.caption1Medium
+        button.titleLabel?.font = font
         return button
     }
 
@@ -200,10 +213,8 @@ private final class AlertDialogView: UIView {
     }
 }
 
-class WindowAlertManager: NSObject {
+public class WindowAlertManager: NSObject {
     public static let shared = WindowAlertManager()
-
-    private static let maskBackgroundAlpha: CGFloat = 0.4
 
     private static let windowReleaseDelay: TimeInterval = 0.1
 
@@ -215,11 +226,15 @@ class WindowAlertManager: NSObject {
 
     private var onDismiss: (() -> Void)?
 
+    private var isMaskDismissible = true
+
     public func showAlert(
         title: String? = nil,
         message: String? = nil,
         cancelText: String? = nil,
         confirmText: String = LocalizedChatString("Confirm"),
+        isDestructive: Bool = false,
+        isMaskDismissible: Bool = true,
         onConfirm: @escaping () -> Void = {},
         onCancel: (() -> Void)? = nil,
         onDismiss: (() -> Void)? = nil
@@ -228,11 +243,9 @@ class WindowAlertManager: NSObject {
             self.onConfirm = onConfirm
             self.onCancel = onCancel
             self.onDismiss = onDismiss
-            if cancelText == nil {
-                self.presentSystemAlert(title: title, message: message, confirmText: confirmText)
-            } else {
-                self.presentCustomAlert(title: title, message: message, cancelText: cancelText, confirmText: confirmText)
-            }
+            self.isMaskDismissible = isMaskDismissible
+            self.presentCustomAlert(title: title, message: message, cancelText: cancelText,
+                                    confirmText: confirmText, isDestructive: isDestructive)
         }
     }
 
@@ -246,24 +259,7 @@ class WindowAlertManager: NSObject {
 
     private override init() {}
 
-    private func presentSystemAlert(title: String?, message: String?, confirmText: String) {
-        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let rootViewController = windowScene.windows.first?.rootViewController else {
-            return
-        }
-        var topViewController = rootViewController
-        while let presented = topViewController.presentedViewController {
-            topViewController = presented
-        }
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: confirmText, style: .default) { [weak self] _ in
-            self?.onConfirm?()
-            self?.dismiss()
-        })
-        topViewController.present(alert, animated: true)
-    }
-
-    private func presentCustomAlert(title: String?, message: String?, cancelText: String?, confirmText: String) {
+    private func presentCustomAlert(title: String?, message: String?, cancelText: String?, confirmText: String, isDestructive: Bool) {
         guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene else {
             return
         }
@@ -271,10 +267,11 @@ class WindowAlertManager: NSObject {
         let window = AlertWindow(windowScene: windowScene)
         LanguageHelper.applyLayoutDirection(to: window)
         let rootViewController = UIViewController()
-        rootViewController.view.backgroundColor = UIColor.black.withAlphaComponent(Self.maskBackgroundAlpha)
+        rootViewController.view.backgroundColor = TUIChatKitTheme.colors.bgColorMask
         window.rootViewController = rootViewController
 
-        let dialog = AlertDialogView(title: title, message: message, cancelText: cancelText, confirmText: confirmText)
+        let dialog = AlertDialogView(title: title, message: message, cancelText: cancelText,
+                                     confirmText: confirmText, isDestructive: isDestructive)
         dialog.onConfirm = { [weak self] in self?.onConfirm?() }
         dialog.onCancel = { [weak self] in self?.onCancel?() }
         dialog.onDismiss = { [weak self] in self?.dismiss() }
@@ -295,6 +292,7 @@ class WindowAlertManager: NSObject {
     }
 
     @objc private func handleMaskTapped() {
+        guard isMaskDismissible else { return }
         dismiss()
     }
 

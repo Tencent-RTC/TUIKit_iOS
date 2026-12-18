@@ -4,13 +4,11 @@ import SnapKit
 import UIKit
 
 internal final class ContactsPageImpl: PageImplementation {
-    private static let headerVerticalPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
+    private static let headerHeight: CGFloat = MetricsScheme.navBarH
 
     private static let horizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let addButtonSize: CGFloat = 24
-
-    private static let titleFontSize: CGFloat = 17
 
     private let onContactClick: ((ContactInfo) -> Void)?
 
@@ -22,7 +20,7 @@ internal final class ContactsPageImpl: PageImplementation {
 
     private let titleLabel = UILabel()
 
-    private let addButton = UIButton(type: .system)
+    private let addButton = ExpandedHitButton(type: .system)
 
     private lazy var contactListView = ContactListView(
         onContactClick: { [weak self] user in self?.onContactClick?(user) },
@@ -66,13 +64,13 @@ internal final class ContactsPageImpl: PageImplementation {
         headerView.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.leading.trailing.equalToSuperview()
+            make.height.equalTo(Self.headerHeight)
         }
         titleLabel.snp.makeConstraints { make in
             make.centerX.equalToSuperview()
             make.leading.greaterThanOrEqualToSuperview().offset(Self.horizontalPadding + Self.addButtonSize)
             make.trailing.lessThanOrEqualTo(addButton.snp.leading).offset(-Self.horizontalPadding)
-            make.top.equalToSuperview().offset(Self.headerVerticalPadding)
-            make.bottom.equalToSuperview().offset(-Self.headerVerticalPadding)
+            make.centerY.equalToSuperview()
         }
         addButton.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-Self.horizontalPadding)
@@ -91,15 +89,15 @@ internal final class ContactsPageImpl: PageImplementation {
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorOperate
-        headerView.backgroundColor = colors.bgColorOperate
+        view.backgroundColor = colors.bgColorDefault
+        headerView.backgroundColor = colors.bgColorDefault
 
         titleLabel.text = LocalizedChatString("ContactsPageTitle")
-        titleLabel.font = .systemFont(ofSize: Self.titleFontSize, weight: .bold)
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
 
-        addButton.setImage(AtomicXChatResources.image(named: "contact_add_circle"), for: .normal)
+        addButton.setImage(AtomicXChatResources.image(named: "contact_add_person"), for: .normal)
         addButton.tintColor = colors.textColorPrimary
     }
 

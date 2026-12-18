@@ -34,8 +34,6 @@ final class VoiceTranscriptionOverlayView: UIView {
 
     private static let gradientLocations: [CGFloat] = [0, 0.42, 0.67, 1.0]
 
-    private static let gradientFadeDistance: CGFloat = CGFloat(SpacingScheme.largeSpacing)
-
     private static let editTextContentInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
 
     private static let waveformPreviewPowerLevel: Int = 60
@@ -46,9 +44,9 @@ final class VoiceTranscriptionOverlayView: UIView {
 
     private static let bubbleHeightLineTolerance: CGFloat = 1
 
-    private static let singleLineTextHeight: CGFloat = FontScheme.caption1Regular.lineHeight
+    private static let singleLineTextHeight: CGFloat = FontScheme.fontBody.lineHeight
 
-    private static let chipContentInsets = UIEdgeInsets(top: 3, left: 12, bottom: 3, right: 12)
+    private static let chipContentInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
 
     private static let loadingDotsLeadingInset: CGFloat = CGFloat(SpacingScheme.contentSpacing)
 
@@ -59,6 +57,11 @@ final class VoiceTranscriptionOverlayView: UIView {
     private static let actionLabelWidth: CGFloat = 96
 
     private static let vectorIconSize: CGFloat = 20
+
+    // 02-19: 85% white captions were for the dark mask. Labels now use textColorTertiary on the light gradient.
+
+    private static let overlayLabelAlpha: CGFloat = 0.85
+
 
     private let designWidthDP: CGFloat = 375
 
@@ -315,14 +318,15 @@ final class VoiceTranscriptionOverlayView: UIView {
     }
 
     private func setupStyle() {
-        backgroundColor = .clear
         let colors = TUIChatKitTheme.colors
-        applyBackgroundGradient()
+        // Same white (bgColorOperate) gradient as Android. The gradient view paints it.
+        backgroundColor = .clear
+        backgroundView.isHidden = false
 
         editTextView.backgroundColor = .clear
-        editTextView.font = FontScheme.caption1Regular
-        editTextView.textColor = colors.textColorButton
-        editTextView.tintColor = colors.textColorButton
+        editTextView.font = FontScheme.fontBody
+        editTextView.textColor = colors.textColorAntiPrimary
+        editTextView.tintColor = colors.textColorAntiPrimary
         editTextView.textAlignment = LanguageHelper.isRTL ? .right : .left
         LanguageHelper.applyLayoutDirection(to: editTextView)
         editTextView.textContainerInset = Self.editTextContentInsets
@@ -331,8 +335,8 @@ final class VoiceTranscriptionOverlayView: UIView {
         editTextView.returnKeyType = .done
         editTextView.delegate = self
 
-        emptyHintLabel.font = FontScheme.caption1Regular
-        emptyHintLabel.textColor = colors.textColorButton.withAlphaComponent(0.7)
+        emptyHintLabel.font = FontScheme.fontBody
+        emptyHintLabel.textColor = colors.textColorButton.withAlphaComponent(Self.overlayLabelAlpha)
         emptyHintLabel.textAlignment = LanguageHelper.isRTL ? .right : .left
         LanguageHelper.applyLayoutDirection(to: emptyHintLabel)
         emptyHintLabel.numberOfLines = 1
@@ -341,20 +345,22 @@ final class VoiceTranscriptionOverlayView: UIView {
         emptyHintLabel.isHidden = true
         emptyHintLabel.isUserInteractionEnabled = false
 
-        let closeIcon = Self.vectorIcon(.close)
-        let transcribeIcon = Self.vectorIcon(.transcribe)
+        let closeIcon = AtomicXChatResources.image(named: "recorder_cancel")?.withRenderingMode(.alwaysTemplate)
+            ?? Self.vectorIcon(.close)
+        let transcribeIcon = AtomicXChatResources.image(named: "recorder_send_voice")?.withRenderingMode(.alwaysTemplate)
+            ?? Self.vectorIcon(.transcribe)
         cancelButton.setImage(closeIcon, for: .normal)
         sendAudioButton.setImage(transcribeIcon, for: .normal)
         cancelButton.setTitle(nil, for: .normal)
         sendAudioButton.setTitle(nil, for: .normal)
         cancelButton.tintColor = colors.textColorPrimary
         sendAudioButton.tintColor = colors.textColorPrimary
-        sendTextButton.titleLabel?.font = FontScheme.caption1Medium
+        sendTextButton.titleLabel?.font = FontScheme.fontAction.withWeight(.semibold)
         sendTextButton.setTitleColor(colors.textColorButton, for: .normal)
         sendTextButton.setTitle(LocalizedChatString("message_input_send"), for: .normal)
 
-        cancelLabel.font = FontScheme.caption3Regular
-        sendAudioLabel.font = FontScheme.caption3Regular
+        cancelLabel.font = FontScheme.fontTip
+        sendAudioLabel.font = FontScheme.fontTip
         cancelLabel.textAlignment = .center
         sendAudioLabel.textAlignment = .center
         cancelLabel.text = LocalizedChatString("message_input_cancel")
@@ -420,17 +426,17 @@ final class VoiceTranscriptionOverlayView: UIView {
     private func applyTheme() {
         let colors = TUIChatKitTheme.colors
         applyBackgroundGradient()
-        bubbleView.bubbleColor = (state == .empty && !hasEditedText) ? colors.buttonColorHangupDefault : colors.buttonColorPrimaryDefault
+        bubbleView.bubbleColor = (state == .empty && !hasEditedText) ? colors.textColorError : colors.bgColorBubbleOwn
         let arrowCenterX = sendTextButton.frame.midX - bubbleView.frame.minX
         bubbleView.arrowCenterX = arrowCenterX
-        loadingDotsView.dotColor = colors.textColorButton
-        editTextView.textColor = colors.textColorButton
-        editTextView.tintColor = colors.textColorButton
-        emptyHintLabel.textColor = colors.textColorButton.withAlphaComponent(0.7)
+        loadingDotsView.dotColor = colors.textColorAntiPrimary
+        editTextView.textColor = colors.textColorAntiPrimary
+        editTextView.tintColor = colors.textColorAntiPrimary
+        emptyHintLabel.textColor = colors.textColorButton.withAlphaComponent(Self.overlayLabelAlpha)
         cancelButton.backgroundColor = colors.buttonColorSecondaryDefault
         sendAudioButton.backgroundColor = colors.buttonColorSecondaryDefault
-        cancelButton.setTitleColor(colors.textColorPrimary, for: .normal)
-        sendAudioButton.setTitleColor(colors.textColorPrimary, for: .normal)
+        cancelButton.tintColor = colors.textColorPrimary
+        sendAudioButton.tintColor = colors.textColorPrimary
         sendTextButton.setTitleColor(colors.textColorButton, for: .normal)
         cancelLabel.textColor = colors.textColorTertiary
         sendAudioLabel.textColor = colors.textColorTertiary
@@ -499,7 +505,7 @@ final class VoiceTranscriptionOverlayView: UIView {
         return (text as NSString).boundingRect(
             with: CGSize(width: width, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: FontScheme.caption1Regular],
+            attributes: [.font: FontScheme.fontBody],
             context: nil
         ).height
     }
@@ -552,7 +558,7 @@ final class VoiceTranscriptionOverlayView: UIView {
     private static func overlayGradientColors(base: UIColor) -> [UIColor] {
         return [
             base.withAlphaComponent(0),
-            base.withAlphaComponent(0),
+            base.withAlphaComponent(0.7),
             base,
             base
         ]
@@ -561,22 +567,15 @@ final class VoiceTranscriptionOverlayView: UIView {
     private func applyBackgroundGradient() {
         backgroundView.setGradientSpec(
             Self.overlayGradientColors(base: TUIChatKitTheme.colors.bgColorOperate),
-            currentGradientLocations()
+            Self.gradientLocations
         )
-    }
-
-    private func currentGradientLocations() -> [CGFloat] {
-        guard bounds.height > 0 else { return Self.gradientLocations }
-        let opaqueStart = min(max(bubbleView.frame.minY / bounds.height, 0), 1)
-        let fadeStart = max(opaqueStart - Self.gradientFadeDistance / bounds.height, 0)
-        return [0, fadeStart, opaqueStart, 1]
     }
 
     private func makeChip(title: String, enabled: Bool, action: @escaping () -> Void) -> UIButton {
         let chip = UIButton(type: .system)
         chip.setTitle(title, for: .normal)
         chip.titleLabel?.font = FontScheme.caption3Regular
-        chip.setTitleColor(enabled ? TUIChatKitTheme.colors.textColorSecondary : TUIChatKitTheme.colors.textColorDisable, for: .normal)
+        chip.setTitleColor(enabled ? TUIChatKitTheme.colors.textColorPrimary : TUIChatKitTheme.colors.textColorDisable, for: .normal)
         chip.contentEdgeInsets = Self.chipContentInsets
         chip.backgroundColor = TUIChatKitTheme.colors.buttonColorSecondaryDefault
         chip.layer.cornerRadius = chipCornerRadius

@@ -29,12 +29,13 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
     private static let headerAvatarSize = ChatAvatarSize.l
 
     private static let headerSpacing: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
+    private static let nameEditIconSize: CGFloat = 15
+    private static let nameEditIconSpacing: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let headerHorizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let headerVerticalPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let headerIDFontSize: CGFloat = 13
 
     private static let headerIDTopSpacing: CGFloat = CGFloat(SpacingScheme.iconTextSpacing)
 
@@ -42,15 +43,17 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
 
     private static let memberGridMaxCount = 12
 
-    private static let memberGridItemWidth: CGFloat = 40
+    private static let memberGridItemWidth: CGFloat = 56
 
-    private static let memberGridAvatarSize = ChatAvatarSize.m
+    private static let memberGridAvatarSize = ChatAvatarSize.l
 
     private static let memberGridRowSpacing: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
 
     private static let memberGridHorizontalPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
-    private static let memberGridBottomPadding: CGFloat = CGFloat(SpacingScheme.iconIconSpacing)
+    /// 网格底部留白，和 Android 的 GroupMemberPreviewSection（16dp）保持一致；
+    /// 之前用 iconIconSpacing(12)，第二排的昵称会贴着分组底边。
+    private static let memberGridBottomPadding: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     private static let memberGridNameTopSpacing: CGFloat = 3
 
@@ -123,6 +126,8 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
     private let headerAvatarView = ChatAvatarView(size: .l, isRound: false)
 
     private let nameLabel = UILabel()
+    private let nameRow = UIStackView()
+    private let nameEditImageView = UIImageView()
 
     private let groupIDLabel = UILabel()
 
@@ -140,6 +145,8 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
     private let gridRow1 = UIStackView()
 
     private let gridRow2 = UIStackView()
+
+    private var gridRow2TopConstraint: Constraint?
 
     private let settingsSection = UIStackView()
 
@@ -244,7 +251,9 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
 
         headerView.addSubview(headerAvatarView)
         headerView.addSubview(avatarButton)
-        headerTextStack.addArrangedSubview(nameLabel)
+        nameRow.addArrangedSubview(nameLabel)
+        nameRow.addArrangedSubview(nameEditImageView)
+        headerTextStack.addArrangedSubview(nameRow)
         headerTextStack.addArrangedSubview(groupIDLabel)
         headerView.addSubview(headerTextStack)
 
@@ -299,43 +308,58 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
             make.top.greaterThanOrEqualToSuperview().offset(Self.headerVerticalPadding)
             make.bottom.lessThanOrEqualToSuperview().offset(-Self.headerVerticalPadding)
         }
+        nameRow.snp.makeConstraints { make in
+            make.width.lessThanOrEqualToSuperview()
+        }
+        nameEditImageView.snp.makeConstraints { make in
+            make.width.equalTo(Self.nameEditIconSize).priority(.high)
+            make.height.equalTo(Self.nameEditIconSize)
+        }
         gridRow1.snp.makeConstraints { make in
-            make.top.leading.trailing.equalToSuperview()
+            make.top.equalToSuperview()
+            make.leading.equalToSuperview().offset(Self.memberGridHorizontalPadding)
+            make.trailing.equalToSuperview().offset(-Self.memberGridHorizontalPadding)
         }
         gridRow2.snp.makeConstraints { make in
-            make.top.equalTo(gridRow1.snp.bottom).offset(Self.memberGridRowSpacing)
-            make.leading.trailing.bottom.equalToSuperview()
+            gridRow2TopConstraint = make.top.equalTo(gridRow1.snp.bottom)
+                .offset(Self.memberGridRowSpacing).constraint
+            make.leading.equalToSuperview().offset(Self.memberGridHorizontalPadding)
+            make.trailing.equalToSuperview().offset(-Self.memberGridHorizontalPadding)
+            make.bottom.equalToSuperview().offset(-Self.memberGridBottomPadding)
         }
     }
 
     private func setupViewStyle() {
         let colors = TUIChatKitTheme.colors
-        view.backgroundColor = colors.bgColorTopBar
-        scrollView.backgroundColor = colors.bgColorTopBar
+        view.backgroundColor = colors.bgColorDefault
+        scrollView.backgroundColor = colors.bgColorDefault
         stackView.axis = .vertical
         stackView.spacing = 0
-        headerView.backgroundColor = colors.bgColorOperate
+        headerView.backgroundColor = colors.listColorDefault
         headerTextStack.axis = .vertical
         headerTextStack.spacing = Self.headerIDTopSpacing
         headerTextStack.alignment = .leading
-        nameLabel.font = FontScheme.body4Regular
+        nameRow.axis = .horizontal
+        nameRow.alignment = .center
+        nameRow.spacing = Self.nameEditIconSpacing
+        nameRow.isUserInteractionEnabled = false
+        nameLabel.font = FontScheme.headline3Semibold
         nameLabel.textColor = colors.textColorPrimary
         nameLabel.lineBreakMode = .byTruncatingTail
-        nameLabel.isUserInteractionEnabled = true
-        groupIDLabel.font = .systemFont(ofSize: Self.headerIDFontSize)
-        groupIDLabel.textColor = colors.textColorTertiary
+        nameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        nameEditImageView.image = AtomicXChatResources.image(named: "group_setting_edit_icon")?
+            .withRenderingMode(.alwaysTemplate)
+        nameEditImageView.contentMode = .scaleAspectFit
+        nameEditImageView.tintColor = colors.textColorTertiary
+        nameEditImageView.isHidden = true
+        groupIDLabel.font = FontScheme.fontTip
+        groupIDLabel.textColor = colors.textColorSecondary
         groupIDLabel.lineBreakMode = .byTruncatingTail
         groupIDLabel.isUserInteractionEnabled = true
         memberSection.axis = .vertical
         memberSection.spacing = 0
-        memberSection.backgroundColor = colors.bgColorOperate
-        gridContainer.backgroundColor = colors.bgColorOperate
-        gridContainer.layoutMargins = UIEdgeInsets(
-            top: 0,
-            left: Self.memberGridHorizontalPadding,
-            bottom: Self.memberGridBottomPadding,
-            right: Self.memberGridHorizontalPadding
-        )
+        memberSection.backgroundColor = colors.listColorDefault
+        gridContainer.backgroundColor = colors.listColorDefault
         for row in [gridRow1, gridRow2] {
             row.axis = .horizontal
             row.distribution = .fillEqually
@@ -344,18 +368,18 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
         }
         settingsSection.axis = .vertical
         settingsSection.spacing = 0
-        settingsSection.backgroundColor = colors.bgColorOperate
+        settingsSection.backgroundColor = colors.listColorDefault
         switchSection.axis = .vertical
         switchSection.spacing = 0
-        switchSection.backgroundColor = colors.bgColorOperate
+        switchSection.backgroundColor = colors.listColorDefault
         actionSection.axis = .vertical
         actionSection.spacing = 0
-        actionSection.backgroundColor = colors.bgColorOperate
+        actionSection.backgroundColor = colors.listColorDefault
     }
 
     private func bindInteraction() {
         avatarButton.addTarget(self, action: #selector(handleAvatarTapped), for: .touchUpInside)
-        nameLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleNameTapped)))
+        nameRow.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleNameTapped)))
         groupIDLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleGroupIDTapped)))
         memberHeaderRow.addTarget(self, action: #selector(handleMemberListTapped), for: .touchUpInside)
         noticeRow.addTarget(self, action: #selector(handleNoticeTapped), for: .touchUpInside)
@@ -470,6 +494,9 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
     private func refreshUI() {
         headerAvatarView.configure(avatarURL: avatar, fallbackName: headerDisplayName)
         nameLabel.text = headerDisplayName
+        let canEditGroupName = canPerformAction(.setGroupName)
+        nameEditImageView.isHidden = !canEditGroupName
+        nameRow.isUserInteractionEnabled = canEditGroupName
         groupIDLabel.text = "\(LocalizedChatString("GroupID")): \(groupID)"
         memberHeaderRow.update(value: "\(memberCount)", accessory: .arrow)
         rebuildMemberGrid()
@@ -531,11 +558,13 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
         let secondRowCount = max(0, items.count - Self.memberGridColumns)
         if secondRowCount > 0 {
             gridRow2.isHidden = false
+            gridRow2TopConstraint?.update(offset: Self.memberGridRowSpacing)
             for _ in 0 ..< (Self.memberGridColumns - secondRowCount) {
                 gridRow2.addArrangedSubview(UIView())
             }
         } else {
             gridRow2.isHidden = true
+            gridRow2TopConstraint?.update(offset: 0)
         }
     }
 
@@ -552,8 +581,8 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
         avatarView.isUserInteractionEnabled = false
         let nameLabel = UILabel()
         nameLabel.text = gridDisplayName(for: member)
-        nameLabel.font = FontScheme.caption3Regular
-        nameLabel.textColor = TUIChatKitTheme.colors.textColorPrimary
+        nameLabel.font = FontScheme.fontCaption
+        nameLabel.textColor = TUIChatKitTheme.colors.textColorSecondary
         nameLabel.textAlignment = .center
         nameLabel.lineBreakMode = .byTruncatingTail
         container.addSubview(avatarView)
@@ -573,22 +602,24 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
 
     private func makeSymbolGridItem(_ symbol: String, action: Selector) -> UIView {
         let container = UIControl()
-        let symbolBox = UILabel()
-        symbolBox.text = symbol
-        symbolBox.font = .systemFont(ofSize: Self.memberSymbolFontSize)
-        symbolBox.textColor = TUIChatKitTheme.colors.textColorSecondary
-        symbolBox.textAlignment = .center
-        symbolBox.backgroundColor = TUIChatKitTheme.colors.bgColorInput
-        symbolBox.layer.cornerRadius = Self.memberSymbolCornerRadius
-        symbolBox.layer.masksToBounds = true
-        symbolBox.isUserInteractionEnabled = false
+        let symbolBox = DashedBorderView()
+        symbolBox.dashCornerRadius = Self.memberSymbolCornerRadius
+        let symbolLabel = UILabel()
+        symbolLabel.text = symbol
+        symbolLabel.font = .systemFont(ofSize: Self.memberSymbolFontSize)
+        symbolLabel.textColor = TUIChatKitTheme.colors.textColorTertiary
+        symbolLabel.textAlignment = .center
+        symbolLabel.isUserInteractionEnabled = false
+        symbolBox.addSubview(symbolLabel)
+        symbolLabel.snp.makeConstraints { $0.edges.equalToSuperview() }
         let placeholderLabel = UILabel()
         placeholderLabel.text = " "
-        placeholderLabel.font = FontScheme.caption3Regular
+        placeholderLabel.font = FontScheme.fontCaption
         container.addSubview(symbolBox)
         container.addSubview(placeholderLabel)
         symbolBox.snp.makeConstraints { make in
-            make.top.centerX.equalToSuperview()
+            make.centerX.equalToSuperview()
+            make.top.equalToSuperview()
             make.width.height.equalTo(Self.memberGridAvatarSize.size)
         }
         placeholderLabel.snp.makeConstraints { make in
@@ -875,63 +906,63 @@ final class GroupChatSettingViewControllerImpl: ChatSettingPageImplementation {
     }
 
     @objc private func handleClearHistoryTapped() {
-        let alert = UIAlertController(
-            title: LocalizedChatString("ClearGroupHistoryTips"),
-            message: nil,
-            preferredStyle: .alert
+        WindowAlertManager.shared.showAlert(
+            message: LocalizedChatString("ClearGroupHistoryTips"),
+            cancelText: LocalizedChatString("Cancel"),
+            confirmText: LocalizedChatString("Clear"),
+            isDestructive: true,
+            onConfirm: { [weak self] in
+                guard let self = self else { return }
+                ConversationUnreadClearer.clearMessages(store: self.conversationStore, conversationID: self.conversationID)
+            }
         )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Clear"), style: .destructive) { [weak self] _ in
-            guard let self = self else { return }
-            ConversationUnreadClearer.clearMessages(store: self.conversationStore, conversationID: self.conversationID)
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        present(alert, animated: true)
     }
 
     @objc private func handleQuitTapped() {
-        let alert = UIAlertController(
-            title: LocalizedChatString("QuitGroupConfirmTips"),
-            message: nil,
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("DeleteAndQuit"), style: .destructive) { [weak self] _ in
+        presentDangerConfirmSheet(
+            message: LocalizedChatString("GroupProfileDeleteGroupTips"),
+            actionTitle: LocalizedChatString("GroupProfileDeleteAndExit")
+        ) { [weak self] in
             self?.quitGroup()
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        present(alert, animated: true)
+        }
     }
 
     @objc private func handleDismissTapped() {
-        let alert = UIAlertController(
-            title: LocalizedChatString("DismissGroupConfirmTitle"),
+        presentDangerConfirmSheet(
             message: LocalizedChatString("DismissGroupConfirmMessage"),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: LocalizedChatString("DismissGroup"), style: .destructive) { [weak self] _ in
+            actionTitle: LocalizedChatString("DismissGroup")
+        ) { [weak self] in
             self?.dismissGroup()
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        present(alert, animated: true)
+        }
+    }
+
+    // 04-03: bottom action sheet with a description header and one red action above "Cancel".
+    private func presentDangerConfirmSheet(message: String, actionTitle: String, onConfirm: @escaping () -> Void) {
+        let panel = BottomOptionSheetPanel(
+            options: [BottomOptionSheetPanel.Option(title: actionTitle, isDangerous: true)],
+            headerMessage: message
+        ) { _ in
+            onConfirm()
+        }
+        panel.modalPresentationStyle = .overFullScreen
+        present(panel, animated: false)
     }
 
     private func presentPermissionActionSheet(isJoinOption: Bool) {
-        let alert = UIAlertController(
-            title: nil,
-            message: nil,
-            preferredStyle: .actionSheet
-        )
         let forbidKey = isJoinOption ? "GroupProfileJoinDisable" : "GroupProfileInviteDisable"
-        alert.addAction(UIAlertAction(title: LocalizedChatString(forbidKey), style: .default) { [weak self] _ in
-            self?.setGroupPermission(.forbid, isJoinOption: isJoinOption)
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("GroupProfileAdminApprove"), style: .default) { [weak self] _ in
-            self?.setGroupPermission(.auth, isJoinOption: isJoinOption)
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("GroupProfileAutoApproval"), style: .default) { [weak self] _ in
-            self?.setGroupPermission(.any, isJoinOption: isJoinOption)
-        })
-        alert.addAction(UIAlertAction(title: LocalizedChatString("Cancel"), style: .cancel))
-        present(alert, animated: true)
+        let choices: [(String, GroupJoinOption)] = [
+            (LocalizedChatString(forbidKey), .forbid),
+            (LocalizedChatString("GroupProfileAdminApprove"), .auth),
+            (LocalizedChatString("GroupProfileAutoApproval"), .any)
+        ]
+        let panel = BottomOptionSheetPanel(
+            options: choices.map { BottomOptionSheetPanel.Option(title: $0.0) }
+        ) { [weak self] index in
+            guard choices.indices.contains(index) else { return }
+            self?.setGroupPermission(choices[index].1, isJoinOption: isJoinOption)
+        }
+        panel.modalPresentationStyle = .overFullScreen
+        present(panel, animated: false)
     }
 
     private func setGroupPermission(_ option: GroupJoinOption, isJoinOption: Bool) {
@@ -1023,5 +1054,37 @@ final class GroupSettingConversationInfoHandler: GetConversationInfoCompletionHa
 
     func onFailure(code: Int, desc: String) {
         onFailureBlock(code, desc)
+    }
+}
+
+
+internal final class DashedBorderView: UIView {
+    internal var dashCornerRadius: CGFloat = 4 {
+        didSet { setNeedsLayout() }
+    }
+
+    private let borderLayer = CAShapeLayer()
+
+    internal override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        borderLayer.fillColor = UIColor.clear.cgColor
+        borderLayer.lineWidth = 1.5
+        borderLayer.lineDashPattern = [4, 3]
+        layer.addSublayer(borderLayer)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    internal override func layoutSubviews() {
+        super.layoutSubviews()
+        borderLayer.frame = bounds
+        let inset = borderLayer.lineWidth / 2
+        borderLayer.path = UIBezierPath(
+            roundedRect: bounds.insetBy(dx: inset, dy: inset),
+            cornerRadius: dashCornerRadius
+        ).cgPath
+        borderLayer.strokeColor = TUIChatKitTheme.colors.textColorTertiary
+            .resolvedColor(with: traitCollection).cgColor
     }
 }

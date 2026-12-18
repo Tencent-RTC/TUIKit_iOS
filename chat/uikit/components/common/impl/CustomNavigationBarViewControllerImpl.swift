@@ -8,7 +8,7 @@ final class CustomNavigationBarViewControllerImpl: PageImplementation {
         return divider.snp.bottom
     }
 
-    private static let navBarHeight: CGFloat = 56
+    private static let navBarHeight: CGFloat = MetricsScheme.navBarH
 
     private static let navHorizontalInset: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
@@ -16,9 +16,7 @@ final class CustomNavigationBarViewControllerImpl: PageImplementation {
 
     private static let backIconPointSize: CGFloat = 18
 
-    private static let titleFontSize: CGFloat = 16
-
-    private static let dividerHeight: CGFloat = 0.5
+    private static let dividerHeight: CGFloat = MetricsScheme.hairline
 
     private let navigationBar = UIView()
 
@@ -133,9 +131,10 @@ final class CustomNavigationBarViewControllerImpl: PageImplementation {
 
     private func setupNavigationBarStyle() {
         let colors = TUIChatKitTheme.colors
-        statusBarBackgroundView.backgroundColor = colors.bgColorOperate
-        navigationBar.backgroundColor = colors.bgColorOperate
-        divider.backgroundColor = colors.strokeColorSecondary
+        statusBarBackgroundView.backgroundColor = colors.bgColorTopBar
+        navigationBar.backgroundColor = colors.bgColorTopBar
+        divider.backgroundColor = colors.bgColorTopBar
+        view.backgroundColor = colors.bgColorDefault
         if let backImage = AtomicXChatResources.image(named: "contact_info_back") {
             backButton.setImage(backImage.withRenderingMode(.alwaysTemplate), for: .normal)
         } else {
@@ -147,7 +146,7 @@ final class CustomNavigationBarViewControllerImpl: PageImplementation {
         }
         backButton.tintColor = colors.textColorPrimary
         backButton.contentHorizontalAlignment = .leading
-        titleLabel.font = .systemFont(ofSize: Self.titleFontSize, weight: .semibold)
+        titleLabel.font = FontScheme.fontNavTitle
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.textAlignment = .center
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -163,4 +162,3 @@ final class CustomNavigationBarViewControllerImpl: PageImplementation {
         }
     }
 }
-

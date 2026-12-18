@@ -4,6 +4,8 @@ import TXLiteAVSDK_VoiceAI_iOS
 final class VoiceAIAudioEngineImpl: NSObject {
     private static let pcmEventCode = "onReceiveLocalPcm"
     private static let opusEventCode = "onReceiveLocalOpus"
+    private static let voiceprintStatusEventCode = "onVoiceprintDenoiseStatus"
+    private static let voiceprintActiveStatus = "active"
     private static let pcmLogInterval = 250
 
     weak var owner: VoiceAIAudioEngine?
@@ -12,6 +14,7 @@ final class VoiceAIAudioEngineImpl: NSObject {
     private let engine = TXRealtimeASR()
     private var isRunning = false
     private var opusFormatDetected = false
+    private var voiceprintActive = false
     private var pcmFrameCount = 0
     private var config = VoiceAIAudioConfig(language: "")
 
@@ -28,6 +31,7 @@ final class VoiceAIAudioEngineImpl: NSObject {
         isRunning = true
         self.config = config
         opusFormatDetected = false
+        voiceprintActive = false
         pcmFrameCount = 0
         applyPrivateConfig()
         let params = TXRealtimeASRParams()
@@ -129,8 +133,23 @@ extension VoiceAIAudioEngineImpl: TXRealtimeASRListener {
             handlePCM(data)
         case Self.opusEventCode:
             handleOpus(data, message: params)
+        case Self.voiceprintStatusEventCode:
+            handleVoiceprintStatus(params: params, data: data)
         default:
             break
         }
+    }
+
+    private func handleVoiceprintStatus(params: String, data: Data) {
+        let raw = params.isEmpty ? (String(data: data, encoding: .utf8) ?? "") : params
+        log("voiceAI voiceprint status \(raw)")
+        guard let jsonData = raw.data(using: .utf8),
+              let dict = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else { return }
+        let status = (dict["status"] as? String ?? "").lowercased()
+        let active = status == Self.voiceprintActiveStatus
+        let becameActive = active && !voiceprintActive
+        voiceprintActive = active
+        guard becameActive, let owner else { return }
+        owner.delegate?.voiceAIAudioEngineDidActivateVoiceprint(owner)
     }
 }

@@ -4,17 +4,17 @@ import SnapKit
 import AtomicXCore
 
 final class MessageMergedContentView: UIView, MessageContentView {
-    private static let cardWidth: CGFloat = 214
+    private static let cardWidth: CGFloat = 236
 
-    private static let cornerRadius = CGFloat(RadiusScheme.alertRadius)
+    private static let cornerRadius = MetricsScheme.chatBubbleRadius
 
     private static let horizontalPadding = CGFloat(SpacingScheme.iconIconSpacing)
 
-    private static let verticalPadding: CGFloat = 10
+    private static let verticalPadding = MetricsScheme.chatBubblePaddingH
 
     private static let titleToAbstractSpacing: CGFloat = 6
 
-    private static let abstractLineSpacing: CGFloat = 2
+    private static let abstractLineSpacing: CGFloat = 6
 
     private static let dividerTopSpacing: CGFloat = 9
 
@@ -96,7 +96,8 @@ final class MessageMergedContentView: UIView, MessageContentView {
     private func activateConstraints() {
         cardView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
-            make.width.equalTo(Self.cardWidth)
+            make.width.equalTo(Self.cardWidth).priority(.high)
+            make.width.lessThanOrEqualTo(Self.cardWidth)
         }
         titleLabel.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(Self.verticalPadding)
@@ -127,7 +128,7 @@ final class MessageMergedContentView: UIView, MessageContentView {
         cardView.layer.borderColor = colors.strokeColorPrimary.cgColor
         cardView.clipsToBounds = true
 
-        titleLabel.font = FontScheme.caption1Regular
+        titleLabel.font = FontScheme.fontSubBody
         titleLabel.textColor = colors.textColorPrimary
         titleLabel.numberOfLines = Self.titleMaxLines
         titleLabel.textAlignment = .natural
@@ -138,8 +139,8 @@ final class MessageMergedContentView: UIView, MessageContentView {
 
         dividerView.backgroundColor = colors.strokeColorPrimary
 
-        hintLabel.font = FontScheme.caption4Regular
-        hintLabel.textColor = colors.textColorSecondary
+        hintLabel.font = FontScheme.fontCaption
+        hintLabel.textColor = colors.textColorTertiary
         hintLabel.text = LocalizedChatString("RelayChatHistory")
         hintLabel.textAlignment = .natural
     }
@@ -157,7 +158,7 @@ final class MessageMergedContentView: UIView, MessageContentView {
 
     private func makeAbstractLabel(_ abstract: String) -> UILabel {
         let label = UILabel()
-        label.font = FontScheme.caption3Regular
+        label.font = FontScheme.fontTip
         label.textColor = TUIChatKitTheme.colors.textColorSecondary
         label.numberOfLines = Self.abstractMaxLines
         label.lineBreakMode = .byTruncatingTail
@@ -165,7 +166,7 @@ final class MessageMergedContentView: UIView, MessageContentView {
         if abstract.contains("[TUIEmoji_") {
             label.attributedText = EmojiManager.shared.createStyledAttributedString(
                 fromEmojiCodes: abstract,
-                font: FontScheme.caption3Regular,
+                font: FontScheme.fontTip,
                 textColor: TUIChatKitTheme.colors.textColorSecondary
             )
         } else {
