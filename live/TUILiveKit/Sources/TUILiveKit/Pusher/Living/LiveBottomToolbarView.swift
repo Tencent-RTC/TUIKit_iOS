@@ -79,9 +79,6 @@ final class LiveBottomToolbarView: UIView {
 
     @objc private func showMore() { onMore?() }
 
-    func likeAnimationOrigin(in view: UIView) -> CGPoint {
-        convert(CGPoint(x: moreAction.frame.midX, y: moreAction.frame.minY - 10), to: view)
-    }
 }
 
 private final class LivingActionControl: UIControl {

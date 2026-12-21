@@ -4,13 +4,6 @@ import SnapKit
 import UIKit
 
 final class VoiceLoungeCoGuestBannerView: UIView {
-    enum Kind {
-        case invitation
-        case requesting
-        case leaving
-    }
-
-    private let kind: Kind
     private let store: VoiceLoungeSeatStore
     private var cancellables = Set<AnyCancellable>()
     private let iconView = UIImageView()
@@ -29,8 +22,7 @@ final class VoiceLoungeCoGuestBannerView: UIView {
         static let closeGap: CGFloat = 8
     }
 
-    init(kind: Kind, store: VoiceLoungeSeatStore) {
-        self.kind = kind
+    init(store: VoiceLoungeSeatStore) {
         self.store = store
         super.init(frame: .zero)
         setupViews()
@@ -58,7 +50,7 @@ final class VoiceLoungeCoGuestBannerView: UIView {
         iconView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(18)
             make.centerY.equalToSuperview()
-            make.size.equalTo(kind == .requesting ? 20 : 22)
+            make.size.equalTo(22)
         }
         titleLabel.snp.makeConstraints { make in
             make.leading.equalTo(iconView.snp.trailing).offset(12)
@@ -83,17 +75,8 @@ final class VoiceLoungeCoGuestBannerView: UIView {
         barView.layer.cornerRadius = 22
         iconView.image = LiveKitResources.image(named: "livekit_coguest_invitation")?.withRenderingMode(.alwaysTemplate)
         iconView.contentMode = .scaleAspectFit
-        switch kind {
-        case .invitation:
-            titleLabel.text = .inviteBarTitle
-            actionButton.setTitle(.connect, for: .normal)
-        case .requesting:
-            titleLabel.text = .applyingTitle
-            actionButton.setTitle(.cancel, for: .normal)
-        case .leaving:
-            titleLabel.text = .leaveTitle
-            actionButton.setTitle(.leaveConfirm, for: .normal)
-        }
+        titleLabel.text = .inviteBarTitle
+        actionButton.setTitle(.connect, for: .normal)
         actionButton.layer.cornerRadius = 20
         actionButton.setTitleColor(.white, for: .normal)
         actionButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
@@ -111,44 +94,21 @@ final class VoiceLoungeCoGuestBannerView: UIView {
     private func setupBindings() {
         actionButton.addAction(UIAction { [weak self] _ in self?.tapAction() }, for: .touchUpInside)
         closeButton.addAction(UIAction { [weak self] _ in self?.tapClose() }, for: .touchUpInside)
-        switch kind {
-        case .invitation:
-            coGuest.invitationEvents.sink { [weak self] event in self?.handle(event) }.store(in: &cancellables)
-        case .requesting: store.cancelApplicationPrompts.sink { [weak self] in self?.show() }.store(in: &cancellables)
-        case .leaving: store.leavePrompts.sink { [weak self] in self?.show() }.store(in: &cancellables)
-        }
-        coGuest.changes.sink { [weak self] in self?.syncWithStatus() }.store(in: &cancellables)
-    }
-
-    private func syncWithStatus() {
-        let status = coGuest.guestStatus
-        if kind == .requesting, status == .applying {
-            if isHidden { show() }
-            return
-        }
-        if shouldHide(for: status) { hide() }
+        coGuest.invitationEvents.sink { [weak self] event in self?.handle(event) }.store(in: &cancellables)
+        coGuest.changes.sink { [weak self] in
+            guard let self, self.coGuest.isOnSeat else { return }
+            self.hide()
+        }.store(in: &cancellables)
     }
 
     private func tapAction() {
         hide()
-        switch kind {
-        case .invitation: coGuest.acceptInvitation()
-        case .requesting: coGuest.cancelApplication()
-        case .leaving: coGuest.leaveSeat()
-        }
+        coGuest.acceptInvitation()
     }
 
     private func tapClose() {
         hide()
-        if kind == .invitation { coGuest.rejectInvitation() }
-    }
-
-    private func shouldHide(for status: VoiceLoungeCoGuestStore.GuestStatus) -> Bool {
-        switch kind {
-        case .invitation: return status == .onSeat
-        case .requesting: return status != .applying
-        case .leaving: return status != .onSeat
-        }
+        coGuest.rejectInvitation()
     }
 
     private func handle(_ event: VoiceLoungeCoGuestStore.InvitationEvent) {
@@ -191,8 +151,4 @@ private extension String {
         LiveKitResources.localizedString("tuilivekit.voiceroom.comic.invite_bar_title")
     }
     static var connect: String { LiveKitResources.localizedString("tuilivekit.voiceroom.comic.connect") }
-    static var cancel: String { LiveKitResources.localizedString("tuilivekit.voiceroom.comic.applying_cancel") }
-    static var applyingTitle: String { LiveKitResources.localizedString("tuilivekit.voiceroom.comic.applying_title") }
-    static var leaveTitle: String { LiveKitResources.localizedString("tuilivekit.voiceroom.comic.leave_title") }
-    static var leaveConfirm: String { LiveKitResources.localizedString("tuilivekit.voiceroom.comic.leave_confirm") }
 }

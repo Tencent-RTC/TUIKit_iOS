@@ -11,7 +11,6 @@ import UIKit
 
     var onToast: ((String) -> Void)?
     var onAudience: (() -> Void)?
-    var onAudienceEntered: ((AudienceWelcome) -> Void)?
 
     private let audienceCount = UIView()
     private let audienceCountLabel = UILabel()
@@ -155,13 +154,6 @@ extension AudienceView {
                         ? "tuilivekit.player.audience.message_disabled" : "tuilivekit.player.audience.message_enabled"
                     self.onToast?(LiveKitResources.localizedString(key))
                 }
-            case let .onAudienceJoined(audience):
-                guard !audience.userID.isEmpty else { return }
-                self.onAudienceEntered?(
-                    AudienceWelcome(
-                        userID: audience.userID,
-                        userName: audience.userName.isEmpty ? audience.userID : audience.userName,
-                        level: max(0, audience.level)))
             default: break
             }
         }.store(in: &cancellableSet)

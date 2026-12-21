@@ -6,10 +6,6 @@ import UIKit
     private enum Constants {
         static let bottomBarBottomInset: CGFloat = 3
         static let bottomBarHeight: CGFloat = 39
-        static let messageBottomSpacing: CGFloat = 14
-        static let gridGap: CGFloat = 8
-        static let composerGap: CGFloat = 6
-        static let normalCommentHeight: CGFloat = 184
     }
 
     var videoSeatRegions: (() -> [CGRect])?
@@ -38,13 +34,12 @@ import UIKit
             return
         }
         let stageTop = (videoSeatRegions?() ?? []).filter { !$0.isEmpty && $0.intersects(bounds) }.map(\.minY).min()
-        coHostStatusScrim.isHidden = !isJoinedChannel || isCleanScreen || stageTop == nil || (stageTop ?? 0) < 22
+        coHostStatusScrim.isHidden = !isJoinedChannel || isCleanMode || stageTop == nil || (stageTop ?? 0) < 22
         if let stageTop { coHostStatusScrim.frame = CGRect(x: 0, y: stageTop - 22, width: bounds.width, height: 22) }
     }
 
     private let movableContentView = UIView()
     private let audienceView = AudienceView()
-    private let audienceWelcomeView = AudienceWelcomeView()
     private let messageListView = BarrageStreamView()
     private let likeAnimationView = LikeAnimationView()
 
@@ -64,41 +59,24 @@ import UIKit
     private let morePanel = MorePanel()
     private var giftDisplayView: GiftDisplayView?
 
-    private let commentStore = BarrageUIStore()
-    private let giftBarrageStore = GiftBarrageStore()
-    private let likeStore = LiveUIStore()
-    private lazy var hostInfoView = HostInfoView(likeStore: likeStore)
+    private let hostInfoView = HostInfoView(frame: .zero)
 
     private var liveInfo: LiveInfo?
     private var isJoinedChannel = false
-    private(set) var isCleanScreen = false
     private var isLandscapeMode = false
     private var activatedRoomLiveID: String?
-    private var lastStageLikeTapTime: TimeInterval = 0
-    private var messageListNormalBottomConstraint: Constraint?
-    private var messageListNormalHeightConstraint: Constraint?
-    private var messageListComposerBottomConstraint: Constraint?
-    private var messageListComposerHeightConstraint: Constraint?
-    private var isAudienceWelcomeVisible = false
-    private var isCommentComposerPresented = false
-    private var giftPanelHeightAboveSafeArea: CGFloat?
-    private var normalCommentHeight = Constants.normalCommentHeight
-    private var composerCommentHeight = Constants.normalCommentHeight
-    private var composerNormalContentHeight: CGFloat?
-    private let welcomeClipMask = CAShapeLayer()
-    private var audienceWelcomeBottomConstraint: Constraint?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         configureUI()
+        likeAnimationView.enableTouchInteraction()
         bindActions()
-        bindStores()
         refresh()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        updateInteractionLayout()
+        messageListView.setNeedsLayout()
         updateCoHostStatus()
     }
 
@@ -106,10 +84,11 @@ import UIKit
         super.didMoveToWindow()
         guard let window else {
             setCoHostConnected(false)
+            giftSendPanel.dismiss()
             morePanel.dismissAll()
             return
         }
-        [giftSendPanel, audienceListView, morePanel].forEach { panel in
+        [audienceListView, morePanel].forEach { panel in
             guard panel.superview !== window else { return }
             panel.removeFromSuperview()
             window.addSubview(panel)
@@ -121,7 +100,6 @@ import UIKit
 
     func bind(_ liveInfo: LiveInfo) {
         updateLiveInfo(liveInfo)
-        messageListView.bind([])
         refresh()
     }
 
@@ -145,7 +123,7 @@ import UIKit
         isJoinedChannel = joined
         if !joined {
             dismissInteractionOverlays(resetCommentDraft: true)
-            if isCleanScreen { setCleanScreen(false, animated: false) }
+            if isCleanMode { setCleanMode(false, animated: false) }
         }
         refresh()
     }
@@ -154,26 +132,24 @@ import UIKit
     func setLandscapeMode(_ landscape: Bool) {
         guard isLandscapeMode != landscape else { return }
         isLandscapeMode = landscape
-        if landscape {
-            dismissInteractionOverlays()
-            giftSendPanel.dismiss()
-        }
-        updateGiftPresentationState()
+        if landscape { dismissInteractionOverlays() }
+        messageListView.setLandscapeMode(landscape)
+        giftDisplayView?.setLandscapeMode(landscape)
         refresh()
     }
 
     func refresh() {
-        let showBusiness = isJoinedChannel && !isCleanScreen && !isLandscapeMode
+        let showBusiness = isJoinedChannel && !isCleanMode && !isLandscapeMode
         movableContentView.isHidden = !showBusiness
         likeAnimationView.isHidden = !isJoinedChannel || isLandscapeMode
 
         movableContentView.isUserInteractionEnabled = showBusiness
         movableContentView.accessibilityElementsHidden = !showBusiness
 
-        let showJoinedChrome = isJoinedChannel && !isCleanScreen && !isLandscapeMode
+        let showJoinedChrome = isJoinedChannel && !isCleanMode && !isLandscapeMode
         audienceView.isHidden = !showJoinedChrome
 
-        cleanScreenButton.isHidden = !(isJoinedChannel && isCleanScreen)
+        cleanScreenButton.isHidden = !(isJoinedChannel && isCleanMode)
     }
 
     func activateCoGuest(_ liveInfo: LiveInfo) { coGuestView.activate(liveInfo) }
@@ -187,47 +163,47 @@ import UIKit
     }
 
     func activateRoomFeatures(liveID: String, hostUserID: String) {
-        guard activatedRoomLiveID != liveID else { return }
+        guard !liveID.isEmpty, activatedRoomLiveID != liveID else { return }
         deactivateRoomFeatures()
-        commentStore.activate(liveID: liveID, hostUserID: hostUserID)
-        installGiftDisplay(liveID: liveID)
-        giftBarrageStore.activate(liveID: liveID)
+        messageListView.bind(
+            liveID: liveID, hostUserID: hostUserID, presentationSuspended: isCleanMode,
+            canPresentWelcome: { [weak self] in
+                guard let self else { return false }
+                return self.isJoinedChannel && !self.isCleanMode
+            })
+        let display = GiftDisplayView(liveID: liveID)
+        display.setLandscapeMode(isLandscapeMode)
+        display.setSuspended(isCleanMode)
+        giftDisplayView = display
+        insertSubview(display, belowSubview: commentComposerView)
+        display.snp.makeConstraints { $0.edges.equalToSuperview() }
         audienceListView.activate(liveID: liveID)
-        likeStore.activate(liveID: liveID)
-        likeAnimationView.activate(liveID: liveID) { [weak self] in
-            guard let self else { return .zero }
-            return self.likeButtonCenter(in: self.likeAnimationView)
-        }
+        hostInfoView.activateLikeCount(liveID: liveID)
+        likeAnimationView.bind(liveID: liveID)
         activatedRoomLiveID = liveID
-        renderComments(commentStore.state.comments)
-        updateGiftPresentationState()
     }
 
     func deactivateRoomFeatures() {
         setCoHostConnected(false)
         guard activatedRoomLiveID != nil else { return }
-        commentStore.deactivate()
-        giftBarrageStore.deactivate()
-        removeGiftDisplay()
+        giftSendPanel.dismiss()
+        giftDisplayView?.removeFromSuperview()
+        giftDisplayView = nil
+        messageListView.unbind()
         audienceListView.deactivate()
-        likeStore.deactivate()
-        likeAnimationView.deactivate()
-        audienceWelcomeView.reset()
+        hostInfoView.deactivateLikeCount()
+        likeAnimationView.unbind()
         activatedRoomLiveID = nil
-        messageListView.prepareForReuse()
-        resetInteractionLayout()
     }
 
     func prepareForReuse() {
         hostInfoView.prepareForReuse()
         audienceView.unbind()
-        messageListView.prepareForReuse()
-        resetInteractionLayout()
-        setCommentComposerPresented(false, animated: false)
-        setCleanScreen(false, animated: false)
+        messageListView.unbind()
+        setCleanMode(false, animated: false)
         dismissInteractionOverlays(resetCommentDraft: true)
-        likeAnimationView.removeAllAnimations()
-        lastStageLikeTapTime = 0
+        likeAnimationView.unbind()
+        likeAnimationView.enableTouchInteraction()
         liveInfo = nil
         isJoinedChannel = false
         coGuestView.deactivate()
@@ -244,8 +220,7 @@ import UIKit
         configureCleanScreenButton()
 
         addSubview(movableContentView)
-        [hostInfoView, messageListView, audienceWelcomeView, bottomBarContainer, likeAnimationView].forEach(
-            movableContentView.addSubview)
+        [hostInfoView, messageListView, bottomBarContainer, likeAnimationView].forEach(movableContentView.addSubview)
         coHostStatusScrim.isHidden = true
         coHostStatusLabel.text = LiveKitResources.localizedString("tuilivekit.player.cohost.connected")
         coHostStatusLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -275,31 +250,16 @@ import UIKit
             make.centerY.equalTo(hostInfoView)
             make.height.equalTo(26)
         }
-        messageListView.snp.makeConstraints { make in
-            make.leading.equalTo(layoutMarginsGuide.snp.leading).offset(12)
-            messageListNormalBottomConstraint =
-                make.bottom.equalTo(bottomBarContainer.snp.top).offset(-Constants.messageBottomSpacing).constraint
-            make.width.equalToSuperview().multipliedBy(BarrageStreamView.defaultWidthRatio)
-            messageListNormalHeightConstraint = make.height.equalTo(Constants.normalCommentHeight).constraint
-            messageListComposerBottomConstraint =
-                make.bottom.equalTo(commentComposerView.inputBarLayoutView.snp.top).offset(-Constants.composerGap)
-                .constraint
-            messageListComposerHeightConstraint = make.height.equalTo(Constants.normalCommentHeight).constraint
-        }
-        messageListComposerBottomConstraint?.deactivate()
-        messageListComposerHeightConstraint?.deactivate()
+        messageListView.bind(composer: commentComposerView, scene: .playerPortrait)
+        messageListView.snp.makeConstraints { $0.leading.equalTo(layoutMarginsGuide.snp.leading).offset(12) }
+        messageListView.pin(
+            above: bottomBarContainer, composer: commentComposerView, panel: giftSendPanel,
+            seatRegions: { [weak self] in self?.videoSeatRegions?() ?? [] }
+        ) { [weak self] presented in self?.onCommentComposerPresentationChanged?(presented) }
         bottomBarContainer.snp.makeConstraints { make in
             make.leading.trailing.equalTo(layoutMarginsGuide).inset(12)
             make.bottom.equalTo(layoutMarginsGuide.snp.bottom).offset(-Constants.bottomBarBottomInset)
             make.height.equalTo(Constants.bottomBarHeight)
-        }
-        audienceWelcomeView.snp.makeConstraints { make in
-            make.leading.trailing.equalToSuperview()
-            make.height.equalTo(LiveInteractionLayout.welcomeHeight)
-            audienceWelcomeBottomConstraint =
-                make.bottom.equalTo(bottomBarContainer.snp.top).offset(
-                    -Constants.messageBottomSpacing - LiveInteractionLayout.noticeSpacing
-                ).constraint
         }
         likeAnimationView.snp.makeConstraints { make in make.edges.equalToSuperview() }
         cleanScreenButton.snp.makeConstraints { make in
@@ -311,6 +271,12 @@ import UIKit
 
         cleanScreenButton.alpha = 0
         cleanScreenButton.isHidden = true
+
+        setCleanAnimationViews(
+            movableView: movableContentView,
+            audienceProgress: { [weak audienceView] progress, travelDistance in
+                audienceView?.setCleanScreenProgress(progress, travelDistance: travelDistance)
+            }, restoreView: cleanScreenButton, animationCompletion: { [weak self] in self?.refresh() })
     }
 
     private func configureBottomBar() {
@@ -414,14 +380,6 @@ import UIKit
             self.onToast?(message)
         }
         audienceView.onAudience = { [weak self] in self?.presentAudienceList() }
-        audienceView.onAudienceEntered = { [weak self] welcome in
-            guard let self, self.isJoinedChannel, !self.isCleanScreen else { return }
-            self.audienceWelcomeView.enqueue(welcome)
-        }
-        audienceWelcomeView.onVisibilityChanged = { [weak self] isVisible in
-            self?.isAudienceWelcomeVisible = isVisible
-            self?.setNeedsLayout()
-        }
         hostInfoView.onError = { [weak self] message in
             guard let self, self.isJoinedChannel else { return }
             self.onToast?(message)
@@ -438,78 +396,28 @@ import UIKit
                 guard let self else { return }
                 let origin = self.likeButtonCenter(in: self.likeAnimationView)
                 self.likeAnimationView.showButtonLike(from: origin)
-                self.likeStore.sendLike()
             }, for: .touchUpInside)
 
         cleanScreenButton.addAction(
-            UIAction { [weak self] _ in self?.setCleanScreen(false, animated: true) }, for: .touchUpInside)
+            UIAction { [weak self] _ in self?.setCleanMode(false, animated: true) }, for: .touchUpInside)
 
-        commentComposerView.onSend = { [weak self] text in self?.sendComment(text) }
-        commentComposerView.onPresentationChanged = { [weak self] isPresented in
-            self?.setCommentComposerPresented(isPresented)
-            self?.onCommentComposerPresentationChanged?(isPresented)
-        }
-        giftSendPanel.onPresentationChanged = { [weak self] in
-            self?.updateGiftPanelPresentation(isPresented: $0, heightAboveSafeArea: $1)
-        }
-        messageListView.onContentHeightChanged = { [weak self] _ in self?.setNeedsLayout() }
-    }
-
-    private func renderComments(_ comments: [BarrageUIStore.Comment]) {
-        guard activatedRoomLiveID != nil else { return }
-        let announcement = BarrageStreamView.Message(
-            id: "player-system-announcement", userName: "",
-            content: LiveKitResources.localizedString("tuilivekit.player.system_announcement"), level: 0,
-            isSystemAnnouncement: true)
-        messageListView.bind(
-            [announcement]
-                + comments.map {
-                    BarrageStreamView.Message(
-                        id: $0.id, userName: $0.senderName, content: $0.text, level: $0.level, role: $0.role,
-                        gift: $0.gift)
-                })
-    }
-
-    private func bindStores() {
-        commentStore.onSendError = { [weak self] message in
+        messageListView.onSendError = { [weak self] message in
             guard let self, self.isJoinedChannel, self.window != nil, self.activatedRoomLiveID == self.liveInfo?.liveID
             else { return }
             self.onToast?(message)
         }
-        commentStore.onStateChanged = { [weak self] state in
-            guard let self, self.liveInfo?.liveID == state.liveID, self.activatedRoomLiveID == state.liveID else {
-                return
-            }
-            self.renderComments(state.comments)
-        }
-        giftBarrageStore.onGiftBarrageSettled = { [weak self] gift in self?.commentStore.appendGiftBarrage(gift) }
     }
 
-    func setCleanScreen(_ cleanScreen: Bool, animated: Bool) {
-        isCleanScreen = cleanScreen
+    override func onSwipeRight() { applyCleanModePresentation() }
+
+    override func onSwipeLeft() { applyCleanModePresentation() }
+
+    private func applyCleanModePresentation() {
         dismissInteractionOverlays()
-        lastStageLikeTapTime = 0
+        likeAnimationView.resetStageTap()
         movableContentView.isUserInteractionEnabled = false
-        refreshSwipeTouchConsumption()
-        updateGiftPresentationState()
-        let targetProgress: CGFloat = cleanScreen ? 1 : 0
-        cleanScreenButton.isHidden = false
-        let changes = { [weak self] in
-            guard let self else { return }
-            self.applyCleanScreenProgress(targetProgress)
-        }
-        let completion: (Bool) -> Void = { [weak self] _ in
-            guard let self else { return }
-            self.refresh()
-        }
-        if animated {
-            UIView.animate(
-                withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .curveEaseOut, .allowUserInteraction],
-                animations: changes, completion: completion)
-        } else {
-            changes()
-            completion(true)
-        }
+        messageListView.setSuspended(isCleanMode)
+        giftDisplayView?.setSuspended(isCleanMode)
     }
 
     func dismissInteractionOverlays(resetCommentDraft: Bool = false) {
@@ -519,91 +427,18 @@ import UIKit
         morePanel.dismissAll()
     }
 
-    private func setCommentComposerPresented(_ isPresented: Bool, animated: Bool = true) {
-        if isPresented && !isCommentComposerPresented {
-            layoutIfNeeded()
-            messageListView.layoutIfNeeded()
-            composerCommentHeight = messageListView.visibleHeight
-            composerNormalContentHeight = messageListView.contentHeight
-            messageListComposerHeightConstraint?.update(offset: composerCommentHeight)
-        } else if !isPresented {
-            composerNormalContentHeight = nil
-        }
-        isCommentComposerPresented = isPresented
-        setNeedsLayout()
-        if isPresented {
-            messageListNormalBottomConstraint?.deactivate()
-            messageListNormalHeightConstraint?.deactivate()
-            messageListComposerBottomConstraint?.activate()
-            messageListComposerHeightConstraint?.activate()
-        } else {
-            messageListComposerBottomConstraint?.deactivate()
-            messageListComposerHeightConstraint?.deactivate()
-            messageListNormalBottomConstraint?.activate()
-            messageListNormalHeightConstraint?.activate()
-        }
-
-        let changes: () -> Void = { [weak self] in self?.layoutIfNeeded() }
-        guard animated else {
-            changes()
-            return
-        }
-        UIView.animate(
-            withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
-            animations: changes)
-    }
-
     private func presentCommentComposer(showEmojiPanel: Bool = false) {
-        if isSelfMessageBanned() {
-            LiveToast.show(BarrageUIStore.sendErrorMessage(code: 10017))
-            return
-        }
+        guard commentComposerView.show(emoji: showEmojiPanel) else { return }
         audienceListView.dismiss()
         giftSendPanel.dismiss()
-        commentComposerView.show(emoji: showEmojiPanel)
         morePanel.dismissAll()
-        commentComposerView.show()
-    }
-
-    private func sendComment(_ text: String) { commentStore.sendComment(text) }
-
-    private func isSelfMessageBanned() -> Bool { commentStore.isSelfMessageBanned() }
-
-    private func installGiftDisplay(liveID: String) {
-        removeGiftDisplay()
-        let giftDisplayView = GiftDisplayView(liveID: liveID)
-        giftDisplayView.translatesAutoresizingMaskIntoConstraints = false
-        insertSubview(giftDisplayView, belowSubview: commentComposerView)
-        NSLayoutConstraint.activate([
-            giftDisplayView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            giftDisplayView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            giftDisplayView.topAnchor.constraint(equalTo: topAnchor),
-            giftDisplayView.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-        giftDisplayView.onNoticeContentHeightChanged = { [weak self] _ in self?.setNeedsLayout() }
-        self.giftDisplayView = giftDisplayView
-        setNeedsLayout()
-    }
-
-    private func removeGiftDisplay() {
-        giftDisplayView?.removeFromSuperview()
-        giftDisplayView = nil
-    }
-
-    private func updateGiftPresentationState() {
-        let isEnabled = activatedRoomLiveID != nil && !isCleanScreen
-        giftBarrageStore.setCollectionEnabled(isEnabled)
-        guard let giftDisplayView else { return }
-        giftDisplayView.setLandscapeMode(isLandscapeMode)
-        giftDisplayView.setPresentationEnabled(isEnabled)
-        giftDisplayView.isHidden = !isEnabled
     }
 
     private func presentGiftSendPanel() {
         audienceListView.dismiss()
         morePanel.dismissAll()
         commentComposerView.dismiss()
-        giftSendPanel.present(liveID: activatedRoomLiveID ?? "")
+        giftSendPanel.show(from: self, liveID: activatedRoomLiveID ?? "")
     }
 
     private func presentMorePanel() {
@@ -618,79 +453,6 @@ import UIKit
         morePanel.show()
     }
 
-    private func updateGiftPanelPresentation(isPresented: Bool, heightAboveSafeArea: CGFloat) {
-        giftPanelHeightAboveSafeArea = isPresented ? heightAboveSafeArea : nil
-        setNeedsLayout()
-    }
-
-    private func resetInteractionLayout() {
-        isAudienceWelcomeVisible = false
-        giftPanelHeightAboveSafeArea = nil
-        composerCommentHeight = Constants.normalCommentHeight
-        composerNormalContentHeight = nil
-        messageListComposerHeightConstraint?.update(offset: composerCommentHeight)
-        messageListView.setVisibleHeight(nil)
-        audienceWelcomeView.layer.mask = nil
-        setNeedsLayout()
-    }
-
-    private var interactionTopBoundary: CGFloat? {
-        guard isJoinedChannel,
-            let bottom = (videoSeatRegions?() ?? []).filter({ !$0.isEmpty && $0.intersects(bounds) }).map(\.maxY).max()
-        else { return nil }
-        let top = min(bounds.maxY, max(0, bottom + Constants.gridGap))
-        let normalBottom = bottomBarContainer.frame.minY - Constants.messageBottomSpacing
-        // Use the normal layout so notices, the keyboard, and the gift panel do not change this threshold.
-        return normalBottom - top >= Constants.normalCommentHeight ? top : nil
-    }
-
-    private func updateInteractionLayout() {
-        guard bounds.width > 0, bounds.height > 0 else { return }
-        let top = interactionTopBoundary
-        let anchor = bottomBarContainer.frame.minY
-        var bottom = anchor - Constants.messageBottomSpacing
-        if let height = giftPanelHeightAboveSafeArea, giftSendPanel.window != nil, giftSendPanel.window === window {
-            let panelTop = giftSendPanel.convert(
-                CGPoint(x: 0, y: giftSendPanel.bounds.height - giftSendPanel.safeAreaInsets.bottom - height), to: self
-            ).y
-            bottom = min(bottom, panelTop - LiveInteractionLayout.noticeSpacing)
-        }
-        let layout = LiveInteractionLayout(
-            topBoundary: top, bottom: bottom, defaultCommentHeight: Constants.normalCommentHeight,
-            contentHeight: composerNormalContentHeight ?? messageListView.contentHeight,
-            isWelcomeVisible: isAudienceWelcomeVisible, giftNoticeHeight: giftDisplayView?.noticeContentHeight ?? 0,
-            safeBottom: bounds.height - safeAreaInsets.bottom)
-        messageListView.setVisibleHeight(isCommentComposerPresented ? nil : layout.visibleCommentHeight)
-        audienceWelcomeBottomConstraint?.update(offset: bottom - anchor + layout.welcomeBottomOffset)
-        giftDisplayView?.updateNoticeLayout(bottom: layout.giftNoticeBottom, topBoundary: top)
-        applyWelcomeClip(top, bannerTop: layout.welcomeTop)
-        messageListNormalBottomConstraint?.update(offset: bottom - anchor)
-        if abs(normalCommentHeight - layout.commentHeight) > 0.5 {
-            normalCommentHeight = layout.commentHeight
-            messageListNormalHeightConstraint?.update(offset: layout.commentHeight)
-            setNeedsLayout()
-        }
-    }
-
-    private func applyWelcomeClip(_ top: CGFloat?, bannerTop: CGFloat) {
-        guard let top else {
-            audienceWelcomeView.layer.mask = nil
-            return
-        }
-        let localTop = max(0, top - bannerTop)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        welcomeClipMask.frame = audienceWelcomeView.bounds
-        welcomeClipMask.path =
-            UIBezierPath(
-                rect: CGRect(
-                    x: 0, y: localTop, width: audienceWelcomeView.bounds.width,
-                    height: max(0, audienceWelcomeView.bounds.height - localTop))
-            ).cgPath
-        audienceWelcomeView.layer.mask = welcomeClipMask
-        CATransaction.commit()
-    }
-
     private func presentAudienceList() {
         commentComposerView.dismiss()
         giftSendPanel.dismiss()
@@ -699,42 +461,15 @@ import UIKit
     }
 
     @objc private func handleStageLikeTap(_ recognizer: UITapGestureRecognizer) {
-        guard isJoinedChannel, !isCleanScreen else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        let isContinuousTap = now - lastStageLikeTapTime <= 0.42
-        lastStageLikeTapTime = now
-        guard isContinuousTap else { return }
-
+        guard isJoinedChannel, !isCleanMode else { return }
         let rawPoint = recognizer.location(in: likeAnimationView)
         let point = CGPoint(
             x: min(max(rawPoint.x, 28), max(likeAnimationView.bounds.width - 28, 28)),
             y: min(max(rawPoint.y - 8, 62), max(likeAnimationView.bounds.height - 24, 62)))
-        let buttonOrigin = likeButtonCenter(in: likeAnimationView)
-        likeAnimationView.showStageLike(at: point, auxiliaryOrigin: buttonOrigin)
-        likeStore.sendLike()
+        likeAnimationView.handleStageTap(at: point)
     }
 
     override var swipeEnabled: Bool { isJoinedChannel }
-    override var consumesDownEvent: Bool { isCleanScreen }
-
-    override func onSwipeRight() {
-        guard !isCleanScreen else { return }
-        setCleanScreen(true, animated: true)
-    }
-
-    override func onSwipeLeft() {
-        guard isCleanScreen else { return }
-        setCleanScreen(false, animated: true)
-    }
-
-    private func applyCleanScreenProgress(_ progress: CGFloat) {
-        let clampedProgress = min(max(progress, 0), 1)
-        let travelDistance = max(bounds.width, 1)
-        movableContentView.transform = CGAffineTransform(translationX: travelDistance * clampedProgress, y: 0)
-        movableContentView.alpha = 1 - clampedProgress
-        audienceView.setCleanScreenProgress(clampedProgress, travelDistance: travelDistance)
-        cleanScreenButton.alpha = clampedProgress
-    }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard gestureRecognizer is UITapGestureRecognizer else { return true }
@@ -743,13 +478,13 @@ import UIKit
             if current is UIControl || current === hostInfoView || current === audienceView
                 || current === messageListView || current === bottomBarContainer || current === cleanScreenButton
             {
-                lastStageLikeTapTime = 0
+                likeAnimationView.resetStageTap()
                 return false
             }
             touchedView = current.superview
         }
         guard liveInfo != nil else {
-            lastStageLikeTapTime = 0
+            likeAnimationView.resetStageTap()
             return false
         }
         return true

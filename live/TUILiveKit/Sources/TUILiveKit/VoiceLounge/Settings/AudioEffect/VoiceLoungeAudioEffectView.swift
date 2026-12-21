@@ -1,5 +1,6 @@
 import AtomicXCore
 import Combine
+import Kingfisher
 import SnapKit
 import TXLiteAVSDK_Professional
 import UIKit
@@ -71,16 +72,18 @@ final class VoiceLoungeAudioEffectView: UIView {
     private let earMonitorSwitch = UISwitch()
     private let earMonitorVolumeRow = EffectVolumeRow(title: .earMonitorVolume)
     private let voiceVolumeRow = EffectVolumeRow(title: .voiceVolume)
-    private let reverbStrip = EffectCardStrip(options: EffectOption<AudioReverbType>.reverbs)
-    private let voiceStrip = EffectCardStrip(options: EffectOption<VoiceChoice>.voices)
-    private let formantPad = FormantPadView()
+    private let reverbStrip: EffectCardStrip<AudioReverbType>
+    private let voiceStrip: EffectCardStrip<VoiceChoice>?
+    private let formantPad: FormantPadView?
 
     private var isActive = false
     private var subscription: AnyCancellable?
-    private let tuner = VoiceLoungeVoiceTuner.shared
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init(showsVoiceChanger: Bool) {
+        reverbStrip = EffectCardStrip(options: EffectOption<AudioReverbType>.reverbs, fillsWidth: !showsVoiceChanger)
+        voiceStrip = showsVoiceChanger ? EffectCardStrip(options: EffectOption<VoiceChoice>.voices) : nil
+        formantPad = showsVoiceChanger ? FormantPadView() : nil
+        super.init(frame: .zero)
         setupViews()
         setupBindings()
     }
@@ -99,8 +102,8 @@ final class VoiceLoungeAudioEffectView: UIView {
         earMonitorSwitch.onTintColor = skin.mid
         [earMonitorVolumeRow, voiceVolumeRow].forEach { $0.applySkin(skin) }
         reverbStrip.applySkin(skin)
-        voiceStrip.applySkin(skin)
-        formantPad.applySkin(skin)
+        voiceStrip?.applySkin(skin)
+        formantPad?.applySkin(skin)
     }
 
     override func didMoveToWindow() {
@@ -116,17 +119,32 @@ final class VoiceLoungeAudioEffectView: UIView {
             return
         }
         guard subscription == nil else { return }
-        subscription = AudioEffectStore.shared.state.subscribe().receive(on: DispatchQueue.main).sink { [weak self] _ in
-            self?.render()
+        let state = AudioEffectStore.shared.state
+        if voiceStrip != nil {
+            subscription = state.subscribe().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.render() }
+        } else {
+            subscription = state.subscribe().map { ($0.isEarMonitorOpened, $0.earMonitorVolume, $0.audioReverbType) }
+                .removeDuplicates(by: ==).receive(on: DispatchQueue.main).sink { [weak self] values in
+                    guard let self else { return }
+                    self.renderAudioEffects(earMonitorEnabled: values.0, earMonitorVolume: values.1, reverb: values.2)
+                }
         }
         render()
     }
 
+    private func renderAudioEffects(earMonitorEnabled: Bool, earMonitorVolume: Int, reverb: AudioReverbType) {
+        earMonitorSwitch.setOn(earMonitorEnabled, animated: false)
+        earMonitorVolumeRow.setValue(earMonitorVolume)
+        reverbStrip.setSelected(reverb)
+    }
+
     private func render() {
         let state = AudioEffectStore.shared.state.value
-        earMonitorSwitch.setOn(state.isEarMonitorOpened, animated: false)
-        earMonitorVolumeRow.setValue(state.earMonitorVolume)
-        reverbStrip.setSelected(state.audioReverbType)
+        renderAudioEffects(
+            earMonitorEnabled: state.isEarMonitorOpened, earMonitorVolume: state.earMonitorVolume,
+            reverb: state.audioReverbType)
+        guard let voiceStrip, let formantPad else { return }
+        let tuner = VoiceLoungeVoiceTuner.shared
         let voice = tuner.isCustom ? VoiceChoice.custom : VoiceChoice.preset(state.audioChangerType)
         voiceStrip.setSelected(voice)
         formantPad.place(voice.formantPoint(custom: tuner.customPoint), isIdle: voice == .preset(.none), animated: true)
@@ -139,26 +157,10 @@ final class VoiceLoungeAudioEffectView: UIView {
         contentStack.axis = .vertical
         scrollView.addSubview(contentStack)
 
-        let card = makeSettingsCard()
+        let cardItem = Self.inset(makeSettingsCard())
         let reverbTitle = makeSectionTitle(.reverb)
-        let voiceTitle = makeSectionTitle(.voiceChanger)
-        let hintLabel = UILabel()
-        hintLabel.text = .formantHint
-        hintLabel.font = .systemFont(ofSize: VoiceLoungeFont.size(11))
-        hintLabel.textColor = EffectStyle.ink3
-        hintLabel.textAlignment = .center
-        hintLabel.numberOfLines = 0
-        let cardItem = Self.inset(card)
-        let padItem = Self.inset(formantPad)
-        let items = [
-            cardItem, Self.inset(reverbTitle), reverbStrip, Self.inset(voiceTitle), voiceStrip, padItem,
-            Self.inset(hintLabel),
-        ]
-        items.forEach(contentStack.addArrangedSubview)
+        [cardItem, Self.inset(reverbTitle), reverbStrip].forEach(contentStack.addArrangedSubview)
         contentStack.setCustomSpacing(12, after: cardItem)
-        contentStack.setCustomSpacing(4, after: reverbStrip)
-        contentStack.setCustomSpacing(4, after: voiceStrip)
-        contentStack.setCustomSpacing(6, after: padItem)
 
         scrollView.snp.makeConstraints { make in make.edges.equalToSuperview() }
         contentStack.snp.makeConstraints { make in
@@ -166,13 +168,25 @@ final class VoiceLoungeAudioEffectView: UIView {
             make.bottom.equalToSuperview().inset(12)
             make.leading.trailing.equalTo(self)
         }
-        reverbStrip.contentInsetX = EffectStyle.horizontalInset
-        voiceStrip.contentInsetX = EffectStyle.horizontalInset
-        [reverbStrip, voiceStrip].forEach { strip in
-            strip.snp.makeConstraints { make in make.height.equalTo(EffectStyle.cardSize + 8) }
-        }
+        reverbStrip.snp.makeConstraints { make in make.height.equalTo(EffectStyle.cardSize + 8) }
+        reverbTitle.snp.makeConstraints { make in make.height.equalTo(22) }
+
+        guard let voiceStrip, let formantPad else { return }
+        let voiceTitle = makeSectionTitle(.voiceChanger)
+        let hintLabel = UILabel()
+        hintLabel.text = .formantHint
+        hintLabel.font = .systemFont(ofSize: VoiceLoungeFont.size(11))
+        hintLabel.textColor = EffectStyle.ink3
+        hintLabel.textAlignment = .center
+        hintLabel.numberOfLines = 0
+        let padItem = Self.inset(formantPad)
+        [Self.inset(voiceTitle), voiceStrip, padItem, Self.inset(hintLabel)].forEach(contentStack.addArrangedSubview)
+        contentStack.setCustomSpacing(4, after: reverbStrip)
+        contentStack.setCustomSpacing(4, after: voiceStrip)
+        contentStack.setCustomSpacing(6, after: padItem)
+        voiceTitle.snp.makeConstraints { make in make.height.equalTo(22) }
+        voiceStrip.snp.makeConstraints { make in make.height.equalTo(EffectStyle.cardSize + 8) }
         formantPad.snp.makeConstraints { make in make.height.equalTo(150) }
-        [reverbTitle, voiceTitle].forEach { $0.snp.makeConstraints { make in make.height.equalTo(22) } }
     }
 
     private static func inset(_ view: UIView) -> UIView {
@@ -241,24 +255,32 @@ final class VoiceLoungeAudioEffectView: UIView {
         return container
     }
 
+    var canEditAudioEffects: (() -> Bool)?
+
+    private var canApplyChanges: Bool { subscription != nil && canEditAudioEffects?() != false }
+
     private func setupBindings() {
         earMonitorSwitch.addTarget(self, action: #selector(earMonitorChanged), for: .valueChanged)
         earMonitorVolumeRow.onValueChanged = { [weak self] value in
-            guard self?.subscription != nil else { return }
+            guard let self, self.canApplyChanges else { return }
             AudioEffectStore.shared.setVoiceEarMonitorVolume(volume: min(100, max(0, value)))
         }
-        voiceVolumeRow.onValueChanged = { [weak self] value in self?.onSetCaptureVolume?(value) }
+        voiceVolumeRow.onValueChanged = { [weak self] value in
+            guard let self, self.canApplyChanges else { return }
+            self.onSetCaptureVolume?(value)
+        }
         reverbStrip.onSelect = { [weak self] reverb in
-            guard self?.subscription != nil else { return }
+            guard let self, self.canApplyChanges else { return }
             AudioEffectStore.shared.setAudioReverbType(type: reverb)
         }
-        voiceStrip.onSelect = { [weak self] voice in self?.selectVoice(voice) }
-        formantPad.onDrag = { [weak self] point in self?.dragFormant(to: point) }
-        formantPad.onReset = { [weak self] in self?.selectVoice(.preset(.none)) }
+        voiceStrip?.onSelect = { [weak self] voice in self?.selectVoice(voice) }
+        formantPad?.onDrag = { [weak self] point in self?.dragFormant(to: point) }
+        formantPad?.onReset = { [weak self] in self?.selectVoice(.preset(.none)) }
     }
 
     private func selectVoice(_ voice: VoiceChoice) {
-        guard subscription != nil else { return }
+        guard canApplyChanges else { return }
+        let tuner = VoiceLoungeVoiceTuner.shared
         switch voice {
         case .preset(let type):
             tuner.clearCustom()
@@ -271,7 +293,8 @@ final class VoiceLoungeAudioEffectView: UIView {
     }
 
     private func dragFormant(to point: CGPoint) {
-        guard subscription != nil else { return }
+        guard canApplyChanges, let voiceStrip, let formantPad else { return }
+        let tuner = VoiceLoungeVoiceTuner.shared
         if !tuner.isCustom {
             AudioEffectStore.shared.setAudioChangerType(type: .none)
             voiceStrip.setSelected(VoiceChoice.custom)
@@ -283,7 +306,7 @@ final class VoiceLoungeAudioEffectView: UIView {
 
 extension VoiceLoungeAudioEffectView {
     @objc private func earMonitorChanged() {
-        guard subscription != nil else { return }
+        guard canApplyChanges else { return }
         AudioEffectStore.shared.setVoiceEarMonitorEnable(enable: earMonitorSwitch.isOn)
     }
 }
@@ -348,31 +371,33 @@ extension EffectOption where Value == VoiceChoice {
 private final class EffectCardStrip<Value: Equatable>: UIView {
     var onSelect: ((Value) -> Void)?
 
-    var contentInsetX: CGFloat = 0 {
-        didSet { stack.snp.updateConstraints { make in make.leading.trailing.equalToSuperview().inset(contentInsetX) } }
-    }
-
-    private let scrollView = UIScrollView()
     private let stack = UIStackView()
     private var cards: [(Value, EffectCard)] = []
 
-    init(options: [EffectOption<Value>]) {
+    init(options: [EffectOption<Value>], fillsWidth: Bool = false) {
         super.init(frame: .zero)
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.clipsToBounds = false
         clipsToBounds = true
-        addSubview(scrollView)
         stack.axis = .horizontal
         stack.spacing = 7
-        scrollView.addSubview(stack)
-        scrollView.snp.makeConstraints { make in make.edges.equalToSuperview() }
+        if fillsWidth {
+            stack.distribution = .fillEqually
+            addSubview(stack)
+        } else {
+            let scrollView = UIScrollView()
+            scrollView.showsHorizontalScrollIndicator = false
+            scrollView.clipsToBounds = false
+            addSubview(scrollView)
+            scrollView.addSubview(stack)
+            scrollView.snp.makeConstraints { make in make.edges.equalToSuperview() }
+        }
         stack.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(3)
-            make.leading.trailing.equalToSuperview().inset(0)
-            make.bottom.equalToSuperview()
+            make.leading.trailing.equalToSuperview().inset(EffectStyle.horizontalInset)
+            if fillsWidth { make.height.equalTo(EffectStyle.cardSize) } else { make.bottom.equalToSuperview() }
         }
         cards = options.map { option in
             let card = EffectCard(title: option.title, imageName: option.imageName)
+            if !fillsWidth { card.snp.makeConstraints { make in make.width.equalTo(EffectStyle.cardSize) } }
             card.addAction(
                 UIAction { [weak self] _ in
                     self?.setSelected(option.value)
@@ -445,7 +470,7 @@ private final class EffectCard: UIControl {
         accessibilityLabel = title
         accessibilityTraits = .button
 
-        snp.makeConstraints { make in make.size.equalTo(EffectStyle.cardSize) }
+        snp.makeConstraints { make in make.height.equalTo(EffectStyle.cardSize) }
         clipView.snp.makeConstraints { make in make.edges.equalToSuperview() }
         imageView.snp.makeConstraints { make in make.edges.equalToSuperview() }
         titleLabel.snp.makeConstraints { make in
@@ -484,22 +509,37 @@ private final class EffectCard: UIControl {
     }
 }
 
-private final class FormantPadView: UIView {
+final class FormantPadView: UIView {
     var onDrag: ((CGPoint) -> Void)?
     var onReset: (() -> Void)?
+    /// 点中预设图钉（下标对应 `setPresetPins` 的顺序）。音效页无图钉，不会触发。
+    var onPinTap: ((Int) -> Void)?
+    /// 拖动松手 / 单击落点之后回调，供调用方做「靠近图钉自动吸附」。
+    var onDragEnd: (() -> Void)?
 
     private static let edgeRatio: CGFloat = 0.08
+    /// 变声样式拖动点：外圈光圈直径 / 内部头像直径（光圈宽 = 两者差的一半）。
+    private static let knobSide: CGFloat = 60
+    private static let knobAvatarSide: CGFloat = 44
     private let dotsLayer = CAShapeLayer()
     private let horizontalAxis = UIView()
     private let verticalAxis = UIView()
     private let glowLayer = CAGradientLayer()
+    /// 变声玩法专用：明显的斜向渐变底（替代单色 + 蓝色模糊光斑）。
+    private let padGradient = CAGradientLayer()
     private let knobView = UIView()
     private let knobGradient = CAGradientLayer()
+    /// 变声玩法专用：可拖动点是头像，不是白色圆点。
+    private let knobImageView = UIImageView()
     private let readoutView = UIView()
+    private let pitchTitleLabel = UILabel()
+    private let formantTitleLabel = UILabel()
     private let pitchValueLabel = UILabel()
     private let formantValueLabel = UILabel()
+    private var isVoiceChangerStyle = false
     private var point = CGPoint.zero
     private var isIdle = true
+    private var pins: [(point: CGPoint, view: UIView)] = []
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -518,18 +558,18 @@ private final class FormantPadView: UIView {
         }
         addTag(.padLow) { make in
             make.leading.equalToSuperview().offset(8)
-            make.bottom.equalTo(self.snp.centerY).offset(-4)
+            make.centerY.equalToSuperview()
         }
         addTag(.padHigh) { make in
             make.trailing.equalToSuperview().inset(8)
-            make.bottom.equalTo(self.snp.centerY).offset(-4)
+            make.centerY.equalToSuperview()
         }
         addTag(.padBright) { make in
-            make.leading.equalTo(self.snp.centerX).offset(6)
+            make.centerX.equalToSuperview()
             make.top.equalToSuperview().offset(6)
         }
         addTag(.padThick) { make in
-            make.leading.equalTo(self.snp.centerX).offset(6)
+            make.centerX.equalToSuperview()
             make.bottom.equalToSuperview().inset(6)
         }
 
@@ -575,28 +615,158 @@ private final class FormantPadView: UIView {
         updateKnobStyle()
     }
 
+    /// 变声玩法「基础变声」：盘内底色随共振峰坐标实时变化，用明显的高亮斜向渐变，不再叠蓝色模糊光斑。
+    func setTint(_ color: UIColor) {
+        guard isVoiceChangerStyle else {
+            backgroundColor = color.withAlphaComponent(0.34)
+            glowLayer.colors = [color.withAlphaComponent(0.5).cgColor, color.withAlphaComponent(0).cgColor]
+            return
+        }
+        let bright = color.withAlphaComponent(0.95)
+        let mid = UIColor(red: 0.42, green: 0.30, blue: 0.78, alpha: 0.95)
+        let warm = UIColor(red: 0.78, green: 0.26, blue: 0.52, alpha: 0.95)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        padGradient.colors = [bright.cgColor, mid.cgColor, warm.cgColor]
+        CATransaction.commit()
+    }
+
+    /// 变声玩法「基础变声」：斜向渐变底 + 点阵 + 十字线 + 头像拖动点，去掉蓝色模糊光斑。
+    /// 音效页仍使用默认样式（白色小圆点 + 径向光晕）。
+    func useVoiceChangerStyle() {
+        isVoiceChangerStyle = true
+        backgroundColor = .clear
+        // 去掉背景那团模糊的蓝色光斑。
+        glowLayer.isHidden = true
+        glowLayer.opacity = 0
+        // 更亮、对比更明显的斜向渐变。
+        padGradient.startPoint = CGPoint(x: 0, y: 0)
+        padGradient.endPoint = CGPoint(x: 1, y: 1)
+        padGradient.locations = [0, 0.52, 1]
+        padGradient.colors = [
+            UIColor(red: 0.25, green: 0.34, blue: 0.82, alpha: 0.95).cgColor,
+            UIColor(red: 0.44, green: 0.29, blue: 0.76, alpha: 0.95).cgColor,
+            UIColor(red: 0.80, green: 0.28, blue: 0.54, alpha: 0.95).cgColor,
+        ]
+        layer.insertSublayer(padGradient, at: 0)
+        // 点阵 / 十字线保持可见并提亮。
+        dotsLayer.isHidden = false
+        dotsLayer.fillColor = UIColor.white.withAlphaComponent(0.28).cgColor
+        horizontalAxis.isHidden = false
+        verticalAxis.isHidden = false
+        horizontalAxis.backgroundColor = UIColor.white.withAlphaComponent(0.24)
+        verticalAxis.backgroundColor = UIColor.white.withAlphaComponent(0.24)
+        // 中心拖动点 = 自己的头像 + 白色内描边 + 外圈半透明白色光圈（设计稿 .vc2-knob.has-av）。
+        knobView.bounds = CGRect(x: 0, y: 0, width: Self.knobSide, height: Self.knobSide)
+        knobView.layer.cornerRadius = Self.knobSide / 2
+        knobView.layer.borderWidth = 0
+        knobView.backgroundColor = UIColor.white.withAlphaComponent(0.2)
+        knobView.layer.shadowColor = UIColor.black.cgColor
+        knobView.layer.shadowOpacity = 0.35
+        knobView.layer.shadowRadius = 8
+        knobView.layer.shadowOffset = CGSize(width: 0, height: 4)
+        knobGradient.isHidden = true
+        knobImageView.contentMode = .scaleAspectFill
+        knobImageView.clipsToBounds = true
+        knobImageView.layer.cornerRadius = Self.knobAvatarSide / 2
+        knobImageView.layer.borderWidth = 2
+        knobImageView.layer.borderColor = UIColor.white.cgColor
+        knobImageView.image = LiveKitResources.image(named: "livekit_livelist_default_avatar")
+        knobView.addSubview(knobImageView)
+        // 读数文案对齐设计稿：「音调 x.x 半音 / 厚薄 x.xx」+ 深色底。
+        pitchTitleLabel.text = "音调"
+        formantTitleLabel.text = "厚薄"
+        readoutView.backgroundColor = UIColor.black.withAlphaComponent(0.42)
+        setNeedsLayout()
+    }
+
+    /// 变声样式下拖动点显示的头像（当前登录用户）。空 URL 使用默认头像。
+    func setKnobAvatar(url: String?) {
+        let placeholder = LiveKitResources.image(named: "livekit_livelist_default_avatar")
+        guard let url, !url.isEmpty, let target = URL(string: url) else {
+            knobImageView.kf.cancelDownloadTask()
+            knobImageView.image = placeholder
+            return
+        }
+        knobImageView.kf.setImage(with: target, placeholder: placeholder)
+    }
+
     func place(_ point: CGPoint, isIdle: Bool, animated: Bool) {
         self.point = point
         self.isIdle = isIdle
-        pitchValueLabel.text = Self.format(point.x)
-        formantValueLabel.text = Self.format(point.y)
+        if isVoiceChangerStyle {
+            pitchValueLabel.text = Self.signed(Double(point.x) * 12, format: "%.1f") + " 半音"
+            formantValueLabel.text = Self.signed(Double(point.y), format: "%.2f")
+        } else {
+            pitchValueLabel.text = Self.format(point.x)
+            formantValueLabel.text = Self.format(point.y)
+        }
         updateKnobStyle()
         let apply = { self.layoutKnob() }
         if animated, window != nil { UIView.animate(withDuration: 0.25, animations: apply) } else { apply() }
     }
 
+    /// 变声玩法「基础变声」在调音盘上插预设头像图钉（空灵 / 萝莉 / 熊孩子 / 大叔 / 怪兽）。
+    /// 音效页不调用此方法，故调音盘默认无图钉。变声样式下图钉带白色圆环。
+    func setPresetPins(_ items: [(point: CGPoint, image: UIImage?, name: String)]) {
+        pins.forEach { $0.view.removeFromSuperview() }
+        let ringed = isVoiceChangerStyle
+        let side: CGFloat = ringed ? 40 : 26
+        pins = items.map { item in
+            let container = UIView()
+            container.isUserInteractionEnabled = false
+            let avatar = UIImageView(image: item.image)
+            avatar.contentMode = .scaleAspectFill
+            avatar.clipsToBounds = true
+            avatar.layer.cornerRadius = side / 2
+            avatar.layer.borderWidth = ringed ? 2 : 0
+            avatar.layer.borderColor = UIColor.white.withAlphaComponent(0.92).cgColor
+            avatar.backgroundColor = UIColor.white.withAlphaComponent(0.1)
+            container.addSubview(avatar)
+            let label = UILabel()
+            label.text = item.name
+            label.font = VoiceLoungeFont.scaled(.systemFont(ofSize: ringed ? 10 : 9))
+            label.textColor = UIColor.white.withAlphaComponent(0.9)
+            label.textAlignment = .center
+            container.addSubview(label)
+            avatar.snp.makeConstraints { make in
+                make.top.centerX.equalToSuperview()
+                make.size.equalTo(side)
+            }
+            label.snp.makeConstraints { make in
+                make.top.equalTo(avatar.snp.bottom).offset(1)
+                make.leading.trailing.bottom.equalToSuperview()
+            }
+            insertSubview(container, belowSubview: knobView)
+            return (item.point, container)
+        }
+        setNeedsLayout()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        padGradient.frame = bounds
         horizontalAxis.frame = CGRect(x: 20, y: bounds.midY, width: bounds.width - 40, height: 1)
         verticalAxis.frame = CGRect(x: bounds.midX, y: 16, width: 1, height: bounds.height - 32)
         dotsLayer.frame = bounds
         dotsLayer.path = dotsPath().cgPath
+        pins.forEach { pin in
+            let center = position(for: pin.point)
+            let width: CGFloat = isVoiceChangerStyle ? 56 : 36
+            let height: CGFloat = isVoiceChangerStyle ? 56 : 40
+            pin.view.bounds = CGRect(x: 0, y: 0, width: width, height: height)
+            pin.view.center = CGPoint(x: center.x, y: center.y - (isVoiceChangerStyle ? 4 : 6))
+        }
+        let inset = (Self.knobSide - Self.knobAvatarSide) / 2
+        knobImageView.frame = CGRect(x: inset, y: inset, width: Self.knobAvatarSide, height: Self.knobAvatarSide)
         layoutKnob()
     }
 
     private var tintSkin = VoiceLoungeSkin.defaultSkin
 
     private func updateKnobStyle() {
+        // 变声样式的头像拖动点 / 无蓝色光斑，不受音效页的 idle 态样式影响。
+        guard !isVoiceChangerStyle else { return }
         let colors = isIdle ? PadStyle.idleKnob : [PadStyle.activeKnobHighlight, tintSkin.mid.blendedForKnob]
         knobGradient.colors = colors.map(\.cgColor)
         let ring = isIdle ? UIColor.white.withAlphaComponent(0.08) : tintSkin.mid.withAlphaComponent(0.25)
@@ -634,13 +804,18 @@ private final class FormantPadView: UIView {
 
     private func dotsPath() -> UIBezierPath {
         let path = UIBezierPath()
-        let rect = bounds.insetBy(dx: 20, dy: 16)
+        let rect = bounds.insetBy(dx: 18, dy: 18)
         guard rect.width > 0, rect.height > 0 else { return path }
-        for column in 0...4 {
-            for row in 0...2 {
+        // 密集点阵（而非稀疏网格）：固定间距铺满。
+        let spacing: CGFloat = 22
+        let cols = max(1, Int((rect.width / spacing).rounded()))
+        let rows = max(1, Int((rect.height / spacing).rounded()))
+        for column in 0...cols {
+            for row in 0...rows {
                 let center = CGPoint(
-                    x: rect.minX + rect.width * CGFloat(column) / 4, y: rect.minY + rect.height * CGFloat(row) / 2)
-                path.append(UIBezierPath(ovalIn: CGRect(x: center.x - 1.2, y: center.y - 1.2, width: 2.4, height: 2.4)))
+                    x: rect.minX + rect.width * CGFloat(column) / CGFloat(cols),
+                    y: rect.minY + rect.height * CGFloat(row) / CGFloat(rows))
+                path.append(UIBezierPath(ovalIn: CGRect(x: center.x - 1, y: center.y - 1, width: 2, height: 2)))
             }
         }
         return path
@@ -651,31 +826,35 @@ private final class FormantPadView: UIView {
         readoutView.layer.cornerRadius = 8
         readoutView.isUserInteractionEnabled = false
         addSubview(readoutView)
-        let pitchTitle = Self.makeReadoutLabel(.pitch)
-        let formantTitle = Self.makeReadoutLabel(.formant)
+        [pitchTitleLabel, formantTitleLabel].forEach { label in
+            label.font = .systemFont(ofSize: VoiceLoungeFont.size(10.5))
+            label.textColor = UIColor.white.withAlphaComponent(0.8)
+        }
+        pitchTitleLabel.text = .pitch
+        formantTitleLabel.text = .formant
         [pitchValueLabel, formantValueLabel].forEach { label in
             label.font = .monospacedDigitSystemFont(ofSize: VoiceLoungeFont.size(10.5), weight: .semibold)
             label.text = Self.format(0)
         }
-        [pitchTitle, pitchValueLabel, formantTitle, formantValueLabel].forEach(readoutView.addSubview)
-        readoutView.snp.makeConstraints { make in make.top.trailing.equalToSuperview().inset(8) }
-        pitchTitle.snp.makeConstraints { make in
+        [pitchTitleLabel, pitchValueLabel, formantTitleLabel, formantValueLabel].forEach(readoutView.addSubview)
+        readoutView.snp.makeConstraints { make in make.top.leading.equalToSuperview().inset(8) }
+        pitchTitleLabel.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(8)
             make.top.equalToSuperview().offset(4)
         }
-        formantTitle.snp.makeConstraints { make in
-            make.leading.equalTo(pitchTitle)
-            make.top.equalTo(pitchTitle.snp.bottom).offset(1)
+        formantTitleLabel.snp.makeConstraints { make in
+            make.leading.equalTo(pitchTitleLabel)
+            make.top.equalTo(pitchTitleLabel.snp.bottom).offset(1)
             make.bottom.equalToSuperview().inset(4)
         }
         pitchValueLabel.snp.makeConstraints { make in
-            make.firstBaseline.equalTo(pitchTitle)
-            make.leading.greaterThanOrEqualTo(pitchTitle.snp.trailing).offset(4)
-            make.leading.greaterThanOrEqualTo(formantTitle.snp.trailing).offset(4)
+            make.firstBaseline.equalTo(pitchTitleLabel)
+            make.leading.greaterThanOrEqualTo(pitchTitleLabel.snp.trailing).offset(4)
+            make.leading.greaterThanOrEqualTo(formantTitleLabel.snp.trailing).offset(4)
             make.trailing.equalToSuperview().inset(8)
         }
         formantValueLabel.snp.makeConstraints { make in
-            make.firstBaseline.equalTo(formantTitle)
+            make.firstBaseline.equalTo(formantTitleLabel)
             make.leading.equalTo(pitchValueLabel)
             make.trailing.equalToSuperview().inset(8)
         }
@@ -691,12 +870,23 @@ private final class FormantPadView: UIView {
         label.snp.makeConstraints(constraints)
     }
 
-    private static func makeReadoutLabel(_ text: String) -> UILabel {
-        let label = UILabel()
-        label.text = text
-        label.font = .systemFont(ofSize: VoiceLoungeFont.size(10.5))
-        label.textColor = UIColor.white.withAlphaComponent(0.8)
-        return label
+    /// 当前点离最近的预设图钉中心小于 `distance`（pt）时返回该图钉下标。
+    func nearestPinIndex(within distance: CGFloat) -> Int? {
+        let knob = position(for: point)
+        var best: (index: Int, distance: CGFloat)?
+        for (index, pin) in pins.enumerated() {
+            let center = position(for: pin.point)
+            let d = hypot(center.x - knob.x, center.y - knob.y)
+            if d < distance, d < (best?.distance ?? .greatestFiniteMagnitude) { best = (index, d) }
+        }
+        return best?.index
+    }
+
+    fileprivate func pinIndex(at location: CGPoint) -> Int? { pins.lastIndex { $0.view.frame.contains(location) } }
+
+    /// 与设计稿一致：正数带「+」，0 和负数不额外加号。
+    private static func signed(_ value: Double, format: String) -> String {
+        (value > 0 ? "+" : "") + String(format: format, value)
     }
 
     private static func format(_ value: CGFloat) -> String {
@@ -706,11 +896,22 @@ private final class FormantPadView: UIView {
 
 extension FormantPadView {
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        guard gesture.state == .began || gesture.state == .changed else { return }
-        onDrag?(value(at: gesture.location(in: self)))
+        switch gesture.state {
+        case .began, .changed: onDrag?(value(at: gesture.location(in: self)))
+        case .ended, .cancelled: onDragEnd?()
+        default: break
+        }
     }
 
-    @objc private func handleTap(_ gesture: UITapGestureRecognizer) { onDrag?(value(at: gesture.location(in: self))) }
+    @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
+        let location = gesture.location(in: self)
+        if onPinTap != nil, let index = pinIndex(at: location) {
+            onPinTap?(index)
+            return
+        }
+        onDrag?(value(at: location))
+        onDragEnd?()
+    }
 
     @objc private func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
         guard knobView.frame.insetBy(dx: -10, dy: -10).contains(gesture.location(in: self)) else {

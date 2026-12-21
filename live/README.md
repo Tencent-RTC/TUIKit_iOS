@@ -1,17 +1,17 @@
 # TUILiveKit iOS
 
-`ios/live` 包含 UIKit 直播组件、Live 礼物播放器 Kit，以及用于登录、导航、SDK 冒烟的接入验证 App。组件 podspec 最低支持 iOS 14；接入 App 为适配 Xcode 27，构建下限为 iOS 15。接入验证 App 通过 SwiftPM 集成，组件同时保留 CocoaPods 接入；直播业务能力由 AtomicXCore 提供。
+`ios/live` 包含 UIKit 直播组件与 Live 礼物播放器 Kit；登录、导航、SDK 冒烟与直播测试接入统一在 [`ios/application`](../application/README.md) 综合 App。组件 podspec 最低支持 iOS 14；综合 App 为适配 Xcode 27，构建下限为 iOS 15。综合 App 使用 SwiftPM，组件仍支持 CocoaPods 接入；直播业务能力由 AtomicXCore 提供。
 
 ## 工程组成
 
 ```text
 ios/
 ├── TCEffectPlayerKit/ # 独立 MP4 SDK 适配与 TUICore 播放服务
-├── TEBeautyKit/       # 参考工程的 TEBeautyKitWrapper，可选高级美颜服务
+├── TEBeautyKit/       # TEBeautyKitWrapper，可选高级美颜适配层
+├── application/       # 综合 App：登录、导航与直播测试接入
 └── live/
     ├── TCGiftPlayerKit/ # Live 礼物播放器，Core / Default / Beauty
-    ├── TUILiveKit/    # 组件 Pod：产品源码、资源和 podspec
-    └── LiveKitAccess/ # 接入验证 App：登录、导航和三个公开入口
+    └── TUILiveKit/    # 组件 Pod：产品源码、资源和 podspec
 ```
 
 组件库对外提供：
@@ -22,53 +22,41 @@ PlayerView(liveID: "")
 PusherView(liveID: "live_001")
 ```
 
-公开接口与宿主接入说明见 [TUILiveKit/README.md](TUILiveKit/README.md)，接入 App 的登录配置见 [LiveKitAccess/README.md](LiveKitAccess/README.md)。代码位置、调用链和状态边界见 [CODE_MAP.md](CODE_MAP.md)。
+公开接口与宿主接入说明见 [TUILiveKit/README.md](TUILiveKit/README.md)，综合 App 的登录配置与测试接入见 [application/README.md](../application/README.md)。代码位置、调用链和状态边界见 [CODE_MAP.md](CODE_MAP.md)。
 
 ## 本地接入
 
-综合壳 [App-UIKit](../application/README.md) 通过本地 Swift packages 接入同一份 Live 产品源码，使用 Xcode 27、最低 iOS 15.0。两个宿主的 AtomicXCore 统一使用官方远程 `Tencent-RTC/AtomicXCore_SwiftPM`，其余 SDK 也由官方远程 SwiftPM 包（TUICore_SwiftPM、Chat_SDK_SwiftPM、Professional_SwiftPM、GfitAR_SwiftPM 等）提供，无需本地准备脚本。
-
-接入验证 App 已随 master 切换到 SwiftPM。打开 `LiveKitAccess/LiveKitAccess.xcodeproj`，选择 `LiveKitAccess` scheme；原来的 `LiveKitAccess.xcworkspace` 已从版本管理中移除，本地残留的空目录不能作为工程入口。不要再对这个 App 执行 `pod install`，以免重新混入 Pods 集成。
-
-```bash
-open ios/live/LiveKitAccess/LiveKitAccess.xcodeproj
-```
-
-SwiftPM 本地包为 `TUILiveKit`、`TCGiftPlayerKit` 和 `TCEffectPlayerKit`。`TUILiveKit/Package.swift` 直接声明对 `../TCGiftPlayerKit` 的依赖；只在 App target 引入 Gift 包不能替代组件 target 自身的依赖。`TCGiftPlayerKit/Package.swift` 使用 `binaryTarget` 引用包内 `Binaries/TCGiftPlayerKit.xcframework`，不再编译该包的 `Sources/`；该包自身无远程依赖，TUICore 由 `TUILiveKit` 直接声明。SDK 版本由官方远程 SwiftPM 包的 tag 与各工程的 `Package.resolved` 锁定。
-
-美颜 SDK 二进制和模型资源由 SwiftPM 自动下载并校验，面板固定源码随本地包提供，无需执行依赖准备脚本。高级美颜资源和依赖说明见 [TEBeautyKit](../TEBeautyKit/README.md)。
-
-首次打开或修改包依赖后，可在 Xcode 使用 File → Packages → Resolve Package Versions。具体版本、命令及宿主配置见 [接入 App 说明](LiveKitAccess/README.md)。组件的 CocoaPods 集成方式仍见 [TUILiveKit](TUILiveKit/README.md) 和 [TCGiftPlayerKit](TCGiftPlayerKit/README.md)，不要与 SwiftPM 宿主混装同名 SDK。
+综合壳 [App-UIKit](../application/README.md) 通过本地 Swift packages 接入同一份 Live 产品源码，使用 Xcode 27、最低 iOS 15.0；直播测试接入统一在此工程，直接打开 `ios/application/App-UIKit.xcodeproj`。需要高级美颜时可链接本地 `TEBeautyKitWrapper`，并通过 `Beauty resources` 阶段复制模块资源；`TCEffectPlayerKit` 可复用同一 Package 的 `TencentEffectLicense`。Package 导出与 CocoaPods 相同的 Wrapper 模块、上游源码和业务资源。App-UIKit 通过 TUILiveKit 声明的官方 SwiftPM 标签 `13.6.21602` 使用 LiteAV，不需要仓库内 LiteAV ZIP。美颜和礼物依赖与资源见 [综合 App 说明](../application/README.md) 和 [TEBeautyKit](../TEBeautyKit/README.md)。
 
 ### SDK 调试与依赖边界
 
 AtomicXCore 源码调试统一按 [切换、运行与常见问题](../application/README.md#atomicxcore-本地依赖与源码调试) 操作，
-同时适用于 App-UIKit 和 LiveKitAccess。请使用该统一入口，避免混用各 Kit 的独立切换脚本。
+适用于 App-UIKit。请使用该统一入口，避免混用各 Kit 的独立切换脚本。
 
 Gift Kit 的统一入口处理 SVGA / MP4，Live 的展示层负责队列和展示生命周期；包管理方式不改变这些职责。SwiftPM 的 Gift Kit 为二进制包，自身不声明远程依赖，但二进制的 `.swiftinterface` 仍 `import TUICore`，由 `TUILiveKit` 声明 `TUICore_SwiftPM` 提供；MP4 由宿主按需添加并链接 TCEffectPlayerKit 产品，保留 `$(inherited) -ObjC` 后由插件 `+load` 自动注册；AppDelegate 无需导入或手动注册插件，当前两个示例 App 均选择集成且已有此链接配置。插件引入固定版本 MediaX 二进制，并与 TEBeautyKit 共用一份许可证 framework。未集成插件时 MP4 不播放，通过失败事件推进下一份礼物，SVGA 不受影响。CocoaPods 默认 Core，宿主可显式选择 Default / Beauty 增加 MP4。具体接入代码见 [Gift Kit](TCGiftPlayerKit/README.md#swiftpm)。实际特效授权、播放和可选高级美颜服务需在对应宿主上运行验证，不能仅以编译通过认定可用。
 
 ## 构建与验证
 
-仓库根脚本的 Live 目标使用 SwiftPM 解析依赖并编译 `.xcodeproj`；Room 目标继续使用其现有 CocoaPods workspace。Live 的依赖缓存位于被忽略的 `build/ios/SourcePackages/live`，产物统一输出到 `build/ios/`。
+仓库根脚本的 `application` 目标构建 `ios/application` 综合 App，源码模式下临时对齐 Atomic-engine 的 LiteAV 版本约束、退出时恢复清单；产物统一输出到 `build/ios/`。各环境参数与源码调试步骤见 [application README](../application/README.md)。
 
 ```bash
-scripts/build_ipa.sh debug
-scripts/build_ipa.sh release
+scripts/build_ipa.sh application debug
+scripts/build_ipa.sh application release
 ```
 
 也可直接编译：
 
 ```bash
 xcodebuild \
-  -project ios/live/LiveKitAccess/LiveKitAccess.xcodeproj \
-  -scheme LiveKitAccess \
+  -project ios/application/App-UIKit.xcodeproj \
+  -scheme App-UIKit \
   -sdk iphoneos \
   -destination 'generic/platform=iOS' \
   -derivedDataPath /private/tmp/TUILiveKitDerived \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-上述命令只验证真机架构编译，不验证签名、安装、授权或实际推流与播放。模拟器构建将 SDK 和 destination 分别改为 `iphonesimulator`、`generic/platform=iOS Simulator`；官方 SwiftPM 模型资源仅随真机切片提供，模拟器缺模型时回退基础美颜。真机运行需使用 Xcode 中既有的 Bundle ID、Signing 和 Capabilities，并完成 AtomicXCore 登录及摄像头、麦克风权限授权。
+上述命令只验证真机架构编译，不验证签名、安装、授权或实际推流与播放。模拟器构建将 SDK 和 destination 分别改为 `iphonesimulator`、`generic/platform=iOS Simulator`。真机运行需使用 Xcode 中既有的 Bundle ID、Signing 和 Capabilities，并完成 AtomicXCore 登录、特效 License 及摄像头、麦克风权限授权。
 
 礼物播放器可单独发布闭源二进制，不经过接入 App 工程：
 

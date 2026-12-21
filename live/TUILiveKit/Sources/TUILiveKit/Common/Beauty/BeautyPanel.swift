@@ -85,7 +85,7 @@ final class BeautyPanel: BottomSheetView {
     private weak var advancedPanel: UIView?
     private var basicSubviews: [UIView] = []
 
-    override var sheetHeight: CGFloat { advancedPanel?.intrinsicContentSize.height ?? 220 }
+    override var sheetHeight: CGFloat { advancedPanel == nil ? 220 : 250 }
     override var dimsBackground: Bool { false }
 
     override init(frame: CGRect) {
@@ -135,7 +135,6 @@ final class BeautyPanel: BottomSheetView {
     }
 
     override func sheetWillDismiss() {
-        AdvancedBeautySession.shared.save()
         isActive = false
     }
 
@@ -356,7 +355,6 @@ final class AdvancedBeautySession: NSObject, TRTCVideoFrameDelegate {
     private static let service = "TUICore_TEBeautyService"
     private let owners = NSHashTable<AnyObject>.weakObjects()
     private var subscriptions = Set<AnyCancellable>()
-    private var preferencesKey: String?
     private(set) var panel: UIView?
     private(set) var isProcessing = false
     private let frameLock = NSRecursiveLock()
@@ -366,16 +364,14 @@ final class AdvancedBeautySession: NSObject, TRTCVideoFrameDelegate {
     func acquire(_ owner: AnyObject) {
         owners.add(owner)
         guard subscriptions.isEmpty else { return }
-        DeviceStore.shared.state.subscribe().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.refresh() }
-            .store(in: &subscriptions)
-        NotificationCenter.default.publisher(for: Notification.Name("TUILiveKit.advancedBeautyAvailabilityChanged"))
-            .receive(on: DispatchQueue.main).sink { [weak self] _ in
-                self?.registrationFailed = false
-                self?.refresh()
-            }.store(in: &subscriptions)
+        DeviceStore.shared.state.subscribe().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            guard let self else { return }
+            self.refresh()
+        }.store(in: &subscriptions)
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.didBecomeActiveNotification] {
             NotificationCenter.default.publisher(for: name).receive(on: DispatchQueue.main).sink { [weak self] _ in
-                self?.refresh()
+                guard let self else { return }
+                self.refresh()
             }.store(in: &subscriptions)
         }
         refresh()
@@ -389,20 +385,10 @@ final class AdvancedBeautySession: NSObject, TRTCVideoFrameDelegate {
         registrationFailed = false
     }
 
-    func save() { _ = TUICore.callService(Self.service, method: "TUILiveKit.AdvancedBeauty.Save", param: nil) }
-
     func refresh() {
         guard !owners.allObjects.isEmpty else { return }
-        let key = BeautyPreferences.currentKey.map { $0 + ".advanced" }
-        if key != preferencesKey {
-            discardPanel()
-            preferencesKey = key
+        guard TUICore.getService(Self.service) != nil else {
             registrationFailed = false
-        }
-        let authorized =
-            TUICore.callService(Self.service, method: "TUILiveKit.AdvancedBeauty.IsAvailable", param: nil) as? Bool
-            == true
-        guard authorized, key != nil else {
             if panel != nil { discardPanel() }
             BeautyPreferences.load(for: BeautyPreferences.currentKey).apply()
             return
@@ -417,15 +403,14 @@ final class AdvancedBeautySession: NSObject, TRTCVideoFrameDelegate {
         if panel == nil {
             let extensions = TUICore.getExtensionList(
                 "TUICore_TEBeautyExtension_GetBeautyPanel",
-                param: ["width": UIScreen.main.bounds.width, "height": CGFloat(230), "preferencesKey": key!])
+                param: ["width": UIScreen.main.bounds.width, "height": CGFloat(250)])
             panel = extensions.first?.data?["TUICore_TEBeautyExtension_GetBeautyPanel"] as? UIView
         }
         guard panel != nil else {
             registrationFailed = true
+            BeautyPreferences.load(for: BeautyPreferences.currentKey).apply()
             return
         }
-        _ = TUICore.callService(
-            Self.service, method: "TUILiveKit.AdvancedBeauty.SetProcessing", param: ["enabled": true])
         frameLock.lock()
         acceptsFrames = true
         frameLock.unlock()
@@ -454,15 +439,11 @@ final class AdvancedBeautySession: NSObject, TRTCVideoFrameDelegate {
                 nil, pixelFormat: ._32BGRA, bufferType: .pixelBuffer)
         }
         isProcessing = false
-        frameLock.lock()
-        save()
-        _ = TUICore.callService(
-            Self.service, method: "TUILiveKit.AdvancedBeauty.SetProcessing", param: ["enabled": false])
-        frameLock.unlock()
     }
 
     private func discardPanel() {
         stopProcessing()
+        _ = TUICore.callService(Self.service, method: "TUICore_TEBeautyExtension_Destroy_BeautyPanel", param: nil)
         frameLock.lock()
         panel?.removeFromSuperview()
         panel = nil
@@ -477,11 +458,11 @@ final class AdvancedBeautySession: NSObject, TRTCVideoFrameDelegate {
         guard acceptsFrames, let buffer = srcFrame.pixelBuffer else { return 0 }
         let input = NSValue(pointer: Unmanaged.passUnretained(buffer).toOpaque())
         if let output = TUICore.callService(
-            Self.service, method: "TUILiveKit.AdvancedBeauty.ProcessRetainedPixelBuffer",
+            Self.service, method: "TUICore_TEBeautyService_ProcessVideoFrameWithPixelData",
             param: ["TUICore_TEBeautyService_ProcessVideoFrame_PixelValue": input]) as? NSValue,
             let pointer = output.pointerValue
         {
-            dstFrame.pixelBuffer = Unmanaged<CVPixelBuffer>.fromOpaque(pointer).takeRetainedValue()
+            dstFrame.pixelBuffer = Unmanaged<CVPixelBuffer>.fromOpaque(pointer).takeUnretainedValue()
         }
         return 0
     }

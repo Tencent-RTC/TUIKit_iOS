@@ -23,6 +23,8 @@ final class VoiceLoungeSeatView: UIControl {
     private let lockIconView = UIImageView()
     private let nameLabel = LiveText.voiceLounge(.control, tone: .secondary, alignment: .center)
     private let adminBadge = SeatBadgeLabel()
+    /// 变声玩法：主播自己座位名字下方的「变声名」胶囊（粉紫渐变）。
+    private let voiceNamePill = VoiceNamePill()
 
     private let avatarSize: CGFloat
     private let emptyTitle: String
@@ -31,6 +33,48 @@ final class VoiceLoungeSeatView: UIControl {
     private let showsWave: Bool
     private var index = 0
     private var appliedAvatarURL: String?
+    private var avatarOverride: UIImage?
+    private var lastSeat: VoiceLoungeSeat?
+    private let voiceOverrideRing = CAShapeLayer()
+    private var voiceOverrideRingColor: UIColor?
+
+    func setVoiceOverrideRingColor(_ color: UIColor) {
+        guard voiceOverrideRingColor != color else { return }
+        voiceOverrideRingColor = color
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        voiceOverrideRing.strokeColor = color.withAlphaComponent(0.95).cgColor
+        voiceOverrideRing.shadowColor = color.cgColor
+        CATransaction.commit()
+    }
+
+    /// 变声玩法：用角色立绘覆盖头像（nil 恢复真实头像）。
+    func setAvatarOverride(_ image: UIImage?) {
+        if image == nil, avatarOverride == nil { return }
+        avatarOverride = image
+        updateVoiceOverrideRing()
+        guard lastSeat?.state == .occupied else { return }
+        if let image {
+            avatarContainer.isHidden = false
+            avatarImageView.isHidden = false
+            applyAvatarOverride(image)
+        } else {
+            appliedAvatarURL = nil
+            avatarImageView.image = nil
+            if let seat = lastSeat { configure(seat: seat) }
+        }
+    }
+
+    private func applyAvatarOverride(_ image: UIImage) {
+        avatarImageView.kf.cancelDownloadTask()
+        avatarContainer.backgroundColor = VoiceLoungeSeatStyle.seatBackground
+        avatarImageView.image = image
+        appliedAvatarURL = nil
+    }
+
+    private func updateVoiceOverrideRing() {
+        voiceOverrideRing.isHidden = avatarOverride == nil || lastSeat?.state != .occupied
+    }
 
     init(
         avatarSize: CGFloat, emptyTitle: String, showsName: Bool = true, nameGap: CGFloat = defaultNameGap,
@@ -60,6 +104,7 @@ final class VoiceLoungeSeatView: UIControl {
         emptyRing.addSubview(lockIconView)
         addSubview(nameLabel)
         addSubview(adminBadge)
+        addSubview(voiceNamePill)
     }
 
     private func setupConstraints() {
@@ -92,6 +137,13 @@ final class VoiceLoungeSeatView: UIControl {
             make.height.equalTo(showsName ? 16 : 12)
             make.width.greaterThanOrEqualTo(showsName ? 30 : 24)
         }
+        // 变声名胶囊：浮在名字正下方、水平居中；不参与座位高度约束，避免影响麦位排布。
+        voiceNamePill.snp.makeConstraints { make in
+            make.centerX.equalToSuperview()
+            make.top.equalTo((showsName ? nameLabel.snp.bottom : ringView.snp.bottom)).offset(2)
+            make.height.equalTo(16)
+            make.width.lessThanOrEqualToSuperview()
+        }
     }
 
     private func setupStyles() {
@@ -100,6 +152,15 @@ final class VoiceLoungeSeatView: UIControl {
             VoiceLoungeSeatStyle.styleWaveRing(ring)
             ringView.layer.addSublayer(ring)
         }
+        // 变声描边：柔光蓝色外圈，贴着头像外沿一圈。初始隐藏。
+        voiceOverrideRing.fillColor = UIColor.clear.cgColor
+        voiceOverrideRing.lineWidth = 2
+        voiceOverrideRing.shadowOpacity = 0.85
+        voiceOverrideRing.shadowRadius = 6
+        voiceOverrideRing.shadowOffset = .zero
+        voiceOverrideRing.isHidden = true
+        // avatarContainer 会裁圆角，把 ring 挂在本 view 的 layer 上，避免阴影被裁掉。
+        layer.addSublayer(voiceOverrideRing)
         emptyRing.isUserInteractionEnabled = false
         emptyRing.backgroundColor = VoiceLoungeSeatStyle.emptyFill
         dashLayer.fillColor = UIColor.clear.cgColor
@@ -136,6 +197,18 @@ final class VoiceLoungeSeatView: UIControl {
         adminBadge.layer.borderColor = UIColor.black.withAlphaComponent(0.25).cgColor
         adminBadge.isUserInteractionEnabled = false
         adminBadge.isHidden = true
+        voiceNamePill.isUserInteractionEnabled = false
+        voiceNamePill.isHidden = true
+    }
+
+    /// 变声玩法：设置主播自己座位名字下方的变声名（nil / 空 表示未变声，隐藏胶囊）。
+    func setVoiceName(_ name: String?) {
+        if let name, !name.isEmpty, lastSeat?.state == .occupied {
+            voiceNamePill.setText(name)
+            voiceNamePill.isHidden = false
+        } else {
+            voiceNamePill.isHidden = true
+        }
     }
 
     private func setupBindings() { addTarget(self, action: #selector(handleTap), for: .touchUpInside) }
@@ -144,6 +217,16 @@ final class VoiceLoungeSeatView: UIControl {
         super.layoutSubviews()
         avatarContainer.layer.cornerRadius = avatarSize / 2
         emptyRing.layer.cornerRadius = avatarSize / 2
+        // 变声描边：以 avatarContainer 为中心，半径略向外扩 1pt 贴在外沿。
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let overrideRingSide = avatarSize + 2
+        let center = avatarContainer.center
+        voiceOverrideRing.frame = CGRect(
+            x: center.x - overrideRingSide / 2, y: center.y - overrideRingSide / 2, width: overrideRingSide,
+            height: overrideRingSide)
+        voiceOverrideRing.path = UIBezierPath(ovalIn: voiceOverrideRing.bounds).cgPath
+        CATransaction.commit()
         let ringSide = avatarSize + VoiceLoungeSeatStyle.waveRingOffset * 2
         let ringFrame = CGRect(
             x: (ringView.bounds.width - ringSide) / 2, y: (ringView.bounds.height - ringSide) / 2, width: ringSide,
@@ -166,7 +249,10 @@ final class VoiceLoungeSeatView: UIControl {
 
     func configure(seat: VoiceLoungeSeat) {
         index = seat.index
+        lastSeat = seat
         let occupied = seat.state == .occupied
+        updateVoiceOverrideRing()
+        if !occupied { voiceNamePill.isHidden = true }
         let locked = seat.state == .locked
 
         avatarContainer.isHidden = !occupied
@@ -179,7 +265,7 @@ final class VoiceLoungeSeatView: UIControl {
 
         if occupied {
             setName(seat.name, muted: seat.isMuted)
-            bindAvatar(seat: seat)
+            if let override = avatarOverride { applyAvatarOverride(override) } else { bindAvatar(seat: seat) }
         } else {
             nameLabel.text = locked ? "" : emptyTitle
             avatarImageView.kf.cancelDownloadTask()
@@ -320,6 +406,55 @@ private final class SeatBadgeLabel: UILabel {
     override var intrinsicContentSize: CGSize {
         let size = super.intrinsicContentSize
         return CGSize(width: size.width + insets.left + insets.right, height: size.height)
+    }
+}
+
+/// 变声名胶囊：粉紫渐变底 + 居中白字，宽度自适应文字。
+private final class VoiceNamePill: UIView {
+    private let gradient = CAGradientLayer()
+    private let label = UILabel()
+    private let hPadding: CGFloat = 8
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        // 三段亮粉 → 亮紫，渐变对比更明显、整体更亮。
+        gradient.colors = [
+            UIColor(red: 1.0, green: 0.62, blue: 0.90, alpha: 1).cgColor,
+            UIColor(red: 0.93, green: 0.42, blue: 0.96, alpha: 1).cgColor,
+            UIColor(red: 0.46, green: 0.36, blue: 1.0, alpha: 1).cgColor,
+        ]
+        gradient.locations = [0, 0.5, 1]
+        gradient.startPoint = CGPoint(x: 0, y: 0.5)
+        gradient.endPoint = CGPoint(x: 1, y: 0.5)
+        layer.addSublayer(gradient)
+        label.textColor = .white
+        label.font = VoiceLoungeFont.scaled(.systemFont(ofSize: 11, weight: .semibold))
+        label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.8
+        addSubview(label)
+        label.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview().inset(hPadding)
+            make.top.bottom.equalToSuperview()
+        }
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func setText(_ text: String) {
+        label.text = text
+        invalidateIntrinsicContentSize()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        gradient.frame = bounds
+        gradient.cornerRadius = bounds.height / 2
+    }
+
+    override var intrinsicContentSize: CGSize {
+        let size = label.intrinsicContentSize
+        return CGSize(width: ceil(size.width) + hPadding * 2, height: 16)
     }
 }
 

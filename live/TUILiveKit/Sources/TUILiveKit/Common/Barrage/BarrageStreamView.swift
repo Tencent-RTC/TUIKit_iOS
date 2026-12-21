@@ -1,35 +1,65 @@
 import AtomicXCore
+import Combine
 import Kingfisher
 import UIKit
 import SnapKit
 
-struct LiveInteractionLayout {
-    static let noticeSpacing: CGFloat = 4
-    static let welcomeHeight: CGFloat = 28
-
-    let commentHeight: CGFloat
-    let visibleCommentHeight: CGFloat?
-    let welcomeBottomOffset: CGFloat
-    let welcomeTop: CGFloat
-    let giftNoticeBottom: CGFloat
-
-    init(
-        topBoundary: CGFloat?, bottom: CGFloat, defaultCommentHeight: CGFloat, contentHeight: CGFloat,
-        isWelcomeVisible: Bool, giftNoticeHeight: CGFloat, safeBottom: CGFloat
-    ) {
-        commentHeight = topBoundary.map { max(0, bottom - $0) } ?? defaultCommentHeight
-        let welcomeReservation = isWelcomeVisible ? Self.welcomeHeight + Self.noticeSpacing : 0
-        let giftReservation = giftNoticeHeight > 0 ? giftNoticeHeight + Self.noticeSpacing : 0
-        visibleCommentHeight = topBoundary.map { max(0, bottom - $0 - welcomeReservation - giftReservation) }
-        let usedHeight = min(contentHeight, visibleCommentHeight ?? commentHeight)
-        welcomeBottomOffset = -(usedHeight + Self.noticeSpacing)
-        welcomeTop = bottom + welcomeBottomOffset - Self.welcomeHeight
-        giftNoticeBottom = min(safeBottom, bottom - Self.noticeSpacing) - usedHeight - welcomeReservation
-    }
-}
-
 final class BarrageStreamView: UIView {
-    static let defaultWidthRatio: CGFloat = 0.8
+    enum Scene { case playerPortrait, playerLandscape, pusher, voiceLounge }
+
+    private static let defaultWidthRatio: CGFloat = 0.8
+    private static let toolbarGap: CGFloat = 14
+    private static let normalCommentHeight: CGFloat = 184
+    private static let seatGap: CGFloat = 8
+    private var scene: Scene?
+    private var showsSystemAnnouncement = false
+    private var isBound: Bool { !store.state.liveID.isEmpty }
+    private var sendErrorHandler: ((String) -> Void)?
+    var isBarrageEnabled = true { didSet { isHidden = !isBarrageEnabled || messages.isEmpty } }
+    var onSendError: ((String) -> Void)? {
+        get { sendErrorHandler }
+        set { sendErrorHandler = newValue }
+    }
+    var selfMessageBanError: String? {
+        store.isSelfMessageBanned() ? BarrageUIStore.sendErrorMessage(code: 10017) : nil
+    }
+    var ordersByArrival: Bool {
+        get { store.ordersByArrival }
+        set { store.ordersByArrival = newValue }
+    }
+    var giftNameFilter: ((String) -> Bool)? {
+        get { store.giftNameFilter }
+        set {
+            store.giftNameFilter = newValue
+            giftNotices.giftNameFilter = newValue
+        }
+    }
+    var giftNoticeShowsAvatarBorder: Bool {
+        get { giftNotices.showsAvatarBorder }
+        set { giftNotices.showsAvatarBorder = newValue }
+    }
+
+    // The notice lanes are independent of the scroll viewport and stay visible with an empty timeline.
+    private lazy var giftNotices = BarrageGiftNoticeView()
+    private lazy var welcomes = AudienceWelcomeView()
+    private weak var noticeHost: UIView?
+    private weak var toolbar: UIView?
+    private weak var giftPanel: GiftSendPanelView?
+    private let store = BarrageUIStore()
+    private var messageTransform: (([Message]) -> [Message])?
+    private var isWelcomeBound = false
+    private var isPresentationSuspended = false
+    private var isLandscapeMode = false
+    private let showsSystemAnnouncementOnConnect: Bool
+    private var systemAnnouncementCancellable: AnyCancellable?
+    private var hasConnectedForSystemAnnouncement = false
+    private var seatRegions: (() -> [CGRect])?
+    private var smallWindows: (() -> [CGRect])?
+    private var normalBottom: Constraint?
+    private var composerBottom: Constraint?
+    private var listHeight: Constraint?
+    private var listWidth: Constraint?
+    private var contentHeightBeforeEditing: CGFloat?
 
     struct Message: Equatable {
         let id: String
@@ -79,10 +109,10 @@ final class BarrageStreamView: UIView {
         let distanceFromBottom: CGFloat
     }
 
-    var onContentHeightChanged: ((CGFloat) -> Void)?
-    var onVisibleContentHeightChanged: ((CGFloat) -> Void)?
-    private(set) var contentHeight: CGFloat = 0
-    var visibleHeight: CGFloat { min(bounds.height, maximumVisibleHeight ?? bounds.height) }
+    private var contentHeight: CGFloat = 0 {
+        didSet { if toolbar == nil, abs(contentHeight - oldValue) > 0.5 { noticeHost?.setNeedsLayout() } }
+    }
+    private var visibleHeight: CGFloat { min(bounds.height, maximumVisibleHeight ?? bounds.height) }
 
     private let scrollViewport = UIView()
     private let scrollView = UIScrollView()
@@ -95,8 +125,6 @@ final class BarrageStreamView: UIView {
     private var lastLayoutSize = CGSize.zero
     private var maximumVisibleHeight: CGFloat?
     private var lastVisibleHeight: CGFloat = 0
-    private var lastReportedContentHeight: CGFloat = -1
-    private var lastReportedVisibleHeight: CGFloat = -1
     private var needsContentLayout = true
     private var pendingScroll = ScrollRequest.none
     private var isApplyingLayout = false
@@ -104,46 +132,62 @@ final class BarrageStreamView: UIView {
     private var isUserScrolling = false
     private var unreadCount = 0
 
-    override init(frame: CGRect) {
+    init(frame: CGRect = .zero, showsSystemAnnouncementOnConnect: Bool = true) {
+        self.showsSystemAnnouncementOnConnect = showsSystemAnnouncementOnConnect
         super.init(frame: frame)
         configureUI()
+        store.onSendError = { [weak self] message in
+            guard let self, self.isBound else { return }
+            self.sendErrorHandler?(message)
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(updateGiftNoticeSuspension),
+            name: GiftDisplayConfig.animationConfigurationChanged, object: nil)
     }
+
+    deinit { NotificationCenter.default.removeObserver(self) }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    // Pusher reserves notice space by cropping the top. The scroll container and its bottom stay stationary.
-    func setVisibleHeight(_ height: CGFloat?) {
+    // Notices crop only the top of the list. Preserve the scroll viewport and reading anchor.
+    private func setVisibleHeight(_ height: CGFloat?) {
         let resolved = height.map { max(0, $0) }
         guard maximumVisibleHeight != resolved else { return }
         maximumVisibleHeight = resolved
-        setNeedsLayout()
+        if !isApplyingLayout { setNeedsLayout() }
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        let height = min(bounds.height, maximumVisibleHeight ?? bounds.height)
-        return CGRect(x: 0, y: bounds.height - height, width: bounds.width, height: height).contains(point)
+        guard !messages.isEmpty else { return false }
+        return CGRect(x: 0, y: bounds.height - visibleHeight, width: bounds.width, height: visibleHeight).contains(
+            point)
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard !isApplyingLayout, bounds.width > 0 else { return }
-        let widthChanged = abs(bounds.width - lastLayoutSize.width) > 0.5
-        let sizeChanged = bounds.size != lastLayoutSize
-        let visibleHeight = min(bounds.height, maximumVisibleHeight ?? bounds.height)
-        let visibilityChanged = abs(visibleHeight - lastVisibleHeight) > 0.5
-        let reflowsContent = needsContentLayout || widthChanged
-        guard reflowsContent || sizeChanged || visibilityChanged || pendingScroll != .none else { return }
-
+        guard !isApplyingLayout else { return }
         isApplyingLayout = true
         defer { isApplyingLayout = false }
+
+        let widthChanged = abs(bounds.width - lastLayoutSize.width) > 0.5
+        let sizeChanged = bounds.size != lastLayoutSize
+        let reflowsContent = bounds.width > 0 && (needsContentLayout || widthChanged)
+        let anchor = isFollowingLatest || !(reflowsContent || sizeChanged) ? nil : readingAnchor()
+        if reflowsContent {
+            needsContentLayout = false
+            layoutMessageRows(widthChanged: widthChanged)
+        }
+        // Use the measured rows even when only a notice or a seat changed.
+        layoutStream()
+        let visibilityChanged = abs(visibleHeight - lastVisibleHeight) > 0.5
+        guard bounds.width > 0, reflowsContent || sizeChanged || visibilityChanged || pendingScroll != .none else {
+            return
+        }
+
         let oldOffset = scrollView.contentOffset.y
-        let anchor = isFollowingLatest ? nil : readingAnchor()
         let scrollRequest = pendingScroll
         let animatesScroll = scrollRequest.isAnimated && !sizeChanged && !visibilityChanged && !widthChanged
-        needsContentLayout = false
         pendingScroll = .none
-
-        if reflowsContent { layoutMessageRows(widthChanged: widthChanged) }
         scrollViewport.frame = bounds
         scrollView.frame = scrollViewport.bounds
         let scrollHeight = contentHeight + Constants.topFadeHeight
@@ -157,7 +201,6 @@ final class BarrageStreamView: UIView {
         lastLayoutSize = bounds.size
         lastVisibleHeight = visibleHeight
         updateNewMessageButton()
-        reportContentHeights(visibleHeight: visibleHeight)
     }
 
     private func applyScrollPosition(
@@ -196,6 +239,139 @@ final class BarrageStreamView: UIView {
         CATransaction.commit()
     }
 
+    func bind(composer: BarrageInputView, scene: Scene, messageTransform: (([Message]) -> [Message])? = nil) {
+        self.scene = scene
+        self.messageTransform = messageTransform
+        composer.bind(to: store, checkBanOnOpen: scene == .playerPortrait)
+        store.onStateChanged = { [weak self, weak composer] state in
+            guard let self else { return }
+            guard !state.liveID.isEmpty else {
+                // Only landscape relies on store teardown to reset its list and draft.
+                if scene == .playerLandscape {
+                    self.reset()
+                    composer?.reset()
+                }
+                return
+            }
+            self.render(state)
+        }
+    }
+
+    private func render(_ state: BarrageUIStore.State) {
+        var messages = state.comments.map {
+            Message(id: $0.id, userName: $0.senderName, content: $0.text, level: $0.level, role: $0.role, gift: $0.gift)
+        }
+        if scene == .playerPortrait || scene == .playerLandscape || (scene == .pusher && showsSystemAnnouncement) {
+            messages.insert(systemAnnouncement, at: 0)
+        }
+        bind(messageTransform?(messages) ?? messages)
+    }
+
+    func refreshMessages() {
+        guard !store.state.liveID.isEmpty else { return }
+        render(store.state)
+    }
+
+    func sendComment(_ text: String) { store.sendComment(text) }
+
+    func bind(
+        liveID: String, hostUserID: String = LoginStore.shared.state.value.loginUserInfo?.userID ?? "",
+        bindsGiftBarrage: Bool? = true, presentationSuspended: Bool = false, canPresentWelcome: (() -> Bool)? = nil
+    ) {
+        guard !liveID.isEmpty else {
+            unbind()
+            return
+        }
+        let usesGiftReceiverEvents = scene == .voiceLounge
+        isPresentationSuspended = presentationSuspended
+        store.bind(liveID: liveID, hostUserID: hostUserID, usesGiftReceiverEvents: usesGiftReceiverEvents)
+        store.setGiftBarrageSuspended(presentationSuspended)
+        if let bindsGiftBarrage { if bindsGiftBarrage { store.bindGiftBarrage() } else { store.unbindGiftBarrage() } }
+        guard noticeHost != nil else { return }
+        giftNotices.bind(
+            liveID: liveID, hostUserID: hostUserID, usesGiftReceiverEvents: usesGiftReceiverEvents,
+            isSuspended: isGiftNoticeSuspended)
+        guard scene != .playerLandscape else { return }
+        welcomes.bind(liveID: liveID) { [weak self] in
+            guard let self else { return false }
+            if let canPresentWelcome { return canPresentWelcome() }
+            return self.scene == .pusher ? self.noticeHost?.isHidden == false : true
+        }
+        welcomes.setSuspended(presentationSuspended)
+        isWelcomeBound = true
+        bindSystemAnnouncementIfNeeded()
+    }
+
+    private func bindSystemAnnouncementIfNeeded() {
+        guard scene == .pusher, showsSystemAnnouncementOnConnect, systemAnnouncementCancellable == nil else { return }
+        let liveID = store.state.liveID
+        systemAnnouncementCancellable = AtomicPusher.shared.state.subscribe().filter { $0.pusherInfo.liveID == liveID }
+            .map(\.networkState).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] networkState in
+                guard let self, self.scene == .pusher, self.store.state.liveID == liveID, networkState == .CONNECTED,
+                    !self.hasConnectedForSystemAnnouncement
+                else { return }
+                self.hasConnectedForSystemAnnouncement = true
+                self.showSystemAnnouncement()
+                self.systemAnnouncementCancellable = nil
+            }
+    }
+
+    func unbind(keepingMessages: Bool = false) {
+        if noticeHost != nil { giftNotices.unbind() }
+        unbindWelcome()
+        systemAnnouncementCancellable = nil
+        hasConnectedForSystemAnnouncement = false
+        store.unbind()
+        isPresentationSuspended = false
+        reset(keepingMessages: keepingMessages)
+    }
+
+    func bindGiftBarrage() { store.bindGiftBarrage() }
+
+    func unbindGiftBarrage() { store.unbindGiftBarrage() }
+
+    func setSuspended(_ suspended: Bool) {
+        isPresentationSuspended = suspended
+        store.setGiftBarrageSuspended(suspended)
+        updateGiftNoticeSuspension()
+        if isWelcomeBound { welcomes.setSuspended(suspended) }
+    }
+
+    func setLandscapeMode(_ landscape: Bool) {
+        guard isLandscapeMode != landscape else { return }
+        isLandscapeMode = landscape
+        updateGiftNoticeSuspension()
+    }
+
+    private var isGiftNoticeSuspended: Bool {
+        isPresentationSuspended || (isLandscapeMode && !GiftDisplayConfig.isLandscapeGiftAnimationEnabled)
+    }
+
+    @objc private func updateGiftNoticeSuspension() {
+        guard noticeHost != nil else { return }
+        giftNotices.setSuspended(isGiftNoticeSuspended)
+    }
+
+    private func unbindWelcome() {
+        guard isWelcomeBound else { return }
+        welcomes.unbind()
+        isWelcomeBound = false
+    }
+
+    private var systemAnnouncement: Message {
+        let source = scene == .pusher ? "pusher" : "player"
+        return Message(
+            id: "\(source)-system-announcement", userName: "",
+            content: LiveKitResources.localizedString("tuilivekit.\(source).system_announcement"), level: 0,
+            isSystemAnnouncement: true)
+    }
+
+    private func showSystemAnnouncement() {
+        guard scene == .pusher, !showsSystemAnnouncement else { return }
+        showsSystemAnnouncement = true
+        bind([systemAnnouncement] + messages)
+    }
+
     func bind(_ messages: [Message]) {
         let next = Array(messages.suffix(Constants.maximumMessageCount))
         guard next != self.messages else { return }
@@ -204,7 +380,7 @@ final class BarrageStreamView: UIView {
         let wasEmpty = self.messages.isEmpty
         let hasNewHostComment = next.last.map { $0.role == .owner && !previousIDs.contains($0.id) } ?? false
         self.messages = next
-        isHidden = next.isEmpty
+        isHidden = !isBarrageEnabled || (toolbar == nil && next.isEmpty)
         needsContentLayout = true
         if wasEmpty || isFollowingLatest || hasNewHostComment {
             isFollowingLatest = true
@@ -216,22 +392,25 @@ final class BarrageStreamView: UIView {
         setNeedsLayout()
     }
 
-    func prepareForReuse() {
+    private func reset(keepingMessages: Bool = false) {
+        resetPresentation()
+        systemAnnouncementCancellable = nil
+        hasConnectedForSystemAnnouncement = false
+        showsSystemAnnouncement = false
+        guard !keepingMessages else { return }
         messages = []
         rowsByID.values.forEach { $0.removeFromSuperview() }
         rowsByID.removeAll()
         rowGeometry.removeAll()
         contentHeight = 0
         lastLayoutSize = .zero
-        lastReportedContentHeight = -1
-        lastReportedVisibleHeight = -1
         needsContentLayout = true
         pendingScroll = .none
         isFollowingLatest = true
         isUserScrolling = false
         unreadCount = 0
         newMessageButton.isHidden = true
-        isHidden = true
+        isHidden = toolbar == nil
         setNeedsLayout()
     }
 
@@ -323,18 +502,6 @@ final class BarrageStreamView: UIView {
         return row.map { ReadingAnchor(id: $0.id, distanceFromBottom: $0.frame.maxY - visibleBottom) }
     }
 
-    private func reportContentHeights(visibleHeight: CGFloat) {
-        if abs(contentHeight - lastReportedContentHeight) > 0.5 {
-            lastReportedContentHeight = contentHeight
-            onContentHeightChanged?(contentHeight)
-        }
-        let usedHeight = min(visibleHeight, contentHeight)
-        if abs(usedHeight - lastReportedVisibleHeight) > 0.5 {
-            lastReportedVisibleHeight = usedHeight
-            onVisibleContentHeightChanged?(usedHeight)
-        }
-    }
-
     private func updateNewMessageButton() {
         newMessageButton.isHidden = unreadCount == 0 || lastVisibleHeight < Constants.newMessageButtonHeight
         newMessageButton.setTitle(
@@ -351,6 +518,186 @@ final class BarrageStreamView: UIView {
         pendingScroll = .latest(animated: true)
         updateNewMessageButton()
         setNeedsLayout()
+    }
+}
+
+// MARK: - Notice lanes and composer
+
+extension BarrageStreamView {
+    func installNotices(below overlay: UIView) {
+        guard let host = overlay.superview, let parent = superview else { return }
+        noticeHost = host
+        // Welcomes follow the portrait controls during a swipe. Gifts also work in landscape.
+        parent.insertSubview(welcomes, aboveSubview: self)
+        host.insertSubview(giftNotices, belowSubview: overlay)
+        welcomes.layoutHost = host
+        giftNotices.layoutHost = host
+    }
+
+    func pin(
+        above toolbar: UIView, composer: BarrageInputView, noticesBelow overlay: UIView? = nil,
+        panel: GiftSendPanelView? = nil, seatRegions: @escaping () -> [CGRect], smallWindows: (() -> [CGRect])? = nil,
+        onPresentationChanged: ((Bool) -> Void)? = nil
+    ) {
+        self.toolbar = toolbar
+        self.seatRegions = seatRegions
+        self.smallWindows = smallWindows
+        giftPanel = panel
+        // Pinned streams also position notices before the first comment arrives.
+        isHidden = false
+        installNotices(below: overlay ?? composer)
+        snp.makeConstraints { make in
+            if scene == .pusher {
+                listWidth = make.width.equalTo(0).constraint
+            } else {
+                make.width.equalToSuperview().multipliedBy(Self.defaultWidthRatio)
+            }
+            normalBottom = make.bottom.equalTo(toolbar.snp.top).offset(-Self.toolbarGap).constraint
+            listHeight = make.height.equalTo(Self.normalCommentHeight).constraint
+        }
+        _ = snp.prepareConstraints { make in
+            composerBottom = make.bottom.equalTo(composer.inputBarLayoutView.snp.top).offset(-6).constraint
+        }
+        composer.onPresentationChanged = { [weak self] presented in
+            self?.setComposerPresented(presented)
+            onPresentationChanged?(presented)
+        }
+    }
+
+    private func updateWidth(in host: UIView, avoiding smallWindows: [CGRect]) {
+        guard let listWidth else { return }
+        // Use the full viewport so scrolling never changes the line width.
+        let edge = smallWindows.filter { $0.maxY > frame.minY && $0.minY < frame.maxY }.map(\.minX).min()
+        let width = min(host.bounds.width * Self.defaultWidthRatio, host.bounds.width - 24)
+        let target = max(17, min(width, edge.map { $0 - Self.seatGap - 12 } ?? width))
+        guard abs(target - (listWidth.layoutConstraints.first?.constant ?? 0)) > 0.5 else { return }
+        listWidth.update(offset: target)
+        host.setNeedsLayout()
+    }
+
+    private func seatBoundary(_ regions: [CGRect], in bounds: CGRect, normalBottom: CGFloat) -> CGFloat? {
+        guard let edge = regions.filter({ !$0.isEmpty && $0.intersects(bounds) }).map(\.maxY).max() else {
+            // Reserve the pusher's grid while the SDK is still reporting seat frames.
+            return scene == .pusher && store.isGridActive ? bounds.height : nil
+        }
+        let top = min(bounds.height, max(0, edge + Self.seatGap))
+        return scene == .pusher || normalBottom - top >= Self.normalCommentHeight ? top : nil
+    }
+
+    private func layoutStream() {
+        guard let host = noticeHost, let toolbar, !host.bounds.isEmpty else { return }
+        updateWidth(in: host, avoiding: smallWindows?() ?? [])
+        let anchor = toolbar.frame.minY
+        var bottom = anchor - Self.toolbarGap
+        let topBoundary = seatBoundary(seatRegions?() ?? [], in: host.bounds, normalBottom: bottom)
+        if let top = giftPanel?.top(in: host) { bottom = min(bottom, top - BarrageNoticeView.spacing) }
+        let available = topBoundary.map { max(0, bottom - $0) }
+        let welcomeHeight = welcomes.reservedHeight()
+        let visible = available.map { max(0, $0 - welcomeHeight - giftNotices.reservedHeight) }
+        normalBottom?.update(offset: bottom - anchor)
+        if contentHeightBeforeEditing == nil {
+            listHeight?.update(offset: available ?? Self.normalCommentHeight)
+            setVisibleHeight(visible)
+        }
+        let used = min(contentHeightBeforeEditing ?? contentHeight, visible ?? Self.normalCommentHeight)
+        let aboveList = bottom - used - BarrageNoticeView.spacing
+        welcomes.layout(bottom: aboveList, topBoundary: topBoundary)
+        let safeBottom = host.bounds.height - host.safeAreaInsets.bottom
+        let giftBottom = min(safeBottom, bottom - BarrageNoticeView.spacing) - used - welcomeHeight
+        giftNotices.layout(bottom: giftBottom, topBoundary: topBoundary)
+    }
+
+    /// A seat-anchored list keeps both gift lanes clear of the room header even before a gift arrives.
+    func layoutNotices(below headerBottom: CGFloat, maximumCommentHeight: CGFloat, welcomeGap: CGFloat) {
+        guard let host = noticeHost else { return }
+        let spacing = BarrageNoticeView.spacing
+        let minimum = min(host.bounds.height, headerBottom + spacing + BarrageGiftNoticeView.maximumHeight)
+        let reserved = welcomes.reservedHeight(gap: welcomeGap)
+        setVisibleHeight(min(maximumCommentHeight, frame.maxY - minimum - reserved - spacing))
+        let aboveList = frame.maxY - (isHidden ? 0 : min(contentHeight, visibleHeight))
+        welcomes.layout(bottom: aboveList - welcomeGap)
+        giftNotices.layout(bottom: max(minimum, aboveList - reserved - spacing))
+    }
+
+    private func setComposerPresented(_ presented: Bool, animated: Bool = true) {
+        guard let host = noticeHost, presented != (contentHeightBeforeEditing != nil) else { return }
+        if presented {
+            host.layoutIfNeeded()
+            layoutIfNeeded()
+            contentHeightBeforeEditing = contentHeight
+            listHeight?.update(offset: visibleHeight)
+            setVisibleHeight(nil)
+            normalBottom?.deactivate()
+            composerBottom?.activate()
+        } else {
+            contentHeightBeforeEditing = nil
+            composerBottom?.deactivate()
+            normalBottom?.activate()
+        }
+        setNeedsLayout()
+        host.setNeedsLayout()
+        guard animated else {
+            host.layoutIfNeeded()
+            return
+        }
+        UIView.animate(
+            withDuration: 0.25, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]
+        ) { host.layoutIfNeeded() }
+    }
+
+    func resetPresentation() {
+        guard noticeHost != nil else { return }
+        welcomes.reset()
+        setComposerPresented(false, animated: false)
+        setVisibleHeight(nil)
+    }
+}
+
+/// Non-interactive rows are bottom aligned inside a viewport clipped at the seat boundary.
+class BarrageNoticeView: UIView {
+    static let spacing: CGFloat = 4
+    weak var layoutHost: UIView?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isHidden = true
+        isUserInteractionEnabled = false
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func layout(bottom: CGFloat, topBoundary: CGFloat? = nil) {
+        guard let host = layoutHost else { return }
+        let top = topBoundary ?? 0
+        clipsToBounds = topBoundary != nil
+        frame = CGRect(x: 0, y: top, width: host.bounds.width, height: max(0, bottom - top))
+    }
+
+    func setVisible(_ visible: Bool) {
+        isHidden = !visible
+        layoutHost?.setNeedsLayout()
+    }
+
+    func makeSlideAnimator(
+        _ row: UIView, distance: CGFloat, fade: TimeInterval, duration: TimeInterval, controlPoint: CGPoint
+    ) -> UIViewPropertyAnimator {
+        row.alpha = 0
+        row.transform = CGAffineTransform(translationX: -distance, y: 0)
+        UIView.animate(
+            withDuration: fade, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]
+        ) { row.alpha = 1 }
+        return UIViewPropertyAnimator(
+            duration: duration, controlPoint1: controlPoint, controlPoint2: CGPoint(x: 0.22, y: 1)
+        ) { row.transform = .identity }
+    }
+
+    func slideOut(_ row: UIView, distance: CGFloat, duration: TimeInterval, completion: ((Bool) -> Void)? = nil) {
+        UIView.animate(
+            withDuration: duration, delay: 0, options: [.curveEaseIn, .beginFromCurrentState, .allowUserInteraction],
+            animations: {
+                row.alpha = 0
+                row.transform = CGAffineTransform(translationX: -distance, y: 0)
+            }, completion: completion)
     }
 }
 

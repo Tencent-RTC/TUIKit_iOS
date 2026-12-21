@@ -405,6 +405,40 @@
 "tuilivekit.voiceroom.prepare.more_caption" = "Live Caption";
 "tuilivekit.voiceroom.prepare.more_audio" = "Audio Effects";
 
+/* VoiceRoom More Panel Sections */
+"tuilivekit.voiceroom.more.section_sound" = "Sound";
+"tuilivekit.voiceroom.more.section_interact" = "Interaction";
+"tuilivekit.voicelounge.gift_settings.title" = "Gift Settings";
+"tuilivekit.voicelounge.gift_settings.voice_cards" = "Enable Voice Cards";
+"tuilivekit.voicelounge.gift_settings.fullscreen_effects" = "Enable Full-Screen Effects";
+
+/* VoiceRoom Voice Changer */
+"tuilivekit.voiceroom.voice.title" = "Voice";
+"tuilivekit.voiceroom.voice.tab_mine" = "Mine";
+"tuilivekit.voiceroom.voice.tab_basic" = "Basic";
+"tuilivekit.voiceroom.voice.tab_ai" = "AI Voice";
+"tuilivekit.voiceroom.voice.device_unsupported" = "Voice changing isn't supported on this device";
+"tuilivekit.voiceroom.voice.hide_unsupported_notice" = "Don't show again";
+"tuilivekit.voiceroom.voice.acknowledge" = "Got it";
+"tuilivekit.voiceroom.voice.model_downloading" = "Downloading %1$@";
+"tuilivekit.voiceroom.voice.model_download_failed" = "Download failed. Check your network settings.";
+"tuilivekit.voiceroom.voice.use_voice" = "Use this voice";
+"tuilivekit.voiceroom.voice.hold_to_preview" = "Hold to preview";
+"tuilivekit.voiceroom.voice.release_to_preview" = "Release to preview";
+"tuilivekit.voiceroom.voice.in_use" = "In use";
+"tuilivekit.voiceroom.voice.restore_original" = "Restore original";
+"tuilivekit.voiceroom.voice.current_original" = "Using original voice";
+"tuilivekit.voiceroom.voice.previewing" = "Previewing";
+"tuilivekit.voiceroom.voice.apply_failed" = "Couldn't turn on AI voice changing. Try again later.";
+"tuilivekit.voiceroom.voice.trial" = "Trial";
+"tuilivekit.voiceroom.voice.original" = "Original";
+"tuilivekit.voiceroom.voice.cat_sweet" = "Sweet";
+"tuilivekit.voiceroom.voice.cat_mature" = "Mature";
+"tuilivekit.voiceroom.voice.cat_male" = "Male";
+"tuilivekit.voiceroom.voice.cat_kid" = "Kid";
+"tuilivekit.voiceroom.voice.cat_youth" = "Youth";
+"tuilivekit.voiceroom.voice.cat_funny" = "Funny";
+
 /* VoiceRoom Seat Layout */
 "tuilivekit.voiceroom.layout.title" = "Layout";
 "tuilivekit.voiceroom.layout.confirm" = "Done";
@@ -442,6 +476,7 @@
 
 /* VoiceRoom Audio Effects */
 "tuilivekit.voiceroom.audio.title" = "Audio Effects";
+"tuilivekit.voiceroom.audio.join_seat_first" = "Join the mic to adjust audio effects";
 "tuilivekit.voiceroom.audio.voice_volume" = "Voice Volume";
 "tuilivekit.voiceroom.audio.voice_custom" = "Custom";
 "tuilivekit.voiceroom.audio.pitch" = "Pitch";
@@ -556,8 +591,13 @@
 "tuilivekit.voiceroom.seat.empty_seat" = "Empty seat";
 "tuilivekit.voiceroom.seat.locked_seat" = "Locked";
 "tuilivekit.voiceroom.seat.seat_meta" = "Seat %ld · %@";
+"tuilivekit.voiceroom.seat.move_title" = "Move to this seat (%ld)";
+"tuilivekit.voiceroom.seat.move" = "Move";
+"tuilivekit.voiceroom.seat.move_source" = "Seat %ld";
+"tuilivekit.voiceroom.seat.move_accessibility" = "Move %1$@ to seat %2$ld";
 "tuilivekit.voiceroom.comic.retracted" = "Mic request withdrawn";
-"tuilivekit.voiceroom.comic.voice_apply" = "Voice Co-host";
+"tuilivekit.voiceroom.comic.voice_apply" = "Start Voice Co-hosting";
+"tuilivekit.voiceroom.seat.leave" = "Leave";
 "tuilivekit.voiceroom.comic.cancel_apply" = "Cancel Request";
 "tuilivekit.voiceroom.comic.leave_comic" = "Leave Co-host";
 "tuilivekit.voiceroom.comic.settings_title" = "Co-host Settings";
@@ -568,6 +608,9 @@
 "tuilivekit.voiceroom.comic.hang_up" = "Hang Up";
 "tuilivekit.voiceroom.room.comic" = "Co-mic";
 "tuilivekit.voiceroom.room.more" = "More";
+"tuilivekit.voiceroom.voice_change" = "Voice";
+"tuilivekit.voiceroom.more.sound_group" = "Sound";
+"tuilivekit.voiceroom.more.interact_group" = "Interactive";
 "tuilivekit.voiceroom.room.gift" = "Gift";
 "tuilivekit.voiceroom.room.like_stat" = "%@ likes";
 
@@ -654,3 +697,44 @@
 "tuilivekit.pusher.cohost.random_developing" = "Random connection is under development";
 
 "tuilivekit.player.cohost.connected" = "Connected";
+
+"tuilivekit.voiceroom.voice_changer.trial_continue_membership" = "Subscribe to continue";
+"tuilivekit.voicelounge.card.voice_change_blocked" = "You can't cancel an active Voice Card. You can change your voice once it ends.";
+"tuilivekit.voicelounge.card.reception_paused_button" = "Host paused";
+"tuilivekit.voicelounge.card.reception_stopped" = "The host has stopped receiving voice cards";
+"tuilivekit.voicelounge.card.room_syncing" = "Room information is syncing. Please try again shortly.";
+"tuilivekit.voicelounge.card.host_only" = "Voice cards can only be sent to the host";
+"tuilivekit.voicelounge.card.reception_timeout" = "Could not confirm whether voice cards are being accepted. Please try again shortly.";
+"tuilivekit.voicelounge.card.send_wait" = "All voice cards will finish in %d seconds. Try again then.";
+"tuilivekit.voicelounge.card.enable_confirm_title" = "Enable Voice Cards";
+"tuilivekit.voicelounge.card.enable_confirm_message" = "When you receive a voice-changing gift, your voice will temporarily change to the matching voice for everyone to hear.";
+"tuilivekit.voicelounge.card.enable_confirm_ok" = "Enable";
+"tuilivekit.voicelounge.card.disable_confirm_title" = "Disable Voice Cards";
+"tuilivekit.voicelounge.card.disable_confirm_message" = "Once disabled, viewers can no longer send you voice-changing gifts.";
+"tuilivekit.voicelounge.card.disable_confirm_ok" = "Disable";
+"tuilivekit.voiceroom.voice_changer.membership_unlocked" = "All member voices are unlocked";
+
+"tuilivekit.voicelounge.card.living" = "You are now \"%@\"";
+"tuilivekit.voicelounge.card.from" = "Voice card from %@";
+"tuilivekit.voicelounge.card.next" = "Next %@ · from %@";
+"tuilivekit.voicelounge.card.hint" = "You'll sound like %@ · original voice returns after";
+"tuilivekit.voicelounge.card.notice_start" = "sent voice card \"%@\": host voice changed for %d s!";
+"tuilivekit.voicelounge.card.notice_queue" = "sent voice card \"%@\", queued at #%d";
+"tuilivekit.voicelounge.card.end" = "Voice card \"%@\" ended, host voice restored";
+"tuilivekit.voicelounge.card.tab" = "Voice cards";
+"tuilivekit.voicelounge.card.hot" = "Hot";
+"tuilivekit.voicelounge.card.trial" = "Listen";
+"tuilivekit.voicelounge.card.trial_stop" = "Stop";
+"tuilivekit.voicelounge.card.send" = "Send";
+"tuilivekit.voicelounge.card.queue_button" = "Queue";
+"tuilivekit.voicelounge.card.effect_self" = "Your voice becomes \"%@\"";
+"tuilivekit.voicelounge.card.effect_others" = "Host's voice becomes \"%@\"";
+"tuilivekit.voicelounge.card.effect_tip_self" = "Lasts %d s · try speaking";
+"tuilivekit.voicelounge.card.effect_tip_others" = "Lasts %d s · wait for the host";
+"tuilivekit.voicelounge.card.effect_sender" = "%@ sent %@";
+"tuilivekit.voicelounge.card.effect_sender_self" = "You sent %@";
+"tuilivekit.voicelounge.card.queue" = "\"%@\" queued";
+"tuilivekit.voicelounge.card.queue_self" = "#%d · you become TA in about %d s";
+"tuilivekit.voicelounge.card.queue_others" = "#%d · host becomes TA in about %d s";
+"tuilivekit.voicelounge.card.tag" = "Voice card";
+"tuilivekit.voicelounge.card.tag_premium" = "Voice card · Supreme";

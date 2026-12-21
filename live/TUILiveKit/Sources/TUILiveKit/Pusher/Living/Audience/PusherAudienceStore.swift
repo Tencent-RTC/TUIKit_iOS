@@ -36,7 +36,6 @@ import ImSDK_Plus
     }
 
     var onStateChanged: ((State) -> Void)? { didSet { onStateChanged?(state) } }
-    var onAudienceEntered: ((AudienceWelcome) -> Void)?
     var onActionCompleted: ((String, Action, Bool) -> Void)?
 
     private(set) var state = State()
@@ -57,15 +56,6 @@ import ImSDK_Plus
         sdkStore.state.subscribe().receive(on: DispatchQueue.main).sink { [weak self] sdkState in
             guard let self, self.activationID == activationID else { return }
             self.apply(sdkState)
-        }.store(in: &cancellables)
-
-        sdkStore.liveAudienceEventPublisher.receive(on: DispatchQueue.main).sink { [weak self] event in
-            guard let self, self.activationID == activationID else { return }
-            guard case let .onAudienceJoined(audience) = event else { return }
-            self.onAudienceEntered?(
-                AudienceWelcome(
-                    userID: audience.userID, userName: audience.userName.isEmpty ? audience.userID : audience.userName,
-                    level: max(0, audience.level)))
         }.store(in: &cancellables)
 
         let listener = PusherAudienceFriendshipListener(owner: self)

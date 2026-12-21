@@ -296,7 +296,6 @@ private extension PusherView {
         updateCoGuestPresentation()
         prepareView.isHidden = phase != .prepare || !beautyPanel.isHidden
         livingView.isHidden = phase != .living
-        if phase != .living { livingView.resetAudienceWelcomes() }
         let isSummary = phase == .summary
         summaryView.isHidden = !isSummary
         videoView.isHidden = isSummary
@@ -645,7 +644,6 @@ private extension PusherView {
     private func applyPushState(_ state: PusherState) {
         if state.networkState == .CONNECTED, !hasConnected {
             hasConnected = true
-            livingView.showSystemAnnouncement()
             let sessionID = pushSessionID
             seatStore.setSeatMode(mode: .apply) { [weak self] result in
                 Task { @MainActor in
@@ -803,7 +801,6 @@ private extension PusherView {
         livingView.updateElapsedSeconds(elapsedSeconds)
         backgroundDevices = nil
         pausedSeconds = 0
-        livingView.pauseComments()
         stopPreview()
         livingView.updatePause(isPaused: isPaused, seconds: pausedSeconds)
 
@@ -821,7 +818,6 @@ private extension PusherView {
     private func resumeLive() {
         guard phase == .living, !isEndingLive, !didReleaseSession, isPaused else { return }
         finishPause()
-        livingView.resumeComments()
         startPreviewIfNeeded()
         livingView.updatePause(isPaused: isPaused, seconds: pausedSeconds)
     }

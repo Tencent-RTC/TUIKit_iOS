@@ -1,21 +1,24 @@
+import AtomicXCore
+import Combine
 import Kingfisher
 import UIKit
 import SnapKit
 
-/// Renders normal gifts in at most two independent channels. The merge key is
-/// `senderID + giftID + receiverID`.
-final class GiftNoticeView: UIView {
-    var onVisibleContentHeightChanged: ((CGFloat) -> Void)?
-
-    var visibleContentHeight: CGFloat {
-        CGFloat(activeEntries.count) * Constants.itemHeight + CGFloat(max(0, activeEntries.count - 1))
-            * Constants.channelSpacing
+/// A non-scrolling lane above the comment stream. Each active row reserves its own gap.
+final class BarrageGiftNoticeView: BarrageNoticeView {
+    static let maximumHeight = CGFloat(Constants.maximumChannelCount) * rowStride - BarrageNoticeView.spacing
+    private static let rowStride = Constants.itemHeight + BarrageNoticeView.spacing
+    var reservedHeight: CGFloat { CGFloat(activeEntries.count) * Self.rowStride }
+    /// 语聊房用它挡掉魔音卡，视频直播不设置。
+    var giftNameFilter: ((String) -> Bool)?
+    var showsAvatarBorder = true {
+        didSet { activeEntries.forEach { $0.view.setAvatarBorderVisible(showsAvatarBorder) } }
     }
 
     private enum Constants {
         static let maximumChannelCount = 2
         static let itemHeight: CGFloat = 44
-        static let channelSpacing: CGFloat = 4
+        static let horizontalInset: CGFloat = 12
         static let holdDuration: TimeInterval = 2
         static let enterDuration: TimeInterval = 0.52
         static let exitDuration: TimeInterval = 0.32
@@ -54,6 +57,111 @@ final class GiftNoticeView: UIView {
     private var activeEntries: [Entry] = []
     private var queue: [PendingEntry] = []
     private var generation = UUID()
+    private var liveID = ""
+    private var hostUserID = ""
+    private var usesGiftReceiverEvents = false
+    private var giftStore: GiftStore?
+    private var giftSubscription: AnyCancellable?
+    private var lifecycleCancellables = Set<AnyCancellable>()
+    private var activationID = UUID()
+    private var collectionID = UUID()
+    private var isApplicationActive = false
+    private var isSuspended = false
+
+    func bind(liveID: String, hostUserID: String, usesGiftReceiverEvents: Bool, isSuspended: Bool) {
+        guard !liveID.isEmpty else {
+            unbind()
+            return
+        }
+        if self.liveID == liveID, self.usesGiftReceiverEvents == usesGiftReceiverEvents {
+            self.hostUserID = hostUserID
+            setSuspended(isSuspended)
+            return
+        }
+        unbind()
+        self.liveID = liveID
+        self.hostUserID = hostUserID
+        self.usesGiftReceiverEvents = usesGiftReceiverEvents
+        self.isSuspended = isSuspended
+        isApplicationActive = UIApplication.shared.applicationState != .background
+        giftStore = GiftStore.create(liveID: liveID)
+        giftStore?.setLanguage(LiveKitResources.giftLanguageCode)
+        updateCollection()
+
+        let activationID = self.activationID
+        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification).map { _ in false }
+            .merge(
+                with: NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification).map { _ in
+                    true
+                }
+            ).receive(on: DispatchQueue.main).sink { [weak self] isActive in
+                guard let self, self.activationID == activationID, self.isApplicationActive != isActive else { return }
+                self.isApplicationActive = isActive
+                self.reset()
+                self.updateCollection()
+            }.store(in: &lifecycleCancellables)
+    }
+
+    func unbind() {
+        activationID = UUID()
+        collectionID = UUID()
+        lifecycleCancellables.removeAll()
+        giftSubscription = nil
+        giftStore = nil
+        liveID = ""
+        hostUserID = ""
+        usesGiftReceiverEvents = false
+        isApplicationActive = false
+        isSuspended = false
+        reset()
+    }
+
+    func setSuspended(_ suspended: Bool) {
+        guard !liveID.isEmpty, isSuspended != suspended else { return }
+        isSuspended = suspended
+        reset()
+        updateCollection()
+    }
+
+    private func updateCollection() {
+        collectionID = UUID()
+        giftSubscription = nil
+        guard !liveID.isEmpty, !isSuspended, isApplicationActive, let giftStore else { return }
+        let collectionID = self.collectionID
+        giftSubscription = giftStore.giftEventPublisher.receive(on: DispatchQueue.main).sink { [weak self] event in
+            guard let self, self.collectionID == collectionID else { return }
+            self.receive(event)
+        }
+    }
+
+    private func receive(_ event: GiftEvent) {
+        let payload: (String, Gift, UInt, LiveUserInfo, LiveUserInfo?)
+        if usesGiftReceiverEvents {
+            guard case let .onReceiveGiftWithReceiver(eventLiveID, gift, count, sender, receiver) = event else {
+                return
+            }
+            payload = (eventLiveID, gift, count, sender, receiver)
+        } else {
+            guard case let .onReceiveGift(eventLiveID, gift, count, sender) = event else { return }
+            payload = (eventLiveID, gift, count, sender, nil)
+        }
+        let (eventLiveID, gift, count, sender, receiver) = payload
+        guard eventLiveID == liveID, count > 0, giftNameFilter?(gift.name) ?? true else { return }
+        let visibleReceiver = usesGiftReceiverEvents ? receiverIfNotHost(receiver) : nil
+        enqueue(
+            GiftDisplayItem(
+                giftID: gift.giftID, name: gift.name, iconURL: gift.iconURL, resourceURL: gift.resourceURL,
+                coins: gift.coins, count: count, senderID: sender.userID, senderName: sender.userName,
+                senderAvatarURL: sender.avatarURL, receiverID: visibleReceiver?.userID ?? "",
+                receiverName: visibleReceiver?.userName ?? ""))
+    }
+
+    private func receiverIfNotHost(_ receiver: LiveUserInfo?) -> LiveUserInfo? {
+        guard !hostUserID.isEmpty, let receiver, !receiver.userID.isEmpty, receiver.userID != hostUserID else {
+            return nil
+        }
+        return receiver
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -62,7 +170,7 @@ final class GiftNoticeView: UIView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func enqueue(_ gift: GiftDisplayItem) {
+    private func enqueue(_ gift: GiftDisplayItem) {
         guard gift.count > 0 else { return }
 
         if let active = activeEntries.first(where: { $0.key == gift.comboKey && !$0.isLeaving }) {
@@ -94,21 +202,19 @@ final class GiftNoticeView: UIView {
         }
         activeEntries.removeAll()
         queue.removeAll()
-        isHidden = true
-        onVisibleContentHeightChanged?(visibleContentHeight)
+        setVisible(false)
     }
 
     private func configureUI() {
-        isHidden = true
-        isUserInteractionEnabled = false
-        clipsToBounds = false
-
         stackView.axis = .vertical
         stackView.alignment = .fill
         stackView.distribution = .fill
-        stackView.spacing = Constants.channelSpacing
+        stackView.spacing = BarrageNoticeView.spacing
         addSubview(stackView)
-        stackView.snp.makeConstraints { make in make.leading.trailing.bottom.equalToSuperview() }
+        stackView.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview().inset(Constants.horizontalInset)
+            make.bottom.equalToSuperview()
+        }
     }
 
     private func activate(_ pending: PendingEntry) {
@@ -117,24 +223,16 @@ final class GiftNoticeView: UIView {
         activeEntries.append(entry)
         stackView.addArrangedSubview(entry.view)
         entry.view.snp.makeConstraints { make in make.height.equalTo(Constants.itemHeight) }
+        entry.view.setAvatarBorderVisible(showsAvatarBorder)
         entry.view.bind(gift, count: pending.count)
 
-        isHidden = false
-        onVisibleContentHeightChanged?(visibleContentHeight)
+        setVisible(true)
         layoutIfNeeded()
-        entry.view.alpha = 0
-        entry.view.transform = CGAffineTransform(translationX: -(bounds.width + 12), y: 0)
-
-        UIView.animate(
-            withDuration: 0.26, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]
-        ) { entry.view.alpha = 1 }
-        let animator = UIViewPropertyAnimator(
-            duration: Constants.enterDuration, controlPoint1: CGPoint(x: 0.16, y: 0.82),
-            controlPoint2: CGPoint(x: 0.22, y: 1)
-        ) { entry.view.transform = .identity }
-        entry.animator = animator
-        animator.addCompletion { [weak entry] _ in entry?.animator = nil }
-        animator.startAnimation()
+        entry.animator = makeSlideAnimator(
+            entry.view, distance: stackView.bounds.width + Constants.horizontalInset, fade: 0.26,
+            duration: Constants.enterDuration, controlPoint: CGPoint(x: 0.16, y: 0.82))
+        entry.animator?.addCompletion { [weak entry] _ in entry?.animator = nil }
+        entry.animator?.startAnimation()
         scheduleExpiration(for: entry)
     }
 
@@ -157,13 +255,7 @@ final class GiftNoticeView: UIView {
         entry.animator?.finishAnimation(at: .current)
         entry.animator = nil
 
-        UIView.animate(
-            withDuration: Constants.exitDuration, delay: 0,
-            options: [.curveEaseIn, .beginFromCurrentState, .allowUserInteraction]
-        ) {
-            entry.view.alpha = 0
-            entry.view.transform = CGAffineTransform(translationX: -24, y: 0)
-        } completion: { [weak self, weak entry] _ in
+        slideOut(entry.view, distance: 24, duration: Constants.exitDuration) { [weak self, weak entry] _ in
             guard let self, let entry else { return }
             self.finish(entry)
         }
@@ -177,12 +269,7 @@ final class GiftNoticeView: UIView {
         entry.view.removeFromSuperview()
         activeEntries.remove(at: index)
 
-        if !queue.isEmpty {
-            activate(queue.removeFirst())
-        } else {
-            isHidden = activeEntries.isEmpty
-            onVisibleContentHeightChanged?(visibleContentHeight)
-        }
+        if !queue.isEmpty { activate(queue.removeFirst()) } else { setVisible(!activeEntries.isEmpty) }
     }
 
     private static func addingWithoutOverflow(_ lhs: UInt, _ rhs: UInt) -> UInt {
@@ -223,6 +310,8 @@ private final class GiftNoticeItemView: UIView {
         loadAvatar(gift.senderAvatarURL)
         loadGiftImage(gift.iconURL)
     }
+
+    func setAvatarBorderVisible(_ visible: Bool) { avatarView.layer.borderWidth = visible ? 1 : 0 }
 
     func updateCount(_ count: UInt, animated: Bool) {
         countLabel.text = String(count)

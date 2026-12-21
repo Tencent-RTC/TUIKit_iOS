@@ -405,6 +405,40 @@
 "tuilivekit.voiceroom.prepare.more_caption" = "实时字幕";
 "tuilivekit.voiceroom.prepare.more_audio" = "音效设置";
 
+/* VoiceRoom More Panel Sections */
+"tuilivekit.voiceroom.more.section_sound" = "声音设置";
+"tuilivekit.voiceroom.more.section_interact" = "互动功能";
+"tuilivekit.voicelounge.gift_settings.title" = "礼物设置";
+"tuilivekit.voicelounge.gift_settings.voice_cards" = "开启魔音卡";
+"tuilivekit.voicelounge.gift_settings.fullscreen_effects" = "开启全屏动效";
+
+/* VoiceRoom Voice Changer */
+"tuilivekit.voiceroom.voice.title" = "变声";
+"tuilivekit.voiceroom.voice.tab_mine" = "我的";
+"tuilivekit.voiceroom.voice.tab_basic" = "基础变声";
+"tuilivekit.voiceroom.voice.tab_ai" = "AI 变声";
+"tuilivekit.voiceroom.voice.device_unsupported" = "当前设备不支持变声";
+"tuilivekit.voiceroom.voice.hide_unsupported_notice" = "下次不再显示";
+"tuilivekit.voiceroom.voice.acknowledge" = "知道了";
+"tuilivekit.voiceroom.voice.model_downloading" = "下载中 %1$@";
+"tuilivekit.voiceroom.voice.model_download_failed" = "下载失败，请检查网络设置";
+"tuilivekit.voiceroom.voice.use_voice" = "使用这个声音";
+"tuilivekit.voiceroom.voice.hold_to_preview" = "按住试听";
+"tuilivekit.voiceroom.voice.release_to_preview" = "松开试听";
+"tuilivekit.voiceroom.voice.in_use" = "使用中";
+"tuilivekit.voiceroom.voice.restore_original" = "恢复原声";
+"tuilivekit.voiceroom.voice.current_original" = "当前为原声";
+"tuilivekit.voiceroom.voice.previewing" = "试听中";
+"tuilivekit.voiceroom.voice.apply_failed" = "AI 变声开启失败，请稍后再试";
+"tuilivekit.voiceroom.voice.trial" = "试用";
+"tuilivekit.voiceroom.voice.original" = "原声";
+"tuilivekit.voiceroom.voice.cat_sweet" = "甜妹";
+"tuilivekit.voiceroom.voice.cat_mature" = "御姐";
+"tuilivekit.voiceroom.voice.cat_male" = "男神";
+"tuilivekit.voiceroom.voice.cat_kid" = "萌娃";
+"tuilivekit.voiceroom.voice.cat_youth" = "少年";
+"tuilivekit.voiceroom.voice.cat_funny" = "搞怪";
+
 /* VoiceRoom Seat Layout */
 "tuilivekit.voiceroom.layout.title" = "布局";
 "tuilivekit.voiceroom.layout.confirm" = "确认";
@@ -442,6 +476,7 @@
 
 /* VoiceRoom Audio Effects */
 "tuilivekit.voiceroom.audio.title" = "音效设置";
+"tuilivekit.voiceroom.audio.join_seat_first" = "上麦后可调整音效";
 "tuilivekit.voiceroom.audio.voice_volume" = "人声音量";
 "tuilivekit.voiceroom.audio.voice_custom" = "自定义";
 "tuilivekit.voiceroom.audio.pitch" = "音调";
@@ -556,8 +591,13 @@
 "tuilivekit.voiceroom.seat.empty_seat" = "空位";
 "tuilivekit.voiceroom.seat.locked_seat" = "已锁定";
 "tuilivekit.voiceroom.seat.seat_meta" = "%ld 号麦位 · %@";
+"tuilivekit.voiceroom.seat.move_title" = "移动到本麦位（%ld）";
+"tuilivekit.voiceroom.seat.move" = "移动";
+"tuilivekit.voiceroom.seat.move_source" = "%ld 号麦位";
+"tuilivekit.voiceroom.seat.move_accessibility" = "将 %1$@ 移到 %2$ld 号麦位";
 "tuilivekit.voiceroom.comic.retracted" = "已撤回上麦申请";
-"tuilivekit.voiceroom.comic.voice_apply" = "语音连麦";
+"tuilivekit.voiceroom.comic.voice_apply" = "开始语音连麦";
+"tuilivekit.voiceroom.seat.leave" = "离开";
 "tuilivekit.voiceroom.comic.cancel_apply" = "取消申请";
 "tuilivekit.voiceroom.comic.leave_comic" = "离开连麦";
 "tuilivekit.voiceroom.comic.settings_title" = "连麦设置";
@@ -568,6 +608,9 @@
 "tuilivekit.voiceroom.comic.hang_up" = "挂断";
 "tuilivekit.voiceroom.room.comic" = "连麦";
 "tuilivekit.voiceroom.room.more" = "更多";
+"tuilivekit.voiceroom.voice_change" = "变声";
+"tuilivekit.voiceroom.more.sound_group" = "声音设置";
+"tuilivekit.voiceroom.more.interact_group" = "互动功能";
 "tuilivekit.voiceroom.room.gift" = "礼物";
 "tuilivekit.voiceroom.room.like_stat" = "本场 %@ 点赞";
 
@@ -654,3 +697,44 @@
 "tuilivekit.pusher.cohost.random_developing" = "随机连线正在开发中";
 
 "tuilivekit.player.cohost.connected" = "连线中";
+
+"tuilivekit.voiceroom.voice_changer.trial_continue_membership" = "开通会员，继续使用";
+"tuilivekit.voicelounge.card.voice_change_blocked" = "魔音卡生效中，不能中途取消；结束后可以切换自己的音色";
+"tuilivekit.voicelounge.card.reception_paused_button" = "主播暂停接收";
+"tuilivekit.voicelounge.card.reception_stopped" = "主播已停止接收魔音卡";
+"tuilivekit.voicelounge.card.room_syncing" = "房间信息同步中，请稍后再试";
+"tuilivekit.voicelounge.card.host_only" = "魔音卡只能赠送给主播";
+"tuilivekit.voicelounge.card.reception_timeout" = "未能确认魔音卡接收状态，请稍后重试";
+"tuilivekit.voicelounge.card.send_wait" = "魔音卡将在 %d 秒后全部结束，请稍后再赠送";
+"tuilivekit.voicelounge.card.enable_confirm_title" = "开启魔音卡";
+"tuilivekit.voicelounge.card.enable_confirm_message" = "收到变声礼物后，你的声音会临时变成对应音色，全场可听";
+"tuilivekit.voicelounge.card.enable_confirm_ok" = "开启";
+"tuilivekit.voicelounge.card.disable_confirm_title" = "关闭魔音卡";
+"tuilivekit.voicelounge.card.disable_confirm_message" = "关闭后，观众将无法送你变声礼物";
+"tuilivekit.voicelounge.card.disable_confirm_ok" = "关闭";
+"tuilivekit.voiceroom.voice_changer.membership_unlocked" = "已解锁全部会员声音";
+
+"tuilivekit.voicelounge.card.living" = "你现在是「%@」";
+"tuilivekit.voicelounge.card.from" = "%@ 送的魔音卡";
+"tuilivekit.voicelounge.card.next" = "下一位 %@ · %@ 送";
+"tuilivekit.voicelounge.card.hint" = "开口说话就是%@的声音 · 结束后回到原声";
+"tuilivekit.voicelounge.card.notice_start" = "送出魔音卡「%@」，主播变声 %d 秒！";
+"tuilivekit.voicelounge.card.notice_queue" = "送出魔音卡「%@」，排队第 %d 位";
+"tuilivekit.voicelounge.card.end" = "魔音卡「%@」结束，主播恢复原声";
+"tuilivekit.voicelounge.card.tab" = "魔音卡";
+"tuilivekit.voicelounge.card.hot" = "热门";
+"tuilivekit.voicelounge.card.trial" = "试听";
+"tuilivekit.voicelounge.card.trial_stop" = "停止";
+"tuilivekit.voicelounge.card.send" = "赠送";
+"tuilivekit.voicelounge.card.queue_button" = "排队";
+"tuilivekit.voicelounge.card.effect_self" = "你的声音变成「%@」";
+"tuilivekit.voicelounge.card.effect_others" = "主播的声音变成「%@」";
+"tuilivekit.voicelounge.card.effect_tip_self" = "持续 %d 秒 · 开口试试吧";
+"tuilivekit.voicelounge.card.effect_tip_others" = "持续 %d 秒 · 等主播开口";
+"tuilivekit.voicelounge.card.effect_sender" = "%@ 送出 %@";
+"tuilivekit.voicelounge.card.effect_sender_self" = "你 送出了 %@";
+"tuilivekit.voicelounge.card.queue" = "「%@」排队中";
+"tuilivekit.voicelounge.card.queue_self" = "第 %d 位 · 约 %d 秒后你会变成 TA";
+"tuilivekit.voicelounge.card.queue_others" = "第 %d 位 · 约 %d 秒后主播变成 TA";
+"tuilivekit.voicelounge.card.tag" = "魔音卡";
+"tuilivekit.voicelounge.card.tag_premium" = "魔音卡·至尊";
