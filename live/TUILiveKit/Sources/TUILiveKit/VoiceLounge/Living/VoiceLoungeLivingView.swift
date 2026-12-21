@@ -805,13 +805,14 @@ final class VoiceLoungeLivingView: UIView {
         let receiverID = giftPanel.receiverID ?? ""
         let receiverName = giftPanel.receiverName
         let combo = GiftSendComboButton()
-        combo.onSendOnce = { [weak self] in
-            guard let self else { return }
+        combo.onSendOnce = { [weak self, weak combo] in
+            guard let self, let combo, self.floatingGiftSendCombo === combo else { return }
             self.sendGift(gift, count: 1, receiverID: receiverID, receiverName: receiverName)
         }
         combo.onExpired = { [weak self, weak combo] in
             guard let self, let combo, self.floatingGiftSendCombo === combo else { return }
             self.stopFloatingGiftSendCombo()
+            self.giftPanel.dismiss()
         }
         addSubview(combo)
         combo.snp.makeConstraints { make in
