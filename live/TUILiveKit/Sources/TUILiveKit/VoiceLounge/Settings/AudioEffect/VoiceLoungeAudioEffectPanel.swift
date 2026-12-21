@@ -4,15 +4,20 @@ import UIKit
 final class VoiceLoungeAudioEffectPanel: BottomSheetView {
     var onSetCaptureVolume: ((Int) -> Void)?
 
-    private let audioEffectView = VoiceLoungeAudioEffectView()
+    private let audioEffectView: VoiceLoungeAudioEffectView
+    var canEditAudioEffects: (() -> Bool)? {
+        get { audioEffectView.canEditAudioEffects }
+        set { audioEffectView.canEditAudioEffects = newValue }
+    }
 
     override var sheetHeight: CGFloat {
         let screenHeight = window?.bounds.height ?? UIScreen.main.bounds.height
         return min(max(screenHeight * 0.62, 420), screenHeight - safeAreaInsets.top - 40)
     }
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init(showsVoiceChanger: Bool = true) {
+        audioEffectView = VoiceLoungeAudioEffectView(showsVoiceChanger: showsVoiceChanger)
+        super.init(frame: .zero)
         setupViews()
         setupConstraints()
         setupStyles()

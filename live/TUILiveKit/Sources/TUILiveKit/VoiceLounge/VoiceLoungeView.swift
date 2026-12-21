@@ -42,7 +42,7 @@ public final class VoiceLoungeView: UIView {
     private let roomSettings: VoiceLoungeSettings
     private let livingActions = VoiceLoungeLivingActions()
     private let giftRankStore = VoiceLoungeGiftRankStore()
-    private let coGuest = VoiceLoungeCoGuestStore()
+    private let coGuest: VoiceLoungeCoGuestStore
     private let seatUIStore: VoiceLoungeSeatStore
     private var seatStore: LiveSeatStore?
     private let liveClock = VoiceLoungeLiveClock()
@@ -57,8 +57,8 @@ public final class VoiceLoungeView: UIView {
     private var isReopeningMicrophone = false
     private var didReleaseSession = false
     private var hasConnected = false
-    private let lounge: VoiceLounge
-    private var isPlaying = false
+    private var lounge: VoiceLounge?
+    private static weak var currentAudience: VoiceLoungeView?
 
     private enum Stage { case prepare, living, summary }
     private var stage: Stage = .prepare { didSet { updateScreenAwake() } }
@@ -92,7 +92,9 @@ public final class VoiceLoungeView: UIView {
         liveID = id
         self.role = role
         roomSettings = VoiceLoungeSettings(role: role)
-        lounge = VoiceLounge()
+        if role == .host { lounge = VoiceLounge() } else if !id.isEmpty { Self.currentAudience?.release() }
+        let coGuest = VoiceLoungeCoGuestStore(liveID: id, role: role)
+        self.coGuest = coGuest
         let seatUIStore = VoiceLoungeSeatStore(liveID: id, role: role, coGuest: coGuest, settings: roomSettings)
         self.seatUIStore = seatUIStore
         self.livingView = VoiceLoungeLivingView(
@@ -122,9 +124,10 @@ public final class VoiceLoungeView: UIView {
         guard !isCreating, !didReleaseSession else { return }
         didReleaseSession = true
         isLiving = false
+        sessionToken += 1
         liveClock.stop()
         lifecycleCancellables.removeAll()
-        releasePlaySession(leaveWhileJoining: true)
+        releasePlaySession()
     }
 
     private var stackedViews: [UIView] {
@@ -156,13 +159,21 @@ public final class VoiceLoungeView: UIView {
     }
 
     private func setupBindings() {
-        coGuest.onToast = { LiveToast.show($0) }
-        coGuest.onMicrophoneDenied = { [weak self] in self?.showMicrophonePermissionAlert() }
+        coGuest.onMicrophoneDenied = { [weak self] in
+            guard let self else { return }
+            self.showMicrophonePermissionAlert()
+        }
         livingActions.confirm = { [weak self] title, message, confirmTitle, action in
             guard let self else { return {} }
             return self.alertView.show(
                 title: title, message: message, confirmTitle: confirmTitle, skin: self.roomSettings.skin,
                 onConfirm: action)
+        }
+        livingActions.confirmDestructive = { [weak self] title, message, confirmTitle, action in
+            guard let self else { return {} }
+            return self.alertView.show(
+                title: title, message: message, confirmTitle: confirmTitle, skin: self.roomSettings.skin,
+                destructive: true, onConfirm: action)
         }
         if isCreating { bindCreateSession() } else { bindJoinSession() }
     }
@@ -182,7 +193,14 @@ public final class VoiceLoungeView: UIView {
     }
 
     deinit {
-        if hasJoinedLive || isPusherAttached { lounge.leave() }
+        MainActor.assumeIsolated {
+            if role == .audience {
+                release()
+            } else if isPusherAttached {
+                livingView.stopVoiceChanger()
+                lounge?.leave()
+            }
+        }
         Task { @MainActor [screenAwakeOwner] in LiveScreenAwake.setEnabled(screenAwakeOwner, false) }
     }
 }
@@ -236,6 +254,7 @@ private extension VoiceLoungeView {
     }
 
     func activateInteractions(hostUserID: String) {
+        guard let lounge else { return }
         giftRankStore.activate(liveID: liveID, role: role, hostUserID: hostUserID, lounge: lounge)
         livingView.activateInteractions(hostUserID: hostUserID, lounge: lounge)
     }
@@ -329,7 +348,7 @@ private extension VoiceLoungeView {
     }
 
     func confirmEndLive() {
-        guard stage == .living, !didReleaseSession, !isEndingLive, isPusherAttached else { return }
+        guard stage == .living, !didReleaseSession, !isEndingLive, isPusherAttached, let lounge else { return }
         isEndingLive = true
         lounge.end(liveID: liveID)
     }
@@ -337,10 +356,12 @@ private extension VoiceLoungeView {
     func enterSummary(_ summary: LoungeEvent.LoungeSummary? = nil) {
         guard stage == .living, !didReleaseSession else { return }
         stage = .summary
+        coGuest.deactivate(roomEnded: true)
         pushSessionID = nil
         sessionCancellables.removeAll()
         summaryView.bind(VoiceLoungeSummaryData(startTime: liveClock.startDate, endSummary: summary))
         liveClock.stop()
+        livingView.stopVoiceChanger()
         BottomSheetView.dismissAll()
         alertView.dismiss()
         endEditing(true)
@@ -356,6 +377,7 @@ private extension VoiceLoungeView {
     }
 
     func startPush(with liveName: String) {
+        guard let lounge else { return }
         pushSessionID = UUID()
         didCloseOccupiedMicrophone = false
         isReopeningMicrophone = false
@@ -429,12 +451,12 @@ private extension VoiceLoungeView {
         config.metaData.merge(roomSettings.config.metaData) { _, current in current }
         config.metaData.merge(giftRankStore.publishedMetaData()) { _, rank in rank }
         loungeConfig = config
-        lounge.setMetaData(config.metaData)
+        lounge?.setMetaData(config.metaData)
     }
 
     func subscribeLounge() {
         sessionCancellables.removeAll()
-        guard let sessionID = pushSessionID else { return }
+        guard let sessionID = pushSessionID, let lounge else { return }
 
         lounge.state.subscribe().receive(on: DispatchQueue.main).sink { [weak self] state in
             guard let self, !self.didReleaseSession, self.pushSessionID == sessionID, self.stage == .living,
@@ -468,12 +490,12 @@ private extension VoiceLoungeView {
     }
 
     func applyLoungeState(_ state: LoungeState) {
-        if state.connectState == .CONNECTED, !hasConfiguredSeatMode, let seatStore {
+        if state.connectState == .CONNECTED, !isEndingLive, !hasConfiguredSeatMode, let seatStore {
             hasConnected = true
             hasConfiguredSeatMode = true
             applyHifiAudioConfig()
             livingView.reapplySavedAudioEffects()
-            coGuest.activate(liveID: liveID, role: role)
+            coGuest.activate()
             seatUIStore.enableStaleCleanup()
             activateInteractions(hostUserID: selfUserID)
             let sessionID = pushSessionID
@@ -492,6 +514,12 @@ private extension VoiceLoungeView {
         case let .loungeError(code, message):
             guard code != .OK else { return }
             LiveKitLog.error("[VoiceLounge] lounge failed liveID=\(liveID) code=\(code.rawValue) message=\(message)")
+            if isEndingLive, code == .ERROR_END_FAILED || code == .ERROR_INVALID_STATE {
+                isEndingLive = false
+                if let state = lounge?.state.value, state.connectState == .CONNECTED {
+                    if hasConfiguredSeatMode { coGuest.refreshHostSession() } else { applyLoungeState(state) }
+                }
+            }
             if code == .ERROR_CREATE_FAILED, !hasConnected, !isEndingLive { returnToPrepareAfterStartFailure() }
             let key: String
             switch code {
@@ -534,7 +562,7 @@ private extension VoiceLoungeView {
         if hasRequestedPreviewMicrophone || isPusherAttached { DeviceStore.shared.closeLocalMicrophone() }
         guard isPusherAttached else { return }
         isPusherAttached = false
-        if hadSession, stage == .living, !isEndingLive { lounge.end(liveID: liveID) }
+        if hadSession, stage == .living, !isEndingLive { lounge?.end(liveID: liveID) }
     }
 
     func resetAudioEffects() {
@@ -644,7 +672,7 @@ private extension VoiceLoungeView {
         if stage == .living, !didReleaseSession, var config = loungeConfig {
             config.notice = trimmed
             loungeConfig = config
-            lounge.updateLoungeInfo(config: config, modifyFlag: .notice)
+            lounge?.updateLoungeInfo(config: config, modifyFlag: .notice)
         }
         let text: String = trimmed.isEmpty ? .topicCleared : .topicChanged(trimmed)
         BarrageStore.create(liveID: liveID).sendTextMessage(text: text, extensionInfo: nil) { [liveID] result in
@@ -660,7 +688,7 @@ private extension VoiceLoungeView {
         livingView.onClose = { [weak self] in self?.leaveRoom() }
         audienceEndView.onBack = { [weak self] in self?.onClose?() }
         coGuest.onMicOpenRequested = { [weak self] in
-            guard let self, self.coGuest.guestStatus == .onSeat else { return }
+            guard let self, self.coGuest.isOnSeat else { return }
             let selfID = self.selfUserID
             let seatList = self.seatStore?.state.value.seatList ?? []
             let info = seatList.first { $0.userInfo.userID == selfID }?.userInfo
@@ -686,39 +714,40 @@ private extension VoiceLoungeView {
     }
 
     func leaveRoom() {
-        isLiving = false
-        liveClock.stop()
-        releasePlaySession()
+        release()
         onClose?()
     }
 
     func startPlay() {
         sessionToken += 1
-        isPlaying = true
+        let lounge = VoiceLounge()
+        self.lounge = lounge
+        Self.currentAudience = self
         lounge.join(liveID: liveID)
         seatStore = LiveSeatStore.create(liveID: liveID)
         seatUIStore.activate()
     }
 
     func onAudienceJoined() {
-        guard !hasJoinedLive else { return }
+        guard isLiving, !hasJoinedLive, let lounge else { return }
         hasJoinedLive = true
         let info = lounge.state.value.currentLounge
         applyHifiAudioConfig()
         activateInteractions(
             hostUserID: info.ownerInfo.userID.isEmpty ? roomSettings.hostUserID : info.ownerInfo.userID)
-        coGuest.activate(liveID: liveID, role: role)
+        coGuest.activate()
         seatUIStore.activateAudienceList()
         applyLoungeInfo(info)
         livingView.isHidden = false
-        livingView.showOpeningTopic()
     }
 
     func subscribeRoom() {
         sessionCancellables.removeAll()
+        guard let lounge else { return }
+        let token = sessionToken
 
         lounge.state.subscribe().receive(on: DispatchQueue.main).sink { [weak self] state in
-            guard let self else { return }
+            guard let self, self.sessionToken == token else { return }
             let info = state.currentLounge
             if !info.liveID.isEmpty, info.liveID == self.liveID { self.applyLoungeInfo(info) }
             if !self.isCreating, state.connectState == .CONNECTED { self.onAudienceJoined() }
@@ -727,7 +756,7 @@ private extension VoiceLoungeView {
         seatStore?.liveSeatEventPublisher.receive(on: DispatchQueue.main).sink { [weak self] event in
             switch event {
             case .onLocalMicrophoneClosedByAdmin:
-                guard let self, self.coGuest.guestStatus == .onSeat else { return }
+                guard let self, self.coGuest.isOnSeat else { return }
                 let selfID = self.selfUserID
                 let seatList = self.seatStore?.state.value.seatList ?? []
                 let info = seatList.first { $0.userInfo.userID == selfID }?.userInfo
@@ -735,7 +764,7 @@ private extension VoiceLoungeView {
                 LiveKitLog.info("[VoiceLounge] mic closed by admin, mute local microphone")
                 self.seatStore?.muteMicrophone()
             case .onLocalMicrophoneOpenedByAdmin:
-                guard let self, self.coGuest.guestStatus == .onSeat else { return }
+                guard let self, self.coGuest.isOnSeat else { return }
                 LiveKitLog.info("[VoiceLounge] mic opened by admin, unmute self microphone")
                 self.seatUIStore.unmuteSelfMicrophone()
             default: break
@@ -743,7 +772,7 @@ private extension VoiceLoungeView {
         }.store(in: &sessionCancellables)
 
         lounge.loungeEvent.receive(on: DispatchQueue.main).sink { [weak self] event in
-            guard let self else { return }
+            guard let self, self.sessionToken == token else { return }
             switch event {
             case let .loungeError(code, message):
                 guard code != .OK else { return }
@@ -776,7 +805,7 @@ private extension VoiceLoungeView {
         liveClock.stop()
         BottomSheetView.dismissAll()
         endEditing(true)
-        releasePlaySession()
+        releasePlaySession(roomEnded: true)
         livingView.isHidden = true
         audienceEndView.show(lounge: endPageLoungeInfo(), reason: reason)
     }
@@ -854,20 +883,19 @@ private extension VoiceLoungeView {
         roomSettings.config = config
     }
 
-    func releasePlaySession(leaveWhileJoining: Bool = false) {
-        guard isPlaying || hasJoinedLive else { return }
-        let shouldLeave = hasJoinedLive || (leaveWhileJoining && isPlaying)
+    func releasePlaySession(roomEnded: Bool = false) {
+        guard let lounge else { return }
+        self.lounge = nil
         sessionToken += 1
-        coGuest.deactivate()
+        sessionCancellables.removeAll()
+        hasJoinedLive = false
+        coGuest.deactivate(roomEnded: roomEnded)
         deactivateInteractions()
         resetAudioEffects()
-        sessionCancellables.removeAll()
-        isPlaying = false
-        hasJoinedLive = false
-        if shouldLeave { lounge.leave() }
         livingView.setHifiEnabled(false)
         seatStore = nil
         seatUIStore.deactivate()
+        if !roomEnded { lounge.leave() }
     }
 }
 
@@ -880,10 +908,11 @@ private extension VoiceLoungeView {
         + "{\"key\":\"Liteav.Audio.common.ai.ec.model.type\",\"default\":\"0\",\"value\":\"6\"}" + "]}}"
 
     func applyHifiAudioConfig() {
-        let cloud = TRTCCloud.sharedInstance()
-        cloud.callExperimentalAPI(Self.hifiAudioQualityJSON)
-        cloud.callExperimentalAPI(Self.hifiPrivateConfigJSON)
-        livingView.setHifiEnabled(true)
+        // AIVC 新模型不再需要这些参数下发（见「使用最新的AIVC模型」）；主干的 HiFi 标识同步不点亮。
+        // let cloud = TRTCCloud.sharedInstance()
+        // cloud.callExperimentalAPI(Self.hifiAudioQualityJSON)
+        // cloud.callExperimentalAPI(Self.hifiPrivateConfigJSON)
+        // livingView.setHifiEnabled(true)
     }
 }
 

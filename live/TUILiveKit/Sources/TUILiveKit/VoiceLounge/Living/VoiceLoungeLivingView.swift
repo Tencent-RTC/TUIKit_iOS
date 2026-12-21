@@ -24,6 +24,7 @@ final class VoiceLoungeLivingView: UIView {
     let role: VoiceLoungeRole
     private let liveID: String
     private let seatStore: VoiceLoungeSeatStore
+    private let livingActions: VoiceLoungeLivingActions
 
     private let backgroundView = VoiceLoungeBackgroundView()
     private let backgroundDimView = UIView()
@@ -32,10 +33,15 @@ final class VoiceLoungeLivingView: UIView {
     private let messageListView = BarrageStreamView()
     private let bottomBar: VoiceLoungeBottomBar
 
-    private let requestingView: VoiceLoungeCoGuestBannerView
     private let invitationView: VoiceLoungeCoGuestBannerView
-    private let leavingView: VoiceLoungeCoGuestBannerView
-    private let noticeStore = VoiceLoungeNoticeStore()
+    private let applicationPanel = VoiceLoungeApplicationPanel()
+    private lazy var selfSeatPanel = VoiceLoungeSelfSeatPanel(store: seatStore)
+    private lazy var audienceMorePanel = VoiceLoungeLivingMorePanel(
+        settings: seatStore.settings, livingActions: livingActions, role: .audience)
+    private var audiencePanels: [BottomSheetView] {
+        role == .audience ? [applicationPanel, selfSeatPanel, audienceMorePanel] : []
+    }
+    private let voiceLoungeBarrage = VoiceLoungeBarrage()
     private let audienceWelcomeView = AudienceWelcomeView()
     private var audienceWelcomeBottomConstraint: Constraint?
     private var audienceEventCancellables = Set<AnyCancellable>()
@@ -53,11 +59,27 @@ final class VoiceLoungeLivingView: UIView {
 
     private let commentComposer = BarrageInputView()
     private var giftPlayView: GiftDisplayView?
+    private lazy var giftSettingsPanel = VoiceLoungeGiftSettingsPanel(role: role)
+    private var isFullscreenGiftAnimationEnabled = true
     private let commentStore = BarrageUIStore()
     private let likeStore = LiveUIStore()
     private let giftBarrageStore = GiftBarrageStore()
 
-    private let audioEffectPanel = VoiceLoungeAudioEffectPanel()
+    private let audioEffectPanel = VoiceLoungeAudioEffectPanel(showsVoiceChanger: false)
+    private let voiceChangerPanel = VoiceLoungeVoiceChangerPanel()
+    private var didOpenVoiceChanger = false
+    private var voiceUnsupportedAlert: VoiceLoungeAlertView?
+    private let cardOverlay = VoiceLoungeCardOverlay()
+    private let cardEffectView = VoiceLoungeCardEffectView()
+    private let cardStore = VoiceLoungeCardStore()
+    private let giftCardPage = VoiceLoungeGiftCardPage()
+    private var cardCancellables = Set<AnyCancellable>()
+    private var cardSession: VoiceLounge?
+    private var cardSessionGeneration = 0
+    /// 主播端当前已应用的卡角色，避免同角色累加时重复切换变声。
+    private var cardRoleIndex: Int?
+    /// 魔音卡浮窗默认贴底栏；第一排麦位有位置时改为停在麦位下方、「邀请」行之上。
+    private var cardOverlayBottomConstraint: Constraint?
     private var captureVolume = 100
     private var audioEffectCancellables = Set<AnyCancellable>()
     private let musicView: VoiceLoungeMusicView
@@ -75,13 +97,12 @@ final class VoiceLoungeLivingView: UIView {
         self.role = role
         self.liveID = liveID
         self.seatStore = seatStore
+        self.livingActions = livingActions
         self.headerView = VoiceLoungeTopBar(
             role: role, liveID: liveID, settings: seatStore.settings, giftRankStore: giftRankStore, clock: clock)
         self.bottomBar = VoiceLoungeBottomBar(liveID: liveID, seatStore: seatStore, livingActions: livingActions)
         self.seatStage = VoiceLoungeSeatAreaView(store: seatStore, livingActions: livingActions)
-        self.requestingView = VoiceLoungeCoGuestBannerView(kind: .requesting, store: seatStore)
-        self.invitationView = VoiceLoungeCoGuestBannerView(kind: .invitation, store: seatStore)
-        self.leavingView = VoiceLoungeCoGuestBannerView(kind: .leaving, store: seatStore)
+        self.invitationView = VoiceLoungeCoGuestBannerView(store: seatStore)
         self.musicView = VoiceLoungeMusicView(liveID: liveID)
         self.likeButton = VoiceLoungeLikeButton(isInteractive: role == .audience)
         super.init(frame: .zero)
@@ -101,32 +122,37 @@ final class VoiceLoungeLivingView: UIView {
         headerView.activate()
         activateLikes()
         installGiftPlayView(liveID: liveID, hostUserID: hostUserID)
+        // 礼物弹幕按首次收到排序，避免 2 秒连击合并后排到随后送出的魔音卡提示之后。
+        commentStore.ordersByArrival = true
         giftBarrageStore.onGiftBarrageSettled = { [weak self] gift in self?.commentStore.appendGiftBarrage(gift) }
         giftBarrageStore.hostUserID = hostUserID
+        // 魔音卡有自己的送出特效、通知弹幕和主播浮窗，不再进普通礼物弹幕。
+        giftBarrageStore.giftNameFilter = { !AIVoice.isCardGift($0) }
         giftBarrageStore.activate(liveID: liveID)
-        noticeStore.activate(liveID: liveID, role: role, topic: settings.topic, lounge: lounge)
+        voiceLoungeBarrage.activate(liveID: liveID, voiceLounge: lounge, fallbackTopic: settings.topic)
         activateAudienceWelcome()
         activateAudioEffects()
         activateMessageBan()
         if role == .host { activateMusic() }
+        activateCards(hostUserID: hostUserID, lounge: lounge)
     }
 
     func updateHostUserID(_ hostUserID: String) {
         giftPlayView?.hostUserID = hostUserID
         commentStore.activate(liveID: liveID, hostUserID: hostUserID)
         giftBarrageStore.hostUserID = hostUserID
+        cardStore.updateHostUserID(hostUserID)
     }
-
-    func showOpeningTopic() { noticeStore.showOpeningTopic() }
 
     func setHifiEnabled(_ enabled: Bool) { headerView.setHifiEnabled(enabled) }
 
     func setCaptureVolume(_ volume: Int) { applyCaptureVolume(volume) }
 
     func deactivateInteractions() {
+        stopFloatingGiftSendCombo()
         giftBarrageStore.onGiftBarrageSettled = nil
         giftBarrageStore.deactivate()
-        noticeStore.deactivate()
+        voiceLoungeBarrage.deactivate()
         audienceEventCancellables.removeAll()
         messageBanCancellables.removeAll()
         bottomBar.setCommentBanned(false)
@@ -141,12 +167,29 @@ final class VoiceLoungeLivingView: UIView {
         giftPlayView?.setActive(false)
         giftPlayView?.removeFromSuperview()
         giftPlayView = nil
+        isFullscreenGiftAnimationEnabled = true
+        giftSettingsPanel.dismiss()
+        audiencePanels.forEach { $0.dismiss() }
         commentComposer.reset()
         giftPanel.dismiss()
         audioEffectCancellables.removeAll()
         audioEffectPanel.dismiss()
+        stopVoiceChanger()
+        VoiceChangerPreviewClip.shared.stop()
+        VoiceChangerPreviewClip.shared.finishCaptureProtection()
         VoiceLoungeVoiceTuner.shared.reset()
         deactivateMusic()
+    }
+
+    func stopVoiceChanger() {
+        hidesUnsupportedVoiceNotice = false
+        voiceChangerPanel.dismiss()
+        voiceUnsupportedAlert?.removeFromSuperview()
+        voiceUnsupportedAlert = nil
+        let wasActive = didOpenVoiceChanger || cardSession != nil
+        didOpenVoiceChanger = false
+        deactivateCards()
+        if wasActive { VoiceChangerStore.shared.endVoiceSession() }
     }
 
     private func setupViews() {
@@ -158,14 +201,17 @@ final class VoiceLoungeLivingView: UIView {
         addSubview(audienceWelcomeView)
         addSubview(bottomBar)
         addSubview(likeButton)
-        addSubview(requestingView)
         addSubview(invitationView)
-        addSubview(leavingView)
         addSubview(likeAnimationView)
         addSubview(giftPanel)
         addSubview(commentComposer)
         addSubview(audioEffectPanel)
+        addSubview(giftSettingsPanel)
+        addSubview(voiceChangerPanel)
+        addSubview(cardOverlay)
+        addSubview(cardEffectView)
         addSubview(musicView)
+        audiencePanels.forEach(addSubview)
     }
 
     private func setupConstraints() {
@@ -175,7 +221,10 @@ final class VoiceLoungeLivingView: UIView {
         giftPanel.snp.makeConstraints { $0.edges.equalToSuperview() }
         commentComposer.snp.makeConstraints { $0.edges.equalToSuperview() }
         audioEffectPanel.snp.makeConstraints { $0.edges.equalToSuperview() }
+        giftSettingsPanel.snp.makeConstraints { $0.edges.equalToSuperview() }
+        voiceChangerPanel.snp.makeConstraints { $0.edges.equalToSuperview() }
         musicView.snp.makeConstraints { $0.edges.equalToSuperview() }
+        audiencePanels.forEach { panel in panel.snp.makeConstraints { $0.edges.equalToSuperview() } }
 
         headerView.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview()
@@ -196,15 +245,9 @@ final class VoiceLoungeLivingView: UIView {
             make.bottom.equalTo(bottomBar.snp.top).offset(-Self.likeMargin)
             make.width.equalTo(VoiceLoungeLikeButton.size)
         }
-        requestingView.snp.makeConstraints { make in
+        invitationView.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview().inset(14)
             make.bottom.equalTo(bottomBar.snp.top).offset(-10)
-        }
-        [invitationView, leavingView].forEach { banner in
-            banner.snp.makeConstraints { make in
-                make.leading.trailing.equalToSuperview().inset(14)
-                make.bottom.equalTo(bottomBar.snp.top).offset(-10)
-            }
         }
         messageListView.snp.makeConstraints { make in
             make.leading.equalToSuperview().inset(14)
@@ -217,14 +260,38 @@ final class VoiceLoungeLivingView: UIView {
             make.height.equalTo(28)
             audienceWelcomeBottomConstraint = make.bottom.equalTo(bottomBar.snp.top).offset(-18).constraint
         }
+        cardOverlay.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview().inset(12)
+            cardOverlayBottomConstraint = make.bottom.equalTo(bottomBar.snp.top).offset(-10).constraint
+        }
+        cardEffectView.snp.makeConstraints { $0.edges.equalToSuperview() }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         updateGiftNoticeLayout()
+        updateCardOverlayLayout()
+        cardOverlay.clampDrag()
         guard seatStage.frame.height > 0, bottomBar.frame.height > 0 else { return }
         let likeHomeTop = bottomBar.frame.minY - Self.likeMargin - VoiceLoungeLikeButton.size
         seatStage.updateColumnLimit(maxHeight: likeHomeTop - 12 - seatStage.frame.minY)
+    }
+
+    /// 魔音卡浮窗停在第一排麦位下方，避免压住麦位或邀请行；单列布局没有横向第二排，保持贴底栏。
+    private func updateCardOverlayLayout() {
+        guard let rowBottom = seatStage.firstSeatRowBottom, let constraint = cardOverlayBottomConstraint else { return }
+        let wantedBottom = seatStage.frame.minY + rowBottom + 12 + cardOverlay.bounds.height
+        let offset = min(bottomBar.frame.minY - 10, wantedBottom) - bottomBar.frame.minY
+        guard abs((constraint.layoutConstraints.first?.constant ?? 0) - offset) > 0.5 else { return }
+        constraint.update(offset: offset)
+    }
+
+    /// 魔音卡浮窗可拖的纵向位移范围：上不越过头部，下不压住底栏。
+    private func cardOverlayDragRange() -> ClosedRange<CGFloat> {
+        let home = cardOverlay.frame.offsetBy(dx: 0, dy: -cardOverlay.transform.ty)
+        let upper = headerView.frame.maxY + 8 - home.minY
+        let lower = bottomBar.frame.minY - 10 - home.maxY
+        return min(upper, 0)...max(lower, 0)
     }
 
     private func updateGiftNoticeLayout() {
@@ -250,10 +317,25 @@ final class VoiceLoungeLivingView: UIView {
     }
 
     private func setupBindings() {
-        giftPanel.onSendGift = { [weak self] gift, count in self?.sendGift(gift, count: count) }
+        giftPanel.onSendGift = { [weak self] gift, count in
+            guard let self else { return }
+            self.sendGift(
+                gift, count: count, receiverID: self.giftPanel.receiverID ?? "",
+                receiverName: self.giftPanel.receiverName)
+        }
+        giftPanel.extraPage = giftCardPage
+        giftCardPage.canSend = { [weak self] in
+            guard let self else { return false }
+            return self.canSendCard()
+        }
+        giftPanel.selectedTabColor = skin.textStrong
         giftPanel.onAdvancedComboStart = { [weak self] gift in self?.beginFloatingGiftSendCombo(with: gift) }
         commentComposer.onSend = { [weak self] text in self?.commentStore.sendComment(text) }
-        audioEffectPanel.onSetCaptureVolume = { [weak self] volume in self?.applyCaptureVolume(volume) }
+        audioEffectPanel.canEditAudioEffects = { [weak self] in self?.canEditAudioEffects == true }
+        audioEffectPanel.onSetCaptureVolume = { [weak self] volume in
+            guard let self, self.canEditAudioEffects else { return }
+            self.applyCaptureVolume(volume)
+        }
 
         headerView.onClose = { [weak self] in self?.onClose?() }
         bottomBar.onComment = { [weak self] in self?.presentCommentComposer() }
@@ -261,12 +343,33 @@ final class VoiceLoungeLivingView: UIView {
         if role == .audience {
             likeButton.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(handleLikePan(_:))))
         }
+        cardOverlay.dragRange = { [weak self] in self?.cardOverlayDragRange() ?? 0...0 }
+        bottomBar.onGiftSettings = { [weak self] in
+            guard let self else { return }
+            self.presentGiftSettings()
+        }
+        if role == .host {
+            giftSettingsPanel.onToggleCardEffects = { [weak self] in
+                guard let self else { return }
+                self.toggleCardEffects()
+            }
+        }
+        giftSettingsPanel.onFullscreenEffectsChanged = { [weak self] enabled in
+            self?.setFullscreenGiftAnimationEnabled(enabled)
+        }
         bottomBar.onGift = { [weak self] in self?.presentGiftPanel() }
         seatStage.onSendGift = { [weak self] userID, name in
             self?.presentGiftPanel(receiver: (userID: userID, name: name))
         }
         bottomBar.onAudioEffects = { [weak self] in self?.presentAudioEffects() }
         bottomBar.onBackgroundMusic = { [weak self] in self?.presentBackgroundMusic() }
+        bottomBar.onVoiceChanger = { [weak self] in self?.presentVoiceChanger() }
+        bottomBar.onAudienceLeftSeat = { [weak self] in
+            guard let self else { return }
+            self.voiceChangerPanel.dismiss()
+            self.voiceUnsupportedAlert?.dismiss()
+            self.audioEffectPanel.dismiss()
+        }
         messageListView.onVisibleContentHeightChanged = { [weak self] height in
             guard let self else { return }
             self.audienceWelcomeBottomConstraint?.update(offset: -(height + 18))
@@ -281,16 +384,84 @@ final class VoiceLoungeLivingView: UIView {
         commentStore.onSendError = { message in LiveToast.show(message) }
 
         seatStore.settings.changes.sink { [weak self] in self?.applySettings() }.store(in: &cancellables)
+        if role == .audience { bindAudienceControls() }
+    }
+
+    private func bindAudienceControls() {
+        let showApplication: (Int) -> Void = { [weak self] seatIndex in
+            guard let self else { return }
+            self.showApplicationPanel(seatIndex: seatIndex)
+        }
+        seatStage.onApplication = showApplication
+        bottomBar.onApplication = showApplication
+        seatStage.onSelfSeat = { [weak self] in
+            guard let self else { return }
+            self.showSelfSeatPanel()
+        }
+        applicationPanel.onConfirm = { [weak self] seatIndex in
+            guard let self else { return }
+            self.seatStore.coGuest.applyForSeat(seatIndex: seatIndex) { [weak self] in
+                guard let self else { return false }
+                return self.seatStore.validateApplicationTarget(seatIndex)
+            }
+        }
+        applicationPanel.onCancelApplication = { [weak self] in
+            guard let self, self.window != nil else { return }
+            self.seatStore.coGuest.cancelApplication()
+        }
+        bottomBar.onAudienceMore = { [weak self] in self?.audienceMorePanel.show() }
+        audienceMorePanel.onAudioEffects = { [weak self] in self?.presentAudioEffects() }
+        audienceMorePanel.onGiftSettings = { [weak self] in self?.presentGiftSettings() }
+        seatStore.coGuest.changes.sink { [weak self] in
+            guard let self else { return }
+            let coGuest = self.seatStore.coGuest
+            if coGuest.isOnSeat
+                || (self.applicationPanel.isShowingCancellation && coGuest.audienceSentApplicationSeatIndex == nil)
+            {
+                self.applicationPanel.dismiss()
+            }
+        }.store(in: &cancellables)
+        seatStore.coGuest.invitationEvents.sink { [weak self] event in
+            guard let self, case .received = event else { return }
+            self.applicationPanel.dismiss()
+            self.insertSubview(self.invitationView, aboveSubview: self.likeButton)
+        }.store(in: &cancellables)
+    }
+
+    private func showApplicationPanel(seatIndex: Int) {
+        let coGuest = seatStore.coGuest
+        guard window != nil else { return }
+        if coGuest.isOnSeat {
+            if seatIndex == -1 { showSelfSeatPanel() }
+            return
+        }
+        guard !coGuest.showHostInvitationIfPending() else { return }
+        let isCancellation = coGuest.audienceSentApplicationSeatIndex != nil
+        if !isCancellation {
+            guard coGuest.canApplyForSeat, seatStore.validateApplicationTarget(seatIndex) else { return }
+        }
+        let avatarURL = LoginStore.shared.state.value.loginUserInfo?.avatarURL ?? ""
+        applicationPanel.show(
+            seatIndex: isCancellation ? nil : seatIndex, hostAvatarURL: settings.hostAvatarURL,
+            selfAvatarURL: avatarURL, skin: skin)
+    }
+
+    private func showSelfSeatPanel() {
+        guard window != nil else { return }
+        selfSeatPanel.show()
     }
 
     private var settings: VoiceLoungeSettings { seatStore.settings }
 
     private func applySettings() {
         skin = settings.skin
+        giftCardPage.skin = skin
+        giftPanel.selectedTabColor = skin.textStrong
         musicView.applySkin(skin)
         audioEffectPanel.applySkin(skin)
+        voiceChangerPanel.applySkin(skin)
+        giftSettingsPanel.applySkin(skin)
         backgroundView.show(settings.background)
-        noticeStore.updateTopic(settings.topic)
         if !liveID.isEmpty, commentStore.state.liveID == liveID { renderBarrage(commentStore.state.comments) }
     }
 
@@ -351,9 +522,11 @@ final class VoiceLoungeLivingView: UIView {
     }
 
     private func presentGiftPanel(receiver: (userID: String, name: String)? = nil) {
-        guard !liveID.isEmpty else { return }
+        guard giftPlayView != nil else { return }
+        stopFloatingGiftSendCombo()
         commentComposer.dismiss()
-        giftPanel.setReceiver(userID: receiver?.userID, name: receiver?.name)
+        renderCardState()
+        giftPanel.setReceiver(userID: receiver?.userID, name: receiver?.name, hostUserID: giftBarrageStore.hostUserID)
         giftPanel.present(liveID: liveID)
     }
 
@@ -425,11 +598,244 @@ final class VoiceLoungeLivingView: UIView {
         }
     }
 
-    private func presentAudioEffects() { audioEffectPanel.show(captureVolume: captureVolume) }
+    // MARK: - 魔音卡
+
+    /// 主播与观众各自按收礼回声排队，送出特效与弹幕在各端本地呈现；
+    /// 只有主播端真正切换 AI 变声（头像随之同步给全房间），卡全部结束时静默还原原声。
+    private func activateCards(hostUserID: String, lounge: VoiceLounge) {
+        deactivateCards()
+        cardStore.onCardEvent = { [weak self] event in self?.handleCardEvent(event) }
+        cardStore.onAllCardsEnded = { [weak self] last in
+            guard let self else { return }
+            if self.role == .host, self.cardRoleIndex != nil { VoiceChangerStore.shared.restoreCard() }
+            self.cardRoleIndex = nil
+            self.cardOverlay.reset()
+            guard AIVoice.catalog.indices.contains(last.roleIndex) else { return }
+            self.voiceLoungeBarrage.showLocalBarrageTip(
+                Self.cardSender(of: last),
+                text: LiveKitResources.localizedFormat(
+                    "tuilivekit.voicelounge.card.end", AIVoice.catalog[last.roleIndex].name))
+        }
+        let sessionGeneration = cardSessionGeneration
+        cardStore.changes.receive(on: DispatchQueue.main).sink { [weak self] in
+            guard let self, self.cardSessionGeneration == sessionGeneration else { return }
+            self.renderCardState()
+            self.renderCards()
+        }.store(in: &cardCancellables)
+        cardSession = lounge
+        cardStore.activate(liveID: liveID, hostUserID: hostUserID, lounge: lounge, isHost: role == .host)
+        renderCardState()
+    }
+
+    private func canSendCard() -> Bool {
+        guard let cardSession else { return false }
+        let room = cardSession.state.value.currentLounge
+        guard room.liveID.isEmpty || room.liveID == liveID else { return false }
+        if room.liveID == liveID, let receiverID = giftPanel.receiverID, !receiverID.isEmpty {
+            let ownerID = room.ownerInfo.userID
+            if receiverID != ownerID {
+                let message = LiveKitResources.localizedString(
+                    ownerID.isEmpty
+                        ? "tuilivekit.voicelounge.card.room_syncing" : "tuilivekit.voicelounge.card.host_only")
+                LiveToast.show(message, in: window?.windowScene)
+                return false
+            }
+        }
+        let message: String
+        switch cardStore.sendBlock() {
+        case .paused: message = LiveKitResources.localizedString("tuilivekit.voicelounge.card.reception_paused_button")
+        case .syncing: message = LiveKitResources.localizedString("tuilivekit.voicelounge.card.room_syncing")
+        case .waiting(let seconds):
+            message = LiveKitResources.localizedFormat("tuilivekit.voicelounge.card.send_wait", seconds)
+        case nil: return true
+        }
+        LiveToast.show(message, in: window?.windowScene)
+        return false
+    }
+
+    private func toggleCardEffects() {
+        guard role == .host, cardSession?.state.value.currentLounge.liveID == liveID else { return }
+        guard !cardStore.isUpdatingCardEffects else { return }
+        let sessionGeneration = cardSessionGeneration
+        let wasDisabled = cardStore.areCardEffectsDisabled
+        let targetDisabled = !wasDisabled
+        let titleKey: String
+        let messageKey: String
+        let confirmKey: String
+        if wasDisabled {
+            titleKey = "tuilivekit.voicelounge.card.enable_confirm_title"
+            messageKey = "tuilivekit.voicelounge.card.enable_confirm_message"
+            confirmKey = "tuilivekit.voicelounge.card.enable_confirm_ok"
+        } else {
+            titleKey = "tuilivekit.voicelounge.card.disable_confirm_title"
+            messageKey = "tuilivekit.voicelounge.card.disable_confirm_message"
+            confirmKey = "tuilivekit.voicelounge.card.disable_confirm_ok"
+        }
+        let action: () -> Void = { [weak self] in
+            guard let self else { return }
+            guard self.role == .host, self.cardSessionGeneration == sessionGeneration,
+                self.cardSession?.state.value.currentLounge.liveID == self.liveID
+            else { return }
+            guard !self.cardStore.isUpdatingCardEffects, self.cardStore.areCardEffectsDisabled == wasDisabled else {
+                return
+            }
+            self.giftSettingsPanel.dismiss()
+            self.cardStore.setCardEffectsDisabled(
+                targetDisabled,
+                onPaused: { [weak self] in
+                    guard let self, self.cardSessionGeneration == sessionGeneration else { return }
+                    self.commentStore.sendComment(
+                        LiveKitResources.localizedString("tuilivekit.voicelounge.card.reception_stopped"))
+                },
+                onTimeout: { [weak self] in
+                    guard let self, self.cardSessionGeneration == sessionGeneration else { return }
+                    LiveToast.show(
+                        LiveKitResources.localizedString("tuilivekit.pusher.error.operation_failed"),
+                        in: self.window?.windowScene)
+                })
+            self.renderCardState()
+        }
+        let title = LiveKitResources.localizedString(titleKey)
+        let message = LiveKitResources.localizedString(messageKey)
+        let confirmTitle = LiveKitResources.localizedString(confirmKey)
+        let showConfirm =
+            wasDisabled ? livingActions.confirm : (livingActions.confirmDestructive ?? livingActions.confirm)
+        _ = showConfirm(title, message, confirmTitle, action)
+    }
+
+    private func renderCardState() {
+        let disabled = cardStore.areCardEffectsDisabled
+        if disabled, !cardEffectView.isHidden { cardEffectView.hide() }
+        if role == .host {
+            giftSettingsPanel.setCardEffects(disabled: disabled, updating: cardStore.isUpdatingCardEffects)
+        } else {
+            giftCardPage.setCardSendState(paused: disabled, hasActiveCard: cardStore.snapshot.card != nil)
+        }
+    }
+
+    private func deactivateCards() {
+        cardSessionGeneration &+= 1
+        cardSession = nil
+        cardCancellables.removeAll()
+        cardStore.onCardEvent = nil
+        cardStore.onAllCardsEnded = nil
+        cardStore.deactivate()
+        renderCardState()
+        if role == .host, cardRoleIndex != nil { VoiceChangerStore.shared.restoreCard() }
+        cardRoleIndex = nil
+        cardOverlay.reset()
+        cardEffectView.hide()
+        bottomBar.setCardCountdown(left: 0, total: 0)
+    }
+
+    private func handleCardEvent(_ event: VoiceLoungeCardStore.Event) {
+        let isHost = role == .host
+        if isHost, let current = cardStore.snapshot.card, current.roleIndex != cardRoleIndex,
+            AIVoice.catalog.indices.contains(current.roleIndex)
+        {
+            if cardRoleIndex == nil { voiceChangerPanel.dismiss() }
+            cardRoleIndex = current.roleIndex
+            VoiceChangerStore.shared.applyCard(AIVoice.catalog[current.roleIndex])
+        }
+        defer { renderCards() }
+        guard let sender = event.sender, AIVoice.catalog.indices.contains(event.card.roleIndex) else { return }
+        let name = AIVoice.catalog[event.card.roleIndex].name
+        let text =
+            event.queued
+            ? LiveKitResources.localizedFormat("tuilivekit.voicelounge.card.notice_queue", name, event.position)
+            : LiveKitResources.localizedFormat("tuilivekit.voicelounge.card.notice_start", name, AIVoice.cardSeconds)
+        voiceLoungeBarrage.showLocalBarrageTip(sender, text: text)
+        guard cardStore.canPlayCardEffect(fullscreenEnabled: isFullscreenGiftAnimationEnabled) else { return }
+        let selfID = LoginStore.shared.state.value.loginUserInfo?.userID ?? ""
+        cardEffectView.show(event, isHost: isHost, isSelfSender: !selfID.isEmpty && selfID == sender.userID)
+    }
+
+    /// 浮窗、按钮外圈与名牌秒数只在主播端出现。
+    private func renderCards() {
+        guard role == .host else { return }
+        let snapshot = cardStore.snapshot
+        guard snapshot.card != nil else {
+            cardOverlay.isHidden = true
+            bottomBar.setCardCountdown(left: 0, total: 0)
+            VoiceChangerStore.shared.setCardSecondsLeft(0)
+            return
+        }
+        cardOverlay.update(snapshot)
+        bottomBar.setCardCountdown(left: snapshot.left, total: snapshot.total)
+        VoiceChangerStore.shared.setCardSecondsLeft(snapshot.left)
+    }
+
+    private static func cardSender(of card: VoiceCardQueue.Card) -> LiveUserInfo {
+        var user = LiveUserInfo()
+        user.userID = card.senderID
+        user.userName = card.senderName
+        user.avatarURL = card.senderAvatar
+        return user
+    }
+
+    private var canEditAudioEffects: Bool { role == .host || seatStore.coGuest.isOnSeat }
+
+    private func presentAudioEffects() {
+        guard canEditAudioEffects else {
+            LiveToast.show(LiveKitResources.localizedString("tuilivekit.voiceroom.audio.join_seat_first"))
+            return
+        }
+        audioEffectPanel.show(captureVolume: captureVolume)
+    }
+
+    private func presentGiftSettings() {
+        guard cardSession != nil, let window, window.windowScene?.activationState != .background else { return }
+        if role == .host { renderCardState() }
+        giftSettingsPanel.show(fullscreenEffectsEnabled: isFullscreenGiftAnimationEnabled)
+    }
+
+    private func setFullscreenGiftAnimationEnabled(_ enabled: Bool) {
+        guard cardSession != nil, isFullscreenGiftAnimationEnabled != enabled else { return }
+        isFullscreenGiftAnimationEnabled = enabled
+        giftPlayView?.setFullscreenGiftAnimationEnabled(enabled)
+        if !enabled { cardEffectView.hide() }
+    }
+
+    private func presentVoiceChanger() {
+        guard !VoiceChangerAIEngine.unsupported else {
+            presentVoiceUnsupportedAlert()
+            return
+        }
+        if role == .host, cardStore.snapshot.card != nil {
+            LiveToast.show(
+                LiveKitResources.localizedString("tuilivekit.voicelounge.card.voice_change_blocked"),
+                in: window?.windowScene)
+            return
+        }
+        didOpenVoiceChanger = true
+        voiceChangerPanel.show()
+    }
+
+    private var hidesUnsupportedVoiceNotice = false
+
+    private func presentVoiceUnsupportedAlert() {
+        guard window != nil else { return }
+        if hidesUnsupportedVoiceNotice {
+            LiveToast.show(
+                LiveKitResources.localizedString("tuilivekit.voiceroom.voice.device_unsupported"),
+                in: window?.windowScene)
+            return
+        }
+        let alert = voiceUnsupportedAlert ?? VoiceLoungeAlertView()
+        if alert.superview == nil {
+            addSubview(alert)
+            alert.snp.makeConstraints { $0.edges.equalToSuperview() }
+            voiceUnsupportedAlert = alert
+        }
+        alert.showVoiceUnsupported { [weak self] in
+            guard let self else { return }
+            self.hidesUnsupportedVoiceNotice = true
+        }
+    }
 
     private func applyCaptureVolume(_ volume: Int) {
         captureVolume = volume
-        DeviceStore.shared.setCaptureVolume(volume: volume)
+        VoiceChangerPreviewClip.shared.setRoomCaptureVolume(volume)
     }
 
     private func activateMessageBan() {
@@ -453,7 +859,7 @@ final class VoiceLoungeLivingView: UIView {
         DeviceStore.shared.state.subscribe().map { $0.microphoneStatus == .on }.removeDuplicates().receive(
             on: DispatchQueue.main
         ).sink { [weak self] isOn in
-            guard isOn, let self, self.seatStore.coGuest.guestStatus == .onSeat else { return }
+            guard isOn, let self, self.seatStore.coGuest.isOnSeat else { return }
             self.reapplySavedAudioEffects()
         }.store(in: &audioEffectCancellables)
     }
@@ -466,23 +872,22 @@ final class VoiceLoungeLivingView: UIView {
         effects.setVoiceEarMonitorVolume(volume: state.earMonitorVolume)
         effects.setVoiceEarMonitorEnable(enable: state.isEarMonitorOpened)
         VoiceLoungeVoiceTuner.shared.reapply()
-        DeviceStore.shared.setCaptureVolume(volume: captureVolume)
+        VoiceChangerPreviewClip.shared.setRoomCaptureVolume(captureVolume)
     }
 
-    private func sendGift(_ gift: GiftSendPanelView.GiftItem, count: Int) {
+    private func sendGift(_ gift: GiftSendPanelView.GiftItem, count: Int, receiverID: String, receiverName: String) {
+        guard let playView = giftPlayView else { return }
         let normalizedCount = UInt(max(1, count))
         let profile = LoginStore.shared.state.value.loginUserInfo
-        let playView = giftPlayView
-        let receiverID = giftPanel.receiverID ?? ""
         let localGift = profile.map {
             GiftDisplayItem(
                 giftID: gift.id, name: gift.name, iconURL: gift.iconURL?.absoluteString ?? "",
                 resourceURL: gift.resourceURL?.absoluteString ?? "", coins: UInt(max(0, gift.coins)),
                 count: normalizedCount, senderID: $0.userID, senderName: $0.nickname ?? "",
-                senderAvatarURL: $0.avatarURL ?? "", receiverID: playView?.noticeReceiverID(receiverID) ?? "",
-                receiverName: giftPanel.receiverName)
+                senderAvatarURL: $0.avatarURL ?? "", receiverID: playView.noticeReceiverID(receiverID),
+                receiverName: receiverName)
         }
-        let reservationID = localGift.flatMap { playView?.reserveLocalGift($0) }
+        let reservationID = localGift.flatMap { playView.reserveLocalGift($0) }
         let giftID = gift.id
         GiftStore.create(liveID: liveID).sendGift(giftID: giftID, count: normalizedCount, receiver: receiverID) {
             [weak playView] result in
@@ -504,19 +909,37 @@ final class VoiceLoungeLivingView: UIView {
         giftPlayView?.removeFromSuperview()
         let playView = GiftDisplayView(liveID: liveID)
         playView.hostUserID = hostUserID
+        // 魔音卡只走卡片特效与浮窗，不弹普通礼物提词条、不播礼物特效动画。
+        playView.giftNameFilter = { !AIVoice.isCardGift($0) }
+        playView.showsNoticeAvatarBorder = false
+        playView.setFullscreenGiftAnimationEnabled(isFullscreenGiftAnimationEnabled)
         insertSubview(playView, belowSubview: giftPanel)
         playView.snp.makeConstraints { $0.edges.equalToSuperview() }
         playView.setActive(true)
         giftPlayView = playView
     }
 
-    private func beginFloatingGiftSendCombo(with gift: GiftSendPanelView.GiftItem) {
+    private func stopFloatingGiftSendCombo() {
         floatingGiftSendCombo?.end()
         floatingGiftSendCombo?.removeFromSuperview()
+        floatingGiftSendCombo = nil
+    }
 
+    private func beginFloatingGiftSendCombo(with gift: GiftSendPanelView.GiftItem) {
+        stopFloatingGiftSendCombo()
+
+        let receiverID = giftPanel.receiverID ?? ""
+        let receiverName = giftPanel.receiverName
         let combo = GiftSendComboButton()
-        combo.onSendOnce = { [weak self] in self?.sendGift(gift, count: 1) }
-        combo.onExpired = { [weak combo] in combo?.removeFromSuperview() }
+        combo.onSendOnce = { [weak self, weak combo] in
+            guard let self, let combo, self.floatingGiftSendCombo === combo else { return }
+            self.sendGift(gift, count: 1, receiverID: receiverID, receiverName: receiverName)
+        }
+        combo.onExpired = { [weak self, weak combo] in
+            guard let self, let combo, self.floatingGiftSendCombo === combo else { return }
+            self.stopFloatingGiftSendCombo()
+            self.giftPanel.dismiss()
+        }
         addSubview(combo)
         combo.snp.makeConstraints { make in
             make.trailing.equalTo(safeAreaLayoutGuide.snp.trailing).offset(-16)
@@ -563,6 +986,8 @@ final class VoiceLoungeLivingView: UIView {
         (_ title: String, _ message: String, _ confirmTitle: String, _ action: @escaping () -> Void) -> () -> Void = {
             _, _, _, _ in {}
         }
+    var confirmDestructive:
+        ((_ title: String, _ message: String, _ confirmTitle: String, _ action: @escaping () -> Void) -> () -> Void)?
 }
 
 enum VoiceLoungeRole: Equatable {

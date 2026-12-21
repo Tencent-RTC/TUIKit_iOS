@@ -124,7 +124,9 @@ extension VoiceLoungeConfig {
 
     static func hasMeta(in metaData: [String: String]) -> Bool { metaKeys.contains { metaData[$0] != nil } }
 
-    static func hasTopicMeta(in metaData: [String: String]) -> Bool { metaData[MetaKey.topic] != nil }
+    static func hasTopicMeta(in metaData: [String: String]) -> Bool { topicFromMeta(metaData) != nil }
+
+    static func topicFromMeta(_ metaData: [String: String]) -> String? { metaData[MetaKey.topic] }
 
     var metaData: [String: String] {
         [
@@ -138,7 +140,7 @@ extension VoiceLoungeConfig {
         seatLayout = metaData[MetaKey.layout].flatMap(VoiceLoungeSeatLayout.init(rawValue:)) ?? defaults.seatLayout
         background = metaData[MetaKey.background].flatMap(VoiceLoungeBackground.background(id:)) ?? defaults.background
         skin = metaData[MetaKey.skin].flatMap(VoiceLoungeSkin.skin(id:)) ?? defaults.skin
-        topic = metaData[MetaKey.topic] ?? defaults.topic
+        topic = Self.topicFromMeta(metaData) ?? defaults.topic
     }
 }
 

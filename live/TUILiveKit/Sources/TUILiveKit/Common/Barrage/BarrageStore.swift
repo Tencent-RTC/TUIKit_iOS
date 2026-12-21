@@ -3,6 +3,8 @@ import Combine
 import Foundation
 
 @MainActor final class BarrageUIStore {
+    static let localTipTimestampKey = "livekit.localTipTimestamp"
+
     struct Comment: Equatable {
         let id: String
         let senderName: String
@@ -22,6 +24,10 @@ import Foundation
 
     var onSendError: ((String) -> Void)?
 
+    /// 可选：按到达顺序排序。礼物弹幕取连击首次收到时间，文本弹幕在其整秒内按本地首次出现时间细化
+    /// （SDK 时间戳只有整秒）。语聊房开启，保证「先送的礼物在前、后到的本地提示在后」；直播端不设置，行为不变。
+    var ordersByArrival = false
+    private var textArrivals: [String: TimeInterval] = [:]
     private var sessionID = UUID()
     private var pendingSends = Set<UUID>()
     private(set) var state = State()
@@ -81,6 +87,7 @@ import Foundation
         barrages.removeAll()
         textComments.removeAll()
         giftBarrages.removeAll()
+        textArrivals.removeAll()
         state = State()
         notify()
     }
@@ -149,7 +156,7 @@ import Foundation
                 senderName: senderName.isEmpty
                     ? LiveKitResources.localizedString("tuilivekit.common.viewer") : senderName, text: "",
                 level: gift.senderLevel, role: getRole(for: gift.senderID), gift: gift,
-                timestamp: Date().timeIntervalSince1970))
+                timestamp: ordersByArrival ? gift.receivedAt : Date().timeIntervalSince1970))
         giftBarrages = Array(giftBarrages.suffix(100))
         rebuildComments()
     }
@@ -165,15 +172,35 @@ import Foundation
     }
 
     private func rebuildTextComments() {
+        let now = Date().timeIntervalSince1970
         textComments = barrages.map { barrage in
             let senderName = barrage.sender.userName.isEmpty ? barrage.sender.userID : barrage.sender.userName
             let senderID = barrage.sender.userID
+            let id = "\(barrage.sequence)-\(barrage.timestampInSecond)"
+            let seconds = TimeInterval(barrage.timestampInSecond)
+            var timestamp = seconds
+            if ordersByArrival {
+                let localTimestamp =
+                    barrage.sequence < 0
+                    ? barrage.extensionInfo?[Self.localTipTimestampKey].flatMap(TimeInterval.init) : nil
+                let arrival = seconds > 0 ? min(max(now, seconds), seconds + 0.999) : now
+                if let localTimestamp, localTimestamp.isFinite, localTimestamp.rounded(.down) == seconds {
+                    timestamp = localTimestamp
+                } else {
+                    timestamp = textArrivals[id] ?? arrival
+                }
+                textArrivals[id] = timestamp
+            }
             return Comment(
-                id: "\(barrage.sequence)-\(barrage.timestampInSecond)",
+                id: id,
                 senderName: senderName.isEmpty
                     ? LiveKitResources.localizedString("tuilivekit.common.viewer") : senderName,
                 text: barrage.textContent, level: barrage.sender.level, role: getRole(for: senderID), gift: nil,
-                timestamp: barrage.timestampInSecond)
+                timestamp: timestamp)
+        }
+        if ordersByArrival {
+            let ids = Set(textComments.map(\.id))
+            textArrivals = textArrivals.filter { ids.contains($0.key) }
         }
         giftBarrages = giftBarrages.map { comment in
             guard let gift = comment.gift else { return comment }

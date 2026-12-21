@@ -5,8 +5,16 @@ import UIKit
 
 final class VoiceLoungeSeatAreaView: UIView {
     var onSendGift: ((_ userID: String, _ name: String) -> Void)?
+    var onApplication: ((Int) -> Void)?
+    var onSelfSeat: (() -> Void)?
 
     var barrageTopAnchor: ConstraintItem { contentBottomMarker.snp.bottom }
+    /// 第一排麦位（主播行 + 第一排观众麦位）的底部；魔音卡浮窗挂在这条线上。
+    /// 单列布局（oneV8x）没有横向第二排，返回 nil 让宿主继续用底栏对齐。
+    var firstSeatRowBottom: CGFloat? {
+        guard layout != .oneV8x, bounds.height > 0 else { return nil }
+        return firstRowMarker.frame.maxY
+    }
 
     private let store: VoiceLoungeSeatStore
     private let livingActions: VoiceLoungeLivingActions
@@ -15,7 +23,7 @@ final class VoiceLoungeSeatAreaView: UIView {
         panel.onConfirm = { [weak self] topic in self?.livingActions.changeTopic(topic) }
         return panel
     }()
-    private lazy var seatInvitePanel = VoiceLoungeSeatInvitePanel(liveID: store.liveID, coGuest: store.coGuest)
+    private lazy var seatInvitePanel = VoiceLoungeSeatInvitePanel(store: store)
     private lazy var seatUserPanel: VoiceLoungeSeatUserPanel = {
         let panel = VoiceLoungeSeatUserPanel(store: store)
         panel.onConfirm = { [weak self] title, message, confirmTitle, action in
@@ -27,6 +35,9 @@ final class VoiceLoungeSeatAreaView: UIView {
     private var layout: VoiceLoungeSeatLayout = .oneV8
     private var seats: [VoiceLoungeSeat] = []
     private var seatItems: [Int: VoiceLoungeSeatView] = [:]
+    private var hostAvatarOverride: UIImage?
+    private var hostVoiceName: String?
+    private var selfAvatarOverride: UIImage?
 
     private let topicBar = UIView()
     private let topicLabel = LiveText.voiceLounge(.caption, tone: .secondary)
@@ -34,6 +45,11 @@ final class VoiceLoungeSeatAreaView: UIView {
     private let hostHalo = VoiceLoungeHaloEmitterView()
     private let featuredHostHalo = VoiceLoungeHaloEmitterView()
     private let contentBottomMarker = UIView()
+    /// 第一排麦位底部标记，只用于把魔音卡浮窗停在第一排观众麦位下方。
+    private let firstRowMarker = UIView()
+    private var topicTopConstraint: Constraint?
+    /// 变声名牌：名字下方 2pt 间距 + 16pt 胶囊。
+    private static let voicePillSpace: CGFloat = 18
 
     private static let columnAvatar: CGFloat = 40
     private static let columnWidth: CGFloat = 64
@@ -70,6 +86,7 @@ final class VoiceLoungeSeatAreaView: UIView {
         columnScrollView.addSubview(columnContentView)
         addSubview(ecgLineView)
         addSubview(contentBottomMarker)
+        addSubview(firstRowMarker)
     }
 
     private func setupStyles() {
@@ -79,6 +96,7 @@ final class VoiceLoungeSeatAreaView: UIView {
         columnScrollView.isHidden = true
         columnScrollView.showsVerticalScrollIndicator = false
         contentBottomMarker.isUserInteractionEnabled = false
+        firstRowMarker.isUserInteractionEnabled = false
         topicBar.backgroundColor = UIColor.white.withAlphaComponent(0.07)
         topicBar.layer.cornerRadius = 14
         topicBar.isUserInteractionEnabled = store.role == .host
@@ -90,6 +108,52 @@ final class VoiceLoungeSeatAreaView: UIView {
     private func setupBindings() {
         topicBar.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapTopic)))
         store.changes.sink { [weak self] in self?.render() }.store(in: &cancellables)
+        VoiceChangerStore.shared.changes.sink { [weak self] in self?.syncVoiceAvatar() }.store(in: &cancellables)
+        // 对端通过 barrage 广播变声角色，这里订阅后重渲染麦位。
+        store.coGuest.changes.sink { [weak self] in self?.updateSeatContents() }.store(in: &cancellables)
+        syncVoiceAvatar()
+    }
+
+    /// 变声玩法：主播麦位头像随当前声音切换角色立绘并显示变声名；
+    /// 麦上观众只覆盖自己的麦位头像，不显示变声名。恢复原声则还原真实头像。
+    /// AI 变声额外通过 barrage 广播出去，让房间里其他人也看到对方变声后的头像。
+    private func syncVoiceAvatar() {
+        let applied = VoiceChangerStore.shared.applied
+        let image = applied.isOriginal ? nil : voiceChangerThumbImage(for: applied)
+        // 名字胶囊：普通变声显示「角色名」；魔音卡只显示倒计时（设计稿 8 / 9）。
+        let name: String? = {
+            if applied.isOriginal { return nil }
+            // 魔音卡：名牌显示「30s」式秒数倒计时（设计稿 8 / 9）。
+            if VoiceChangerStore.shared.cardSecondsLeft > 0 { return "\(VoiceChangerStore.shared.cardSecondsLeft)s" }
+            return applied.displayName
+        }()
+        if store.role == .host {
+            hostAvatarOverride = image
+            hostVoiceName = name
+            seatItems[0]?.setAvatarOverride(hostAvatarOverride)
+            seatItems[0]?.setVoiceName(hostVoiceName)
+            updateTopicTopOffset()
+        } else {
+            selfAvatarOverride = image
+            applySelfAvatarOverride()
+        }
+        store.coGuest.updateSelfVoiceFace(VoiceFace.key(for: applied))
+    }
+
+    private func peerVoiceImage(for userID: String) -> UIImage? {
+        VoiceFace.image(for: store.coGuest.voiceAvatar[userID])
+    }
+
+    private func applySelfAvatarOverride() {
+        guard store.role == .audience else { return }
+        let selfID = LoginStore.shared.state.value.loginUserInfo?.userID ?? ""
+        for seat in seats where seat.index != 0 {
+            let mine = !selfID.isEmpty && seat.userID == selfID && seat.state == .occupied
+            // 只处理自己的麦位；其他人的麦位已由 applyPeerVoiceOverrides 铺好对端变声头像，不能清掉。
+            if mine { seatItems[seat.index]?.setAvatarOverride(selfAvatarOverride) }
+            // 变声名胶囊只属于主播麦位，观众麦位一律不显示。
+            seatItems[seat.index]?.setVoiceName(nil)
+        }
     }
 
     override func didMoveToWindow() {
@@ -197,7 +261,32 @@ final class VoiceLoungeSeatAreaView: UIView {
         }
     }
 
-    private func updateSeatContents() { for seat in seats { seatItems[seat.index]?.configure(seat: seat) } }
+    private func updateSeatContents() {
+        let ringColor = store.skin.mid
+        for seat in seats {
+            seatItems[seat.index]?.setVoiceOverrideRingColor(ringColor)
+            seatItems[seat.index]?.configure(seat: seat)
+        }
+        // 先铺一层对端广播的变声立绘，再让本端的 host / self 覆盖兜底，保持本端即时响应。
+        applyPeerVoiceOverrides()
+        if let override = hostAvatarOverride { seatItems[0]?.setAvatarOverride(override) }
+        seatItems[0]?.setVoiceName(hostVoiceName)
+        applySelfAvatarOverride()
+    }
+
+    private func applyPeerVoiceOverrides() {
+        let selfID = LoginStore.shared.state.value.loginUserInfo?.userID ?? ""
+        for seat in seats {
+            guard seat.state == .occupied, !seat.userID.isEmpty else {
+                // 空麦位 / 锁麦清掉残留的变声头像，避免下一个上麦的人先闪一下旧图。
+                seatItems[seat.index]?.setAvatarOverride(nil)
+                continue
+            }
+            // 本端自己仍由 hostAvatarOverride / selfAvatarOverride 决定，这里不覆盖避免闪一下。
+            if seat.userID == selfID { continue }
+            seatItems[seat.index]?.setAvatarOverride(peerVoiceImage(for: seat.userID))
+        }
+    }
 
     private func seatAvatarSize(for role: VoiceLoungeSeat.Role, layout: VoiceLoungeSeatLayout) -> CGFloat {
         switch (role, layout) {
@@ -278,6 +367,11 @@ final class VoiceLoungeSeatAreaView: UIView {
             make.bottom.equalToSuperview()
         }
         contentBottomMarker.snp.remakeConstraints { make in
+            make.leading.trailing.equalToSuperview()
+            make.top.equalTo(topRow.snp.bottom)
+            make.height.equalTo(0)
+        }
+        firstRowMarker.snp.remakeConstraints { make in
             make.leading.trailing.equalToSuperview()
             make.top.equalTo(topRow.snp.bottom)
             make.height.equalTo(0)
@@ -367,6 +461,11 @@ final class VoiceLoungeSeatAreaView: UIView {
             make.top.equalTo(topRow.snp.bottom)
             make.height.equalTo(0)
         }
+        firstRowMarker.snp.remakeConstraints { make in
+            make.leading.trailing.equalToSuperview()
+            make.top.equalTo(topRow.snp.bottom)
+            make.height.equalTo(0)
+        }
     }
 
     private func layoutGrid24(guestStartIndex: Int) {
@@ -399,6 +498,11 @@ final class VoiceLoungeSeatAreaView: UIView {
             make.top.equalTo(gridContainer.snp.bottom)
             make.height.equalTo(0)
         }
+        firstRowMarker.snp.remakeConstraints { make in
+            make.leading.trailing.equalToSuperview()
+            make.top.equalTo(gridContainer.snp.top).offset(rowHeight)
+            make.height.equalTo(0)
+        }
     }
 
     private func layoutTopRow(height: CGFloat) {
@@ -408,7 +512,7 @@ final class VoiceLoungeSeatAreaView: UIView {
             make.height.equalTo(height)
         }
         topicBar.snp.remakeConstraints { make in
-            make.top.equalTo(topRow.snp.bottom).offset(12)
+            topicTopConstraint = make.top.equalTo(topRow.snp.bottom).offset(topicTopOffset).constraint
             make.leading.trailing.equalToSuperview()
             make.height.greaterThanOrEqualTo(30)
         }
@@ -416,6 +520,17 @@ final class VoiceLoungeSeatAreaView: UIView {
             make.leading.trailing.equalToSuperview().inset(12)
             make.top.bottom.equalToSuperview().inset(7)
         }
+    }
+
+    /// 主播变声名牌（变声名 / 试用 / 魔音卡倒计时）挂在名字下方，显示时话题栏让出名牌高度，避免重叠。
+    private var topicTopOffset: CGFloat { (hostVoiceName?.isEmpty == false) ? 12 + Self.voicePillSpace : 12 }
+
+    private func updateTopicTopOffset() {
+        let offset = topicTopOffset
+        guard let constraint = topicTopConstraint,
+            abs((constraint.layoutConstraints.first?.constant ?? 0) - offset) > 0.5
+        else { return }
+        constraint.update(offset: offset)
     }
 }
 
@@ -444,26 +559,21 @@ extension VoiceLoungeSeatAreaView {
 
     private func tapSeatAsAudience(_ seat: VoiceLoungeSeat) {
         let coGuest = store.coGuest
+        if !coGuest.isOnSeat, coGuest.audienceSentApplicationSeatIndex != nil {
+            onApplication?(seat.index)
+            return
+        }
         switch seat.state {
         case .occupied:
-            if seat.userID == selfUserID, coGuest.guestStatus == .onSeat {
-                store.promptLeave()
+            if seat.userID == selfUserID, coGuest.isOnSeat {
+                onSelfSeat?()
             } else if !seat.userID.isEmpty {
                 onSendGift?(seat.userID, seat.name)
             }
         case .locked: LiveToast.show(.seatLocked)
         case .empty:
-            guard seat.role != .host, !coGuest.promptPendingInvitation() else { return }
-            switch coGuest.guestStatus {
-            case .idle: coGuest.apply(seatIndex: seat.index)
-            case .applying:
-                if seat.index == coGuest.appliedSeatIndex {
-                    store.promptCancelApplication()
-                } else {
-                    coGuest.switchApplication(to: seat.index)
-                }
-            case .onSeat: LiveToast.show(.alreadyOnSeat)
-            }
+            guard seat.role != .host else { return }
+            if coGuest.isOnSeat { LiveToast.show(.alreadyOnSeat) } else { onApplication?(seat.index) }
         }
     }
 

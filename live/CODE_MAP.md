@@ -11,7 +11,7 @@
 | 视觉尺寸、颜色、Ardot 节点 | 源码中各文件的 `*Style` 与 Ardot，本文不记录 |
 | 代码变更历史 | `git log` |
 
-`VoiceLounge/` 仅记录 App-UIKit 共享开播准备所用的主播接入边界，其余语音房内部功能与接入工程的 `VoiceLoungeViewController` 不在本文范围。
+`VoiceLounge/` 主要记录 App-UIKit 共享开播准备所用的主播接入边界、部分语聊房功能和 AI 变声交互；接入工程的 `VoiceLoungeViewController` 不在本文范围。
 
 ## 工程与模块
 
@@ -367,9 +367,59 @@ enterLivingPhase → PusherCoGuestStore.activate → 订阅 CoGuestStore.state�
 
 观众入房失败与 Player `handleJoinFailure` 对齐：`lounge.join(loungeID:)` 不带回调，SDK 在连接失败时通过 `loungeEvent` 的 `.loungeError(.ERROR_JOIN_FAILED, _)` 上报并已在引擎内部离开；观众订阅在 `hasJoinedLive` 为 `false` 时调用 `showAudienceEnd()`，复用 `VoiceLoungeAudienceEndView` / `SummaryView` 展示「直播已结束」全屏页，其他错误码只记日志。进入已结束房间时 `latestLoungeInfo` 尚无主播资料，`endPageLoungeInfo` 回退到 `LiveListStore.shared.state.value.liveList` 中同 `liveID` 条目的 `liveOwner`，仍缺失时只带 `loungeID`；该回退只用于结束页展示。同步 ID：`IOS-LIVE-20261127-01`。观众 `livingView` 默认隐藏、仅在 `connectState == .CONNECTED` 显示，结束页 `showAudienceEnd` 再次隐藏，避免已停止房间先闪空直播页，与 Player 可见性顺序一致，见 `IOS-LIVE-20261127-02`。观众结束页不设左上角返回箭头，返回由宿主 `navigationController` 的系统右滑手势处理，两个宿主 VC 均启用该手势并在栈深大于 1 时放行；`onSwipeUp` 上滑切下一房间保留，`onClose` 仍服务其他退出路径，见 `IOS-LIVE-20261127-03`。
 
-语聊房麦位只投影 SDK `LiveSeatStore` 的 `seatList`，不再维护本地虚拟 / 半透明席位；观众点击空麦位按目标座位申请，申请中切换目标座位，底栏连线按钮走自动分配且先消费待处理邀请再判断满位。连麦状态由 SDK `connected` 推进，拒绝申请入口在 `VoiceLoungeCoGuestManagePanel` 申请行，成员面板只处理已上麦用户。`VoiceLoungeCoGuestStore.switchApplication` 撤回原申请失败时保留原申请并提示 `tuilivekit.voiceroom.comic.switch_failed`，不再重新申请。`twoV8` 的 index 1 称 FeaturedHost（`VoiceLoungeSeat.Role.featuredHost`，界面「主咖」），与主播连线 CoHost 区分；`VoiceLoungeSeatUserPanel.handleFeaturedHost` 「设为主咖」行由 `render()` 按 `VoiceLoungeSeatStore.seats` 中主咖位的 `.locked` 投影（与麦位锁图标同一来源）设置 `ToggleRow.isLocked`：锁定时整行 0.4 透明度灰显、开关禁用，点击整行只 Toast `tuilivekit.voiceroom.featured_host.locked`，不进入 `handleFeaturedHost`；取消主咖时普通麦位已满则直接 `kickUserOutOfSeat`；替换确认框由 `VoiceLoungeAlertView.show` 返回的 dismiss 句柄经 `VoiceLoungeLivingActions.confirm` 回传，面板订阅麦位变化，主咖位原用户离开即关闭；设为主咖或取消主咖一经操作即关闭麦位成员面板再发起移麦 / 抱下麦，面板不再保留主咖的待定状态。`VoiceLoungeCoGuestBannerView` 三种横幅均带关闭叉号，申请中横幅不自动消失，叉号只隐藏不撤回。主播 `accept` 遇 `100210` 时自动 `rejectApplication`；观众记录 `appliedSeatIndex`，被拒且目标座位已被他人占用时提示「麦位已被占用，请重新发起申请」。同步 ID：`IOS-LIVE-20261130-01`～`IOS-LIVE-20261130-09`。
+语聊房麦位锁定与成员来自 SDK `LiveSeatStore.seatList`，连麦状态来自 `CoGuestStore.connected`。观众空麦位和未上麦底栏经 `VoiceLoungeLivingView.showApplicationPanel`：待处理邀请优先；无申请时打开 `VoiceLoungeApplicationPanel` 确认所选麦位，底栏为 `-1`。申请中点底栏或任意麦位打开同一面板的「取消申请」态，只有确认才撤回，不切换目标；申请结束时关闭已显示的取消面板。不自动显示申请横幅，主播邀请横幅保留。见 `IOS-LIVE-20261215-04`。接受主播邀请后，`VoiceLoungeCoGuestStore` 在 SDK `connected` 确认上麦前阻止再次申请，失败或离房时解除门禁。见 `IOS-LIVE-20261215-02`。观众上麦后点本人头像或底栏连麦，均经 `showSelfSeatPanel` 打开 `VoiceLoungeSelfSeatPanel`。面板与 Android 一样只显示等宽的「静音／取消静音」和红色「结束连麦」圆形按钮，不展示本人资料。静音由设备和座位状态刷新，不关闭面板；结束连麦先关闭面板，再调用 `VoiceLoungeCoGuestStore.leaveSeat`；失去麦位时自动收起。静音、开麦和房主管控仍由 `VoiceLoungeSeatStore` 处理。见 `IOS-LIVE-20261215-11`。
 
-主播侧 `Living/CoGuest/VoiceLoungeCoGuestStore.swift` 以 `invitedSeats` 关联邀请和目标麦位。在 `LiveSeatStore.seatList` 或 `CoGuestStore.invitees` 更新时核对 SDK 状态，目标麦位被他人占用则对仍待响应的观众调用 `CoGuestStore.cancelInvitation`；已占位者、其他未被占用的麦位及自动分配邀请不受影响。自动撤销防重复，失败只记日志；离房释放订阅并忽略旧会话回调。观众接通仍沿用 SDK 的占麦判断。
+主播拒绝申请入口在 `VoiceLoungeCoGuestManagePanel` 申请行，成员面板只处理已上麦用户。`twoV8` 的 index 1 称 FeaturedHost（`VoiceLoungeSeat.Role.featuredHost`，界面「主咖」），与主播连线 CoHost 区分；`VoiceLoungeSeatUserPanel.handleFeaturedHost` 「设为主咖」行由 `render()` 按 `VoiceLoungeSeatStore.seats` 中主咖位的 `.locked` 投影（与麦位锁图标同一来源）设置 `ToggleRow.isLocked`：锁定时整行 0.4 透明度灰显、开关禁用，点击整行只 Toast `tuilivekit.voiceroom.featured_host.locked`，不进入 `handleFeaturedHost`；取消主咖时普通麦位已满则直接 `kickUserOutOfSeat`；替换确认框由 `VoiceLoungeAlertView.show` 返回的 dismiss 句柄经 `VoiceLoungeLivingActions.confirm` 回传，面板订阅麦位变化，主咖位原用户离开即关闭；设为主咖或取消主咖一经操作即关闭麦位成员面板再发起移麦 / 抱下麦，面板不再保留主咖的待定状态。主播 `acceptApplication` 遇 `100210` 时自动调用 SDK 拒绝；观众被拒且申请目标已被他人占用时提示「麦位已被占用，请重新发起申请」。同步 ID：`IOS-LIVE-20261130-01`～`IOS-LIVE-20261130-09`。
+
+`Living/CoGuest/VoiceLoungeCoGuestStore.swift` 由 `VoiceLoungeView` 以房间 ID、角色构造，主动操作按房间取得 SDK Store。`audienceSentApplicationSeatIndex` 只记录本端申请目标（`nil` 无申请、`-1` 自动分配）；`applyForSeat` 在权限前后检查邀请、上麦状态和 `VoiceLoungeSeatStore.validateApplicationTarget`，已锁定或占用时不再改投其他麦位。权限和操作回执按会话过滤；被抱下麦后，未完成的开麦请求失效。`VoiceLoungeView` 新建观众会话前同步释放旧观众会话及房间 SDK 对象；App-UIKit 在确认退出页面或切房时调用 `release()`，不把临时遮挡视为退房。主动退出清理申请、占麦和邀请；结束页不重复写入已结束房间，两者均在当前观众会话停用时关麦。
+
+主播 `inviteToSeat`、`acceptApplication`、`rejectApplication` 经 `runHostAction` 防重，面板用 `isHostActionInFlight` 读取。`hostSentInvitationSeats` 关联邀请和目标麦位；麦位或邀请列表更新时核对 SDK，目标麦位被他人占用则自动撤销仍待响应的邀请，跳过占位者、空麦位和自动分配；自动撤销防重，失败只记日志。
+
+`VoiceLoungeSeatInvitePanel` 在主播普通空麦位的锁麦行下显示可移观众和来源麦位，保留原邀请入口。`VoiceLoungeSeatStore` 从 SDK 当前 `seatList` 校验源用户和目标空位，调用 `moveUserToSeat` 的仅空位策略；涉及主咖位仍走现有成员面板，观众端不提供换位入口。见 `IOS-LIVE-20261216-05`。
+
+### 开场提示的主播等级
+
+`VoiceLounge/Living/Barrage/VoiceLoungeBarrage.swift` 等待当前房间有主播资料，再依次追加文明、广告和非空话题提示。主播资料优先用匹配的 `LoginStore`，否则用 IM `getUsersInfo` 补等级，查询失败保留房间资料；结果在主线程校验会话、房间和主播 ID。话题依次取当前房间 `vl_topic`（显式空值不补）、房间公告、激活时的备用话题。魔音卡的本地提示复用 `showLocalBarrageTip`，保留 iOS 弹幕精确排序时间。
+
+### 变声面板与底栏
+
+`VoiceTalkPreviewView` 在波形卡内显示录音与回放倒计时。录音按单调时钟倒数，`VoiceLoungeTalkRecorder` 将含补尾的 PCM 限制在 10 秒内；松手或达到上限后本机回放，倒计时取实际录音时长和 TRTC 播放位置。见 `IOS-LIVE-20261216-07`。
+
+`VoiceTalkPreviewView` 安装 `VoiceLoungeTalkRecorder` 的可写处理帧回调后立即应用试听音色，不等首帧；松手补录后走 TRTC 本机回放。AI 角色卡和魔音卡共用 `VoiceChangerPreviewClip`，停止时复位卡面并延迟还原采集音量，不操作房间静音状态。`VoiceLoungeSeatInvitePanel` 为来源麦位标签增加四周留白。见 `IOS-LIVE-20261216-06`。
+
+`VoiceChangerBasicTabView` 将预设和调音盘位置作为待应用选择；只有主按钮改变已应用音色，恢复原声同时复位调音盘。`VoiceCoverFlow` 在卡片居中后提交选中角色，单次滑动或侧卡点按至多切一格。模型下载横幅占用 AI 页自己的舞台空间，不改变变声面板高度。变声麦位头像的描边和柔光从当前房间皮肤读取。见 `IOS-LIVE-20261216-03`。
+
+`VoiceLounge/Living/VoiceChanger/VoiceChangerTabViews.swift` 的 AI 轮播只显示七张角色卡，不再接会员或试用。`VoiceChangerModels.swift` 保留魔音卡礼物分档。主播底栏静音继续读取专属渐变图。`VoiceLoungeBottomBar` 的观众操作区上麦前为连麦、礼物、更多，上麦后首位增加变声，连麦图标叠右下角离开角标并打开本人连麦控制面板。`VoiceLoungeLivingMorePanel` 对观众同一行等宽显示音效设置和礼物设置。麦下点击音效设置提示上麦，不打开编辑面板；下麦只关闭音效编辑，不关闭更多。耳返归音效面板，面板写入实时检查麦位；礼物设置只调整本机全屏动效，主播仍独占房间魔音卡开关。见 `IOS-LIVE-20261215-09`。
+
+魔音卡：`VoiceLounge/Living/VoiceChanger/VoiceLoungeCardStore.swift` 订阅 `GiftStore.giftEventPublisher`（已知主播时只认收礼人为空或主播的 `onReceiveGiftWithReceiver`），按 `VoiceChangerModels.swift` 的 `AIVoice.cardRoleIndex` 与 `VoiceCardQueue` 排队计时，上抛 `onCardEvent / onAllCardsEnded / changes`。`VoiceLoungeLivingView.swift` 在 `activateInteractions` 中为主播和观众激活：主播经 `VoiceChangerStore.applyCard / setCardSecondsLeft / restoreCard` 切换和还原变声，驱动 `VoiceLoungeCardOverlay.swift` 浮窗与 `VoiceLoungeBottomBar.setCardCountdown` 外圈，名牌秒数由 `VoiceLoungeSeatAreaView.syncVoiceAvatar` 读取 `cardSecondsLeft`；各端都经 `VoiceLoungeCardEffectView.swift` 播放送出 / 排队特效并经 `VoiceLoungeBarrage.showLocalBarrageTip` 以送礼人身份追加本地弹幕。礼物面板经 `Common/Gift/Send/GiftSendPanelView.swift` 的可选 `GiftPanelExtraPage` 插入 `VoiceLoungeGiftCardPage.swift`，未设置扩展页时面板行为不变。卡礼物的普通礼物弹幕与展示动画由 `activateInteractions` / `installGiftPlayView` 给 `GiftBarrageStore` 与 `GiftDisplayView` 设置的 `giftNameFilter` 过滤（未设置时不过滤）；`VoiceChangerStore.isCardVoice` 防止开通会员覆盖卡音色；设备分数不足时保留卡面与计时，但不应用 AI 音色；浮窗底部由 `updateCardOverlayLayout` 依据 `VoiceLoungeSeatAreaView.firstSeatRowBottom` 计算。浮窗经 `VoiceLoungeCardOverlay.dragRange / clampDrag` 纵向拖动，范围由 `VoiceLoungeLivingView.cardOverlayDragRange` 按头部与底栏给出；倒计时圈经 `CAShapeLayer.animateCardCountdown` 连续转动，卡生效时 `VoiceLoungeBottomBar` 隐藏蓝色选中圈；名牌出现时 `VoiceLoungeSeatAreaView.updateTopicTopOffset` 下移话题栏；扩展页送出后 `GiftSendPanelView` 收起面板；卡页按钮渐变由 `GradientPillButton` 随自身布局。至尊徽章由 `VoiceLoungeCardStore.handle` 按 `AIVoice.access == .member` 给出 `premium`，`VoiceLoungeCardEffectView.CardTagPill` 绘制；浮窗提示行经 `hintBelowHeader / hintBelowNext` 按有无排队卡切换锚点；轮播试听音浪由 `VoiceChangerTabViews.swift` 的 `PreviewWaveView` 与 `VoiceCoverFlow.setPreviewing(slot:)` 驱动；礼物弹幕顺序由语聊房给 `Common/Barrage/BarrageStore.swift` 设置的 `ordersByArrival` 与 `LiveGiftBarrage.receivedAt` 决定，开启时文本弹幕经 `textArrivals` 在同一整秒内按本地首次出现时间细化（未设置时按合并结束时间，直播行为不变）；轮播排布由 `VoiceCoverFlow.updateTransforms` 按 Android `CoverFlowStage.layoutCards` 同一套参数计算。卡页 `GiftCardView.setChosen` 切换立绘选中态与「名字 / 金币价 / 赠送」两行位置，`VoiceLoungeGiftCardPage.select` 保证单选；分类 Tab 选中色由语聊房在 `setupBindings / applySettings` 给 `GiftSendPanelView.selectedTabColor` 传入 `VoiceLoungeSkin.textStrong`（未设置时保持白字 + 下划线）；默认主题由 `VoiceLoungeTheme.swift` 的 `VoiceLoungeSkin.defaultID` / `VoiceLoungeBackground.defaultID` 决定。见 `IOS-LIVE-20261208-09`、`IOS-LIVE-20261208-10`、`IOS-LIVE-20261208-11`、`IOS-LIVE-20261208-12`、`IOS-LIVE-20261208-13`。
+
+语聊房魔音卡页从 `applySettings` 接收当前皮肤并刷新试听和普通卡赠送颜色；`GiftCardView.setChosen` 仅在立绘切换灰 / 白描边与底部紫色柔光，价格和赠送布局不变。准备页 `StartLiveButton` 只绘制填充渐变。`installGiftPlayView` 关闭语聊房 `BarrageGiftNoticeView` 的 `showsAvatarBorder`，其他入口保持默认开启。`VoiceLoungeBarrage.showLocalBarrageTip` 给 SDK 传整数秒，并在文本扩展中保留本地精确时间；启用 `ordersByArrival` 的 `BarrageUIStore` 用该时间与礼物 `receivedAt` 排序。见 `IOS-LIVE-20261209-01`。
+
+`VoiceLoungeCardOverlay` 自持展开和收起状态；收起时右侧胶囊与完整浮窗读取同一份快照。换卡不自动展开；队列清空或切房由 `reset()` 复位，不影响变声或计时。见 `IOS-LIVE-20261209-02`。
+
+`VoiceLoungeLivingView` 以当前房间校验魔音卡赠送，并以房间和激活代次校验动效开关的超时提示。`VoiceLoungeCardStore` 订阅由激活代次守卫，超时另校验开关请求代次。`GiftPanelExtraPage.canSendGift` 在发送前经 `VoiceLoungeCardStore.sendBlock()` 校验：元数据未就绪或显式收礼人不是主播时不放行，普通礼物不走此门禁。等待秒数取本地队列与房间元数据 `voice_card_queue_deadline_v1`，远端非零截止时间即使已过仍等主播显式清零。已收卡继续排队；首卡应用前关闭变声面板并收起试说，卡生效期间点击变声仅显示提示。见 `IOS-LIVE-20261209-03`。
+
+主播与观众从 `VoiceLoungeLivingMorePanel` 的礼物入口打开 `VoiceLoungeGiftSettingsPanel`；房间魔音卡开关仅主播可操作。`VoiceLoungeCardStore` 消费同房 `voice_card_effects_disabled_v1`：`1` 关闭、`0` 开启，缺键或非法值时维持最近值。`VoiceLoungeLivingView` 隐藏当前魔音卡动效，首份同房动效设置或含主播名的兼容快照到达前跳过动效，之后只在房间开关与本机全屏动效均开启时播放新动效，不重播既往事件。关闭后保留魔音卡分类与试听，选中卡显示灰色禁用的「主播暂停接收」，`sendBlock()` 同时拦截新赠送。重新开启后按活动卡恢复「排队」或「赠送」，仍受收礼人、房间就绪与队列门禁约束。主播仅在待处理关闭请求观察到同房目标值后通过 `commentStore.sendComment` 发送一条停收弹幕；重复快照、开启、超时和换房不发送。观察到目标值或超时后补写等待期间最新的队列截止时间。见 `IOS-LIVE-20261209-10`。
+
+`VoiceLoungeLivingView` 持有本机当前会话的全屏动效偏好，关闭只停止 `VoiceLoungeCardEffectView` 与 `GiftDisplayView` 的高能全屏动画，不影响浮窗、变声、飘条和弹幕。房内音效面板使用 `VoiceLoungeAudioEffectPanel(showsVoiceChanger: false)`，五项混响等宽，准备页继续使用默认配置。见 `IOS-LIVE-20261209-07`。
+
+`VoiceLoungeApplicationPanel` 由当前 `skin` 派生「开始语音连麦」的柔和渐变和头像描边。根 `VoiceLoungeAlertView` 在礼物设置之上拦截触摸；取消不写入也不关闭抽屉，`VoiceLoungeLivingView.toggleCardEffects` 在有效确认后收起抽屉并按确定的目标值写入。录音和回放共用 `VoiceTalkPreviewView` 的波形卡与固定灰紫弧形，不读取房间主题。见 `IOS-LIVE-20261216-02`。
+
+动效开关状态来自 SDK 本地房间状态，不是与该写入绑定的回执；同房元数据并发写入时可能误确认。队列清零目前无独立失败重试，清零未送达时，观众仍保持拦截。
+
+`VoiceCoverFlow` 以最终居中槽更新角色，侧卡点按和滑动各最多移动一格。AI 页统一显示「按住试听」与「使用这个声音」；已应用的卡显示「使用中」，主按钮改为「恢复原声」。居中卡右下角的预录入口使用 `vc_preview/` 样音，不再走 TTS 回退；基础预设仅显示音色名，普通应用仍为「使用」。见 `IOS-LIVE-20261216-01`。
+
+`VoiceTalkPreviewView` 编排按住录音、松开自动播放和结束收起。`VoiceLoungeTalkRecorder` 在 TRTC 处理后帧回调中复制变声 PCM、清零上行，并通过独立音乐 ID 和 `publish = false` 本地回放 WAV，不使用房间伴奏 Store。结束或取消时释放播放和录音资源；保护建立失败时不开始试听。SDK 的处理后帧可能已含本地发布的房间伴奏，整帧清零不会改变伴奏播放器状态，但可能暂时静音该混音的上行。见 `IOS-LIVE-20261216-01`。
+
+### AI 变声模型下载、License 与设备能力
+
+`VoiceLoungeVoiceChangerPanel` 只在进入 AI Tab 时调用 `VoiceChangerAIEngine.prepareModel()`（默认 AI 同理），离开 Tab 或面板关闭时解除下载状态订阅。检查磁盘缓存时不显示进度；实际下载时，描边从左侧中点沿上下圆角边缘同步推进，在右侧中点汇合，保留百分比；最终失败时清空描边并显示错误文案。`VoiceLoungeLivingView.applySettings()` 更新描边的房间皮肤渐变；绘制复用 `Common/Theme/BottomSheetBackgroundView.swift` 的内部 `BidirectionalProgressOutline`，不依赖下载和房间状态。AI 角色卡的「进阶」「旗舰」「使用中」共用 16pt 高、最小宽 42pt 的胶囊，文字可撑宽；「使用中」为轻微绿色渐变。见 `IOS-LIVE-20261217-02`。基础变声和角色预录试听仍可用。重开面板或切回 AI Tab 才能重启失败的下载。
+
+`VoiceLounge/Living/VoiceChanger/VoiceChangerAIEngine.swift` 内的 `VoiceChangerModelDownload` 合并进程内任务；重开复用内存中的就绪模型，跨进程先校验磁盘清单与 ZIP 的 MD5，命中时直接就绪且不请求远端。下载 ZIP 后先校验、再落盘并原子发布清单，按文件名保留刚发布的清单和 ZIP，清理失败临时文件及旧版。每轮最多四次尝试。SwiftPM 和 CocoaPods 均不再打包模型。
+
+`VoiceChangerAIEngine` 把真实 ZIP 路径和清单版本传给 `setAIVoiceChanger`，不自行解压。空同步回包或 `errorCode == 0` 允许继续应用音色或开始试说，不代表实际音频效果已验证；非零错误码或无法解析的非空回包仍失败。魔音卡可独立按需请求同一模型，不改变礼物队列；待处理角色和本次回调只保留最新一次，退房、恢复原声和卡结束通过 `reset()` 取消，下载或 License 回调不会重放已取消的角色；`LicenceObserver` 保留原 delegate 转发。
+
+`VoiceChangerAIEngine` 在底栏首次创建时同步读取并按进程缓存 LiteAV `queryDeviceScore`，与当前 SDK 的 CPU 门槛一致：有效分数 1～42 不支持。`0` 是 SDK 可能返回的查分失败值，不触发置灰；其他无效结果同样不置灰。应用失败只走通用提示。主播和上麦观众的变声入口灰而可点，`VoiceLoungeLivingView` 只显示房间内的原提示，不打开面板或下载模型。勾选「下次不再显示」并确认后仅当前进房生效；重进或切房恢复提示。低分只拦截魔音卡的 AI SDK 请求，不改变卡面和队列。切标签、关闭面板、下麦或离房会让未完成的请求失效；只有上行保护生效、SDK 应用成功且手势仍有效时才开始录音。见 `IOS-LIVE-20261215-10`。
 
 ## Common 共用能力
 
@@ -409,7 +459,7 @@ GiftStore.giftEventPublisher.onReceiveGift
 
 - 礼物评论只在本地合成，不编码、不发送自定义消息，也不回写 AtomicXCore。
 - 订阅或刷新前统一用 `LiveKitResources.giftLanguageCode` 调用 `GiftStore.setLanguage`；礼物名称来自 SDK。
-- Player 本端发送成功后的即时展示只影响提示条与动画，不进入评论结算。
+- Player 本端发送成功后的即时展示只影响提示条与动画，不进入评论结算。语聊房普通礼物的本地成功回显与 SDK 回声去重，定向连击沿用发起时的收礼人；魔音卡单独消费 SDK 收礼事件。
 - 状态页与总结页使用 SDK 汇总，UI 层不累计礼物统计。
 
 ### 入场与点赞

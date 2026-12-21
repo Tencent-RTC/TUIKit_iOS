@@ -352,6 +352,100 @@ final class VoiceLoungeSeatUserPanel: BottomSheetView {
     }
 }
 
+final class VoiceLoungeSelfSeatPanel: BottomSheetView {
+    private let store: VoiceLoungeSeatStore
+    private let muteItem = MoreItemButton(
+        iconName: Style.micOnIcon, title: "", compact: true, iconPlateSize: Style.iconPlateSize)
+    private let leaveItem = MoreItemButton(
+        iconName: "livekit_player_connected_disconnect",
+        title: LiveKitResources.localizedString("tuilivekit.player.coguest.control.end_connection"), compact: true,
+        iconPlateSize: Style.iconPlateSize, accent: PanelStyle.destructiveTint)
+    private var stateCancellable: AnyCancellable?
+
+    override var sheetHeight: CGFloat { Style.contentHeight + safeAreaInsets.bottom }
+
+    private var microphoneMuted: Bool? {
+        guard store.coGuest.isOnSeat, store.selfSeat != nil else { return nil }
+        return store.isSelfMicOff
+    }
+
+    init(store: VoiceLoungeSeatStore) {
+        self.store = store
+        super.init(frame: .zero)
+        accessibilityViewIsModal = true
+
+        let actions = UIStackView(arrangedSubviews: [muteItem, leaveItem])
+        actions.axis = .horizontal
+        actions.distribution = .fillEqually
+        contentView.addSubview(actions)
+        actions.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(Style.topInset)
+            make.leading.trailing.equalTo(safeAreaLayoutGuide).inset(Style.horizontalInset)
+        }
+        for item in [muteItem, leaveItem] {
+            item.isAccessibilityElement = true
+            item.accessibilityTraits = .button
+        }
+        muteItem.addTarget(self, action: #selector(toggleMute), for: .touchUpInside)
+        leaveItem.addTarget(self, action: #selector(leaveSeat), for: .touchUpInside)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    func show() {
+        guard microphoneMuted != nil else { return }
+        present()
+    }
+
+    override func sheetWillPresent() {
+        render(muted: microphoneMuted)
+        stateCancellable = store.changes.merge(with: store.coGuest.changes).receive(on: DispatchQueue.main).map {
+            [weak self] _ in self?.microphoneMuted
+        }.removeDuplicates().sink { [weak self] muted in
+            guard let self else { return }
+            self.render(muted: muted)
+        }
+    }
+
+    override func sheetWillDismiss() { stateCancellable = nil }
+
+    override func accessibilityPerformEscape() -> Bool {
+        guard isPresented else { return false }
+        dismiss()
+        return true
+    }
+
+    @objc private func toggleMute() {
+        guard isPresented, let muted = microphoneMuted else { return }
+        store.setSelfMicrophoneMuted(!muted)
+    }
+
+    @objc private func leaveSeat() {
+        guard isPresented, microphoneMuted != nil else { return }
+        dismiss()
+        store.coGuest.leaveSeat()
+    }
+
+    private func render(muted: Bool?) {
+        guard let muted else {
+            dismiss()
+            return
+        }
+        let title = LiveKitResources.localizedString(
+            muted ? "tuilivekit.voiceroom.living.unmute" : "tuilivekit.voiceroom.living.mute")
+        muteItem.update(iconName: muted ? Style.micOffIcon : Style.micOnIcon, title: title, tint: .white)
+    }
+
+    private enum Style {
+        static let topInset: CGFloat = 32
+        static let horizontalInset: CGFloat = 18
+        static let iconPlateSize: CGFloat = 48
+        static let contentHeight: CGFloat = 132
+        static let micOnIcon = "livekit_voicelounge_bar_mic"
+        static let micOffIcon = "livekit_voicelounge_bar_muted"
+    }
+}
+
 private enum PanelStyle {
     static let horizontalInset: CGFloat = 16
     static let profileTop: CGFloat = 62

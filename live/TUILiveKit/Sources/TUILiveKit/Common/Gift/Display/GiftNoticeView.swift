@@ -6,6 +6,9 @@ import SnapKit
 /// `senderID + giftID + receiverID`.
 final class GiftNoticeView: UIView {
     var onVisibleContentHeightChanged: ((CGFloat) -> Void)?
+    var showsAvatarBorder = true {
+        didSet { activeEntries.forEach { $0.view.setAvatarBorderVisible(showsAvatarBorder) } }
+    }
 
     var visibleContentHeight: CGFloat {
         CGFloat(activeEntries.count) * Constants.itemHeight + CGFloat(max(0, activeEntries.count - 1))
@@ -117,6 +120,7 @@ final class GiftNoticeView: UIView {
         activeEntries.append(entry)
         stackView.addArrangedSubview(entry.view)
         entry.view.snp.makeConstraints { make in make.height.equalTo(Constants.itemHeight) }
+        entry.view.setAvatarBorderVisible(showsAvatarBorder)
         entry.view.bind(gift, count: pending.count)
 
         isHidden = false
@@ -223,6 +227,8 @@ private final class GiftNoticeItemView: UIView {
         loadAvatar(gift.senderAvatarURL)
         loadGiftImage(gift.iconURL)
     }
+
+    func setAvatarBorderVisible(_ visible: Bool) { avatarView.layer.borderWidth = visible ? 1 : 0 }
 
     func updateCount(_ count: UInt, animated: Bool) {
         countLabel.text = String(count)

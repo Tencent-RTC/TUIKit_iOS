@@ -8,6 +8,14 @@ final class VoiceLoungeBottomBar: UIView {
     var onGift: (() -> Void)?
     var onAudioEffects: (() -> Void)?
     var onBackgroundMusic: (() -> Void)?
+    var onVoiceChanger: (() -> Void)?
+    var onGiftSettings: (() -> Void)?
+    var onApplication: ((Int) -> Void)?
+    var onAudienceMore: (() -> Void)?
+
+    static let giftIconName = "livekit_voiceroom_gift"
+    /// 观众下麦：宿主据此收起变声面板。
+    var onAudienceLeftSeat: (() -> Void)?
 
     let role: VoiceLoungeRole
     private let liveID: String
@@ -18,29 +26,31 @@ final class VoiceLoungeBottomBar: UIView {
     private lazy var morePanel: VoiceLoungeLivingMorePanel = {
         let panel = VoiceLoungeLivingMorePanel(settings: seatStore.settings, livingActions: livingActions)
         panel.onComment = { [weak self] in self?.onComment?() }
+        panel.onBackgroundMusic = { [weak self] in self?.onBackgroundMusic?() }
+        panel.onAudioEffects = { [weak self] in self?.onAudioEffects?() }
+        panel.onGiftSettings = { [weak self] in
+            guard let self else { return }
+            self.onGiftSettings?()
+        }
         return panel
     }()
 
     private let hostCoMicButton: BottomBarButton
     private let hostMuteButton = BottomBarActionButton(
-        imageName: .micOn, iconSize: 26, iconCenterOffset: -0.5, title: .mute)
-    private let hostMusicButton = BottomBarActionButton(
-        imageName: "livekit_living_setting_music", iconSize: 22, title: .backgroundMusic)
-    private let hostAudioButton = BottomBarActionButton(
-        imageName: .audioEffectsIcon, iconSize: 20.5, title: .hostAudioEffects)
+        imageName: .micOn, iconSize: 26, iconCenterOffset: -0.5, title: .mute, renderingMode: .alwaysOriginal)
+    private let hostVoiceButton = VoiceChangerBarButton(title: .voiceChanger)
     private let hostMoreButton = BottomBarActionButton(imageName: "livekit_living_more", iconSize: 27, title: .more)
-    private var hostActionButtons: [BottomBarActionButton] {
-        [hostMuteButton, hostMusicButton, hostAudioButton, hostMoreButton]
-    }
+    private var hostActionButtons: [UIView] { [hostMuteButton, hostVoiceButton, hostMoreButton] }
 
     private let inputPill = UIControl()
     private let inputPlaceholder = LiveText.voiceLounge(.body, tone: .tertiary)
-    private let audienceMuteButton: BottomBarCircleButton
-    private let audienceAudioButton: BottomBarCircleButton
-    private let audienceCoMicButton: BottomBarCircleButton
-    private let audienceGiftButton: BottomBarCircleButton
-    private var audienceMuteWidth: Constraint?
-    private var audienceMuteSpacing: Constraint?
+    private let audienceActions = UIStackView()
+    private let audienceVoiceButton = BottomBarCircleButton(icon: .voiceChanger)
+    private let audienceCoMicButton = BottomBarCircleButton(icon: .coMic)
+    private let audienceGiftButton = BottomBarCircleButton(icon: .gift)
+    private let audienceMoreButton = BottomBarCircleButton(icon: .more)
+    private var audienceWasOnSeat = false
+    private var isCardActive = false
 
     init(liveID: String, seatStore: VoiceLoungeSeatStore, livingActions: VoiceLoungeLivingActions) {
         self.role = seatStore.role
@@ -48,10 +58,6 @@ final class VoiceLoungeBottomBar: UIView {
         self.seatStore = seatStore
         self.livingActions = livingActions
         hostCoMicButton = BottomBarButton(icon: .coMic, titleKey: "tuilivekit.voiceroom.room.comic")
-        audienceMuteButton = BottomBarCircleButton(icon: .mute)
-        audienceAudioButton = BottomBarCircleButton(icon: .audioEffects)
-        audienceCoMicButton = BottomBarCircleButton(icon: .coMic)
-        audienceGiftButton = BottomBarCircleButton(icon: .gift)
         super.init(frame: .zero)
         setupViews()
         setupConstraints()
@@ -65,11 +71,16 @@ final class VoiceLoungeBottomBar: UIView {
         switch role {
         case .host:
             addSubview(hostCoMicButton)
-            [hostMuteButton, hostMusicButton, hostAudioButton, hostMoreButton].forEach(addSubview)
+            hostActionButtons.forEach(addSubview)
         case .audience:
             addSubview(inputPill)
             inputPill.addSubview(inputPlaceholder)
-            [audienceMuteButton, audienceAudioButton, audienceCoMicButton, audienceGiftButton].forEach(addSubview)
+            addSubview(audienceActions)
+            audienceActions.axis = .horizontal
+            audienceActions.spacing = BottomBarStyle.buttonSpacing
+            audienceActions.distribution = .fillEqually
+            [audienceVoiceButton, audienceCoMicButton, audienceGiftButton, audienceMoreButton].forEach(
+                audienceActions.addArrangedSubview)
         }
     }
 
@@ -82,7 +93,7 @@ final class VoiceLoungeBottomBar: UIView {
                 make.top.greaterThanOrEqualToSuperview()
                 make.bottom.lessThanOrEqualToSuperview()
             }
-            let titles: [String] = [.mute, .unmute, .backgroundMusic, .hostAudioEffects, .more]
+            let titles: [String] = [.mute, .unmute, .voiceChanger, .more]
             let slotWidth = min(52, titles.map(BottomBarActionButton.fittingWidth(for:)).max() ?? 34)
             hostMoreButton.snp.makeConstraints { make in
                 make.trailing.equalToSuperview().inset(12)
@@ -90,16 +101,12 @@ final class VoiceLoungeBottomBar: UIView {
                 make.width.lessThanOrEqualTo(slotWidth)
                 make.width.equalTo(slotWidth).priority(.high)
             }
-            hostAudioButton.snp.makeConstraints { make in
+            hostVoiceButton.snp.makeConstraints { make in
                 make.trailing.equalTo(hostMoreButton.snp.leading).offset(-12)
                 make.centerY.equalTo(hostMoreButton)
             }
-            hostMusicButton.snp.makeConstraints { make in
-                make.trailing.equalTo(hostAudioButton.snp.leading).offset(-12)
-                make.centerY.equalTo(hostMoreButton)
-            }
             hostMuteButton.snp.makeConstraints { make in
-                make.trailing.equalTo(hostMusicButton.snp.leading).offset(-12)
+                make.trailing.equalTo(hostVoiceButton.snp.leading).offset(-12)
                 make.leading.greaterThanOrEqualTo(hostCoMicButton.snp.trailing).offset(12)
                 make.centerY.equalTo(hostMoreButton)
             }
@@ -107,32 +114,16 @@ final class VoiceLoungeBottomBar: UIView {
                 button.snp.makeConstraints { make in make.width.equalTo(hostMoreButton) }
             }
         case .audience:
-            audienceGiftButton.snp.makeConstraints { make in
-                make.trailing.equalToSuperview().inset(12)
+            audienceActions.snp.makeConstraints { make in
+                make.trailing.equalToSuperview().inset(BottomBarStyle.horizontalInset)
                 make.centerY.equalToSuperview()
-                make.size.equalTo(36)
+                make.height.equalTo(BottomBarStyle.buttonSize)
             }
-            audienceCoMicButton.snp.makeConstraints { make in
-                make.trailing.equalTo(audienceGiftButton.snp.leading).offset(-8)
-                make.centerY.equalToSuperview()
-                make.size.equalTo(36)
-            }
-            audienceAudioButton.snp.makeConstraints { make in
-                make.trailing.equalTo(audienceCoMicButton.snp.leading).offset(-8)
-                make.centerY.equalToSuperview()
-                make.size.equalTo(36)
-            }
-            audienceMuteButton.snp.makeConstraints { make in
-                audienceMuteSpacing = make.trailing.equalTo(audienceAudioButton.snp.leading).constraint
-                make.centerY.equalToSuperview()
-                make.height.equalTo(36)
-                audienceMuteWidth = make.width.equalTo(0).constraint
-            }
+            audienceGiftButton.snp.makeConstraints { make in make.width.equalTo(BottomBarStyle.buttonSize) }
             inputPill.snp.makeConstraints { make in
-                make.leading.equalToSuperview().inset(12)
-                make.trailing.equalTo(audienceMuteButton.snp.leading).offset(-10)
-                make.centerY.equalToSuperview()
-                make.height.equalTo(36)
+                make.leading.equalToSuperview().inset(BottomBarStyle.horizontalInset)
+                make.trailing.equalTo(audienceActions.snp.leading).offset(-BottomBarStyle.inputGap)
+                make.centerY.height.equalTo(audienceActions)
             }
             inputPlaceholder.snp.makeConstraints { make in
                 make.leading.trailing.equalToSuperview().inset(14)
@@ -142,6 +133,9 @@ final class VoiceLoungeBottomBar: UIView {
     }
 
     private func setupStyles() {
+        let unsupported = VoiceChangerAIEngine.unsupported
+        hostVoiceButton.setVoiceUnsupported(unsupported)
+        audienceVoiceButton.alpha = unsupported ? 0.45 : 1
         guard role == .audience else { return }
         inputPill.backgroundColor = UIColor.black.withAlphaComponent(0.3)
         inputPill.layer.cornerRadius = 18
@@ -154,30 +148,60 @@ final class VoiceLoungeBottomBar: UIView {
         case .host:
             hostCoMicButton.onTap = { [weak self] in self?.showCoMic() }
             hostMuteButton.onTap = { [weak self] in
-                self?.livingActions.toggleMute()
-                self?.syncMuteIcon()
+                guard let self else { return }
+                self.livingActions.toggleMute()
+                self.syncMuteIcon()
             }
-            hostMusicButton.onTap = { [weak self] in self?.onBackgroundMusic?() }
-            hostAudioButton.onTap = { [weak self] in self?.onAudioEffects?() }
+            hostVoiceButton.onTap = { [weak self] in
+                guard let self else { return }
+                self.tapVoiceChanger()
+            }
             hostMoreButton.onTap = { [weak self] in self?.showHostTools() }
+            seatStore.coGuest.changes.sink { [weak self] in
+                guard let self else { return }
+                self.hostCoMicButton.setBadgeVisible(
+                    !CoGuestStore.create(liveID: self.liveID).state.value.applicants.isEmpty)
+            }.store(in: &cancellables)
+            seatStore.changes.sink { [weak self] in self?.syncMuteIcon() }.store(in: &cancellables)
+            syncMuteIcon()
         case .audience:
             inputPill.addTarget(self, action: #selector(tapInput), for: .touchUpInside)
-            audienceMuteButton.onTap = { [weak self] in self?.toggleAudienceMute() }
-            audienceAudioButton.onTap = { [weak self] in self?.onAudioEffects?() }
+            audienceVoiceButton.onTap = { [weak self] in self?.onVoiceChanger?() }
             audienceCoMicButton.onTap = { [weak self] in self?.showCoMic() }
             audienceGiftButton.onTap = { [weak self] in self?.onGift?() }
-            seatStore.changes.sink { [weak self] in self?.syncAudienceCoMic() }.store(in: &cancellables)
-            seatStore.coGuest.changes.sink { [weak self] in self?.syncAudienceCoMic() }.store(in: &cancellables)
+            audienceMoreButton.onTap = { [weak self] in
+                guard let self else { return }
+                self.onAudienceMore?()
+            }
+            seatStore.coGuest.changes.map { [weak seatStore] in seatStore?.coGuest.isOnSeat == true }.removeDuplicates()
+                .sink { [weak self] _ in
+                    guard let self else { return }
+                    self.syncAudienceCoMic()
+                }.store(in: &cancellables)
             syncAudienceCoMic()
         }
-        guard role == .host else { return }
-        seatStore.coGuest.changes.sink { [weak self] in
-            guard let self else { return }
-            self.hostCoMicButton.setBadgeVisible(
-                !CoGuestStore.create(liveID: self.liveID).state.value.applicants.isEmpty)
-        }.store(in: &cancellables)
-        seatStore.changes.sink { [weak self] in self?.syncMuteIcon() }.store(in: &cancellables)
-        syncMuteIcon()
+
+        let voiceStore = VoiceChangerStore.shared
+        voiceStore.changes.map { [weak voiceStore] in voiceStore?.applied ?? .original }.prepend(voiceStore.applied)
+            .removeDuplicates().sink { [weak self] applied in
+                guard let self else { return }
+                self.syncVoiceButton(applied)
+            }.store(in: &cancellables)
+    }
+
+    private func syncVoiceButton(_ applied: AppliedVoice) {
+        switch role {
+        case .host:
+            if applied.isOriginal {
+                hostVoiceButton.showDefault()
+            } else {
+                hostVoiceButton.showVoice(
+                    image: voiceChangerThumbImage(for: applied), tint: voiceChangerTint(for: applied))
+            }
+        case .audience:
+            audienceVoiceButton.setVoice(
+                applied.isOriginal ? nil : voiceChangerThumbImage(for: applied), tint: voiceChangerTint(for: applied))
+        }
     }
 
     private func syncMuteIcon() {
@@ -206,43 +230,44 @@ final class VoiceLoungeBottomBar: UIView {
 
     func setCommentBanned(_ banned: Bool) { inputPill.alpha = banned ? 0.5 : 1 }
 
+    /// 魔音卡倒计时：主播变声按钮外圈显示剩余进度，生效期间不打开变声面板。
+    func setCardCountdown(left: Int, total: Int) {
+        guard role == .host else { return }
+        isCardActive = left > 0
+        hostVoiceButton.setCardCountdown(left: left, total: total)
+    }
+
+    private func tapVoiceChanger() {
+        guard !isCardActive || VoiceChangerAIEngine.unsupported else {
+            LiveToast.show(
+                LiveKitResources.localizedString("tuilivekit.voicelounge.card.voice_change_blocked"), duration: 3,
+                in: window?.windowScene)
+            return
+        }
+        hostVoiceButton.setBadgeVisible(false)
+        onVoiceChanger?()
+    }
+
     private func showCoMic() {
         switch role {
         case .host: coGuestManagePanel.show()
-        case .audience: tapAudienceCoMic()
-        }
-    }
-
-    private func tapAudienceCoMic() {
-        let coGuest = seatStore.coGuest
-        switch coGuest.guestStatus {
-        case .idle:
-            if coGuest.promptPendingInvitation() { return }
-            guard !seatStore.hasNoFreeGuestSeat else {
-                LiveToast.show(.seatFull)
-                return
-            }
-            coGuest.apply(seatIndex: -1)
-        case .applying: seatStore.promptCancelApplication()
-        case .onSeat: seatStore.promptLeave()
-        }
-    }
-
-    private func toggleAudienceMute() {
-        guard seatStore.toggleSelfMicrophone() else {
-            LiveToast.show(.microphoneLocked)
-            return
+        case .audience: onApplication?(-1)
         }
     }
 
     private func syncAudienceCoMic() {
         guard role == .audience else { return }
-        let onSeat = seatStore.coGuest.guestStatus == .onSeat
-        audienceMuteButton.isHidden = !onSeat
-        audienceMuteButton.setMuted(seatStore.isSelfMicOff)
-        audienceMuteWidth?.update(offset: onSeat ? 36 : 0)
-        audienceMuteSpacing?.update(offset: onSeat ? -8 : 0)
+        let onSeat = seatStore.coGuest.isOnSeat
         audienceCoMicButton.setLeaveBadgeVisible(onSeat)
+        audienceVoiceButton.isHidden = !onSeat
+        let leftSeat = audienceWasOnSeat && !onSeat
+        audienceWasOnSeat = onSeat
+        if leftSeat {
+            // 下麦：收起面板并恢复原声，避免下次上麦带着旧变声推流。
+            onAudienceLeftSeat?()
+            VoiceLoungeVoiceTuner.shared.clearCustom()
+            VoiceChangerStore.shared.endVoiceSession()
+        }
     }
 
     private func showHostTools() { morePanel.show() }
@@ -309,20 +334,19 @@ private final class BottomBarButton: UIControl {
 }
 
 private final class BottomBarCircleButton: UIControl {
-    enum Icon { case mute, audioEffects, coMic, like, gift }
+    enum Icon { case voiceChanger, coMic, gift, more }
 
     var onTap: (() -> Void)?
 
-    private static let micBoxSize: CGFloat = 28
-    private static let audioIconSize: CGFloat = 20
-    private static let audioIconOpticalOffset: CGFloat = 1
-    private static let badgeScale = micBoxSize / 24
+    private static let voiceIconSize: CGFloat = 22
 
     private let icon: Icon
     private let iconView = UIImageView()
-    private let micGlyph = GradientImageView(imageName: "livekit_voicelounge_bar_mic")
-    private let gradientIcon = GradientImageView(imageName: .audioEffectsIcon)
-    private let leaveBadge = CoMicLeaveBadgeView()
+    private let waveGlyph = GradientGlyphView(path: GradientGlyphView.soundWavePath, lineWidth: 2.2)
+    private let voiceAvatar = UIImageView()
+    private lazy var leaveBadge = UIImageView(
+        image: LiveKitResources.image(named: "livekit_voicelounge_audience_co_mic_badge"))
+    private lazy var moreGlyph = GradientImageView(imageName: "livekit_living_more")
 
     init(icon: Icon) {
         self.icon = icon
@@ -335,57 +359,41 @@ private final class BottomBarCircleButton: UIControl {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func setMuted(_ muted: Bool) {
-        micGlyph.setImage(named: muted ? "livekit_voicelounge_bar_muted" : "livekit_voicelounge_bar_mic")
-        accessibilityLabel = muted ? .unmute : .mute
-    }
-
     func setLeaveBadgeVisible(_ visible: Bool) { leaveBadge.isHidden = !visible }
 
-    private var imageSpec: (name: String, size: CGFloat) {
+    /// 变声按钮：已应用声音时显示其圆形头像，原声时显示渐变声波。
+    func setVoice(_ image: UIImage?, tint: UIColor) {
+        guard icon == .voiceChanger else { return }
+        voiceAvatar.image = image
+        voiceAvatar.backgroundColor = tint.withAlphaComponent(0.4)
+        voiceAvatar.layer.borderColor = tint.cgColor
+        voiceAvatar.isHidden = image == nil
+        waveGlyph.isHidden = image != nil
+    }
+
+    private var glyph: (view: UIView, size: CGFloat) {
         switch icon {
-        case .mute, .audioEffects, .coMic: return (.coMicIcon, Self.micBoxSize)
-        case .like: return ("livekit_voiceroom_like", 26)
-        case .gift: return ("livekit_voiceroom_gift", 30)
+        case .voiceChanger: return (waveGlyph, Self.voiceIconSize)
+        case .coMic: return (iconView, 24)
+        case .gift: return (iconView, 30)
+        case .more: return (moreGlyph, 27)
         }
     }
 
     private func setupViews() {
-        switch icon {
-        case .mute: addSubview(micGlyph)
-        case .audioEffects: addSubview(gradientIcon)
-        case .coMic:
-            addSubview(iconView)
-            addSubview(leaveBadge)
-        case .like, .gift: addSubview(iconView)
-        }
+        addSubview(glyph.view)
+        if icon == .voiceChanger { addSubview(voiceAvatar) }
+        if icon == .coMic { addSubview(leaveBadge) }
     }
 
     private func setupConstraints() {
-        switch icon {
-        case .mute:
-            micGlyph.snp.makeConstraints { make in
-                make.center.equalToSuperview()
-                make.size.equalTo(Self.micBoxSize)
-            }
-        case .audioEffects:
-            gradientIcon.snp.makeConstraints { make in
-                make.centerX.equalToSuperview().offset(-Self.audioIconOpticalOffset)
-                make.centerY.equalToSuperview().offset(-Self.audioIconOpticalOffset)
-                make.size.equalTo(Self.audioIconSize)
-            }
-        case .coMic, .like, .gift:
-            iconView.snp.makeConstraints { make in
-                make.center.equalToSuperview()
-                make.size.equalTo(imageSpec.size)
-            }
+        let glyph = self.glyph
+        glyph.view.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.size.equalTo(glyph.size)
         }
-        guard icon == .coMic else { return }
-        leaveBadge.snp.makeConstraints { make in
-            make.centerX.equalTo(iconView.snp.centerX).offset(7 * Self.badgeScale)
-            make.centerY.equalTo(iconView.snp.centerY).offset(7 * Self.badgeScale)
-            make.size.equalTo(CoMicLeaveBadgeView.side)
-        }
+        if icon == .voiceChanger { voiceAvatar.snp.makeConstraints { $0.edges.equalToSuperview() } }
+        if icon == .coMic { leaveBadge.snp.makeConstraints { $0.edges.equalTo(iconView) } }
     }
 
     private func setupStyles() {
@@ -399,15 +407,30 @@ private final class BottomBarCircleButton: UIControl {
         clipsToBounds = false
         iconView.contentMode = .scaleAspectFit
         iconView.isUserInteractionEnabled = false
-        iconView.image = icon == .mute || icon == .audioEffects ? nil : LiveKitResources.image(named: imageSpec.name)
-        leaveBadge.isHidden = true
-        if icon == .mute { accessibilityLabel = .mute }
-        if icon == .audioEffects { accessibilityLabel = .audioEffects }
-        guard icon == .gift else { return }
-        iconView.layer.shadowColor = BottomBarStyle.giftGlow.cgColor
-        iconView.layer.shadowOpacity = 0.42
-        iconView.layer.shadowOffset = CGSize(width: 0, height: 3)
-        iconView.layer.shadowRadius = 3
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        switch icon {
+        case .voiceChanger:
+            accessibilityLabel = .voiceChanger
+            voiceAvatar.contentMode = .scaleAspectFill
+            voiceAvatar.clipsToBounds = true
+            voiceAvatar.layer.borderWidth = 1.4
+            voiceAvatar.isHidden = true
+            voiceAvatar.isUserInteractionEnabled = false
+        case .coMic:
+            accessibilityLabel = LiveKitResources.localizedString("tuilivekit.voiceroom.room.comic")
+            iconView.image = LiveKitResources.image(named: "livekit_voicelounge_audience_co_mic")
+            leaveBadge.isUserInteractionEnabled = false
+            setLeaveBadgeVisible(false)
+        case .gift:
+            accessibilityLabel = LiveKitResources.localizedString("tuilivekit.voiceroom.room.gift")
+            iconView.image = LiveKitResources.image(named: VoiceLoungeBottomBar.giftIconName)
+            iconView.layer.shadowColor = BottomBarStyle.giftGlow.cgColor
+            iconView.layer.shadowOpacity = 0.42
+            iconView.layer.shadowOffset = CGSize(width: 0, height: 3)
+            iconView.layer.shadowRadius = 3
+        case .more: accessibilityLabel = .more
+        }
     }
 
     private func setupBindings() { addTarget(self, action: #selector(tap), for: .touchUpInside) }
@@ -419,6 +442,7 @@ private final class BottomBarCircleButton: UIControl {
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerRadius = bounds.width / 2
+        voiceAvatar.layer.cornerRadius = bounds.width / 2
     }
 
     @objc private func tap() { onTap?() }
@@ -430,6 +454,7 @@ private final class BottomBarActionButton: UIControl {
     private static let iconCenterY: CGFloat = 13.5
     private let iconView = UIImageView()
     private let titleLabel = LiveText(.control, tone: .secondary, alignment: .center)
+    private let renderingMode: UIImage.RenderingMode?
 
     static func fittingWidth(for title: String) -> CGFloat {
         let label = LiveText(.control, tone: .secondary, alignment: .center)
@@ -437,7 +462,11 @@ private final class BottomBarActionButton: UIControl {
         return max(34, ceil(label.intrinsicContentSize.width))
     }
 
-    init(imageName: String, iconSize: CGFloat, iconCenterOffset: CGFloat = 0, title: String) {
+    init(
+        imageName: String, iconSize: CGFloat, iconCenterOffset: CGFloat = 0, title: String,
+        renderingMode: UIImage.RenderingMode? = nil
+    ) {
+        self.renderingMode = renderingMode
         super.init(frame: .zero)
         iconView.contentMode = .scaleAspectFit
         iconView.isUserInteractionEnabled = false
@@ -472,12 +501,157 @@ private final class BottomBarActionButton: UIControl {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func setImage(named name: String) { iconView.image = LiveKitResources.image(named: name) }
+    func setImage(named name: String) {
+        let image = LiveKitResources.image(named: name)
+        iconView.image = renderingMode.flatMap { image?.withRenderingMode($0) } ?? image
+    }
 
     func setTitle(_ title: String) {
         titleLabel.text = title
         accessibilityLabel = title
     }
+
+    @objc private func tap() { onTap?() }
+}
+
+/// Host "变声" entry: a gradient sound-wave glyph with a "new" red dot.
+/// Matches `BottomBarActionButton` metrics so it aligns in the host action row.
+private final class VoiceChangerBarButton: UIControl {
+    var onTap: (() -> Void)?
+
+    private static let iconCenterY: CGFloat = 13.5
+    private let glyph = GradientGlyphView(path: GradientGlyphView.soundWavePath, lineWidth: 2.2)
+    private let avatarView = UIImageView()
+    private let titleLabel = LiveText(.control, tone: .secondary, alignment: .center)
+    private let badge = UIView()
+    private let cardTrack = CAShapeLayer()
+    private let cardArc = CAShapeLayer()
+
+    init(title: String) {
+        super.init(frame: .zero)
+        addSubview(glyph)
+
+        avatarView.contentMode = .scaleAspectFill
+        avatarView.clipsToBounds = true
+        avatarView.layer.cornerRadius = 13
+        avatarView.layer.borderWidth = 1.4
+        avatarView.isHidden = true
+        avatarView.isUserInteractionEnabled = false
+        addSubview(avatarView)
+
+        for ring in [cardTrack, cardArc] {
+            ring.fillColor = UIColor.clear.cgColor
+            ring.lineWidth = 2
+            ring.lineCap = .round
+            ring.isHidden = true
+            layer.addSublayer(ring)
+        }
+        cardTrack.strokeColor = UIColor(red: 1, green: 0.84, blue: 0.44, alpha: 0.22).cgColor
+        cardArc.strokeColor = UIColor(red: 1, green: 0.84, blue: 0.44, alpha: 1).cgColor
+        cardArc.shadowColor = UIColor(red: 1, green: 0.75, blue: 0.31, alpha: 1).cgColor
+        cardArc.shadowOpacity = 0.6
+        cardArc.shadowRadius = 3
+        cardArc.shadowOffset = .zero
+
+        badge.backgroundColor = VoiceLoungeColor.rose
+        badge.layer.cornerRadius = 3.5
+        badge.isUserInteractionEnabled = false
+        addSubview(badge)
+
+        titleLabel.text = title
+        titleLabel.adjustsFontSizeToFitWidth = true
+        titleLabel.minimumScaleFactor = 0.67
+        titleLabel.applyBottomBarShadow()
+        titleLabel.isUserInteractionEnabled = false
+        addSubview(titleLabel)
+
+        snp.makeConstraints { make in
+            make.width.greaterThanOrEqualTo(34)
+            make.height.equalTo(46)
+        }
+        glyph.snp.makeConstraints { make in
+            make.centerY.equalTo(snp.top).offset(Self.iconCenterY)
+            make.centerX.equalToSuperview()
+            make.size.equalTo(26)
+        }
+        avatarView.snp.makeConstraints { make in
+            make.center.equalTo(glyph)
+            make.size.equalTo(26)
+        }
+        badge.snp.makeConstraints { make in
+            make.size.equalTo(7)
+            make.centerX.equalTo(glyph.snp.trailing).offset(-2)
+            make.centerY.equalTo(glyph.snp.top).offset(3)
+        }
+        titleLabel.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview()
+            make.top.equalToSuperview().offset(30)
+            make.height.equalTo(16)
+        }
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        accessibilityLabel = title
+        addTarget(self, action: #selector(tap), for: .touchUpInside)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func setBadgeVisible(_ visible: Bool) { badge.isHidden = !visible }
+
+    /// Applied a voice → swap the sound-wave glyph for the voice's round avatar.
+    func showVoice(image: UIImage?, tint: UIColor) {
+        avatarView.image = image
+        avatarView.backgroundColor = tint.withAlphaComponent(0.4)
+        avatarView.layer.borderColor = tint.cgColor
+        avatarView.isHidden = false
+        glyph.isHidden = true
+        applyVoiceBorder()
+        setBadgeVisible(false)
+    }
+
+    private var cardActive = false
+    private var cardLeft = -1
+    private var cardTotal = -1
+
+    /// 魔音卡倒计时期间只保留金色外圈，头像自身的变声描边先收起。
+    private func applyVoiceBorder() { avatarView.layer.borderWidth = cardActive ? 0 : 1.4 }
+
+    /// 魔音卡进度外圈：按剩余秒数连续转动，0 时隐藏。
+    func setCardCountdown(left: Int, total: Int) {
+        guard left != cardLeft || total != cardTotal else { return }
+        cardLeft = left
+        cardTotal = total
+        cardActive = total > 0 && left > 0
+        cardTrack.isHidden = !cardActive
+        cardArc.isHidden = !cardActive
+        cardArc.animateCardCountdown(left: left, total: total)
+        applyVoiceBorder()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let center = CGPoint(x: bounds.midX, y: Self.iconCenterY)
+        let path = UIBezierPath(
+            arcCenter: center, radius: 16, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true)
+        cardTrack.path = path.cgPath
+        cardArc.path = path.cgPath
+    }
+
+    /// Restored to original → show the default gradient sound-wave glyph.
+    func showDefault() {
+        avatarView.isHidden = true
+        avatarView.image = nil
+        glyph.isHidden = false
+    }
+
+    private var normalAlpha: CGFloat = 1
+
+    func setVoiceUnsupported(_ unsupported: Bool) {
+        normalAlpha = unsupported ? 0.45 : 1
+        alpha = normalAlpha
+    }
+
+    override var isHighlighted: Bool { didSet { alpha = isHighlighted ? normalAlpha * 0.65 : normalAlpha } }
 
     @objc private func tap() { onTap?() }
 }
@@ -488,6 +662,63 @@ private extension UILabel {
         layer.shadowOffset = CGSize(width: 0, height: 1)
         layer.shadowRadius = 2
         layer.shadowOpacity = 1
+    }
+}
+
+final class GradientGlyphView: UIView {
+    private let path: UIBezierPath
+    private let lineWidth: CGFloat
+    private let gradientLayer = CAGradientLayer()
+    private let maskLayer = CAShapeLayer()
+
+    init(path: UIBezierPath, lineWidth: CGFloat) {
+        self.path = path
+        self.lineWidth = lineWidth
+        super.init(frame: .zero)
+        setupViews()
+        setupStyles()
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func setupViews() {
+        gradientLayer.mask = maskLayer
+        layer.addSublayer(gradientLayer)
+    }
+
+    private func setupStyles() {
+        isUserInteractionEnabled = false
+        gradientLayer.colors = BottomBarStyle.glyphGradient.map(\.cgColor)
+        gradientLayer.locations = [0, 0.48, 1]
+        gradientLayer.startPoint = .zero
+        gradientLayer.endPoint = CGPoint(x: 1, y: 1)
+        maskLayer.fillColor = UIColor.clear.cgColor
+        maskLayer.strokeColor = UIColor.black.cgColor
+        maskLayer.lineCap = .round
+        maskLayer.lineJoin = .round
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let scale = bounds.width / 24
+        let scaled = path.copy() as? UIBezierPath ?? UIBezierPath()
+        scaled.apply(CGAffineTransform(scaleX: scale, y: scale))
+        gradientLayer.frame = bounds
+        maskLayer.frame = bounds
+        maskLayer.lineWidth = lineWidth * scale
+        maskLayer.path = scaled.cgPath
+    }
+
+    func setColors(_ colors: [UIColor]) { gradientLayer.colors = colors.map(\.cgColor) }
+
+    static var soundWavePath: UIBezierPath {
+        let path = UIBezierPath()
+        let bars: [(x: CGFloat, half: CGFloat)] = [(4, 3.5), (8, 6.5), (12, 9.5), (16, 6.5), (20, 3.5)]
+        bars.forEach { bar in
+            path.move(to: CGPoint(x: bar.x, y: 12 - bar.half))
+            path.addLine(to: CGPoint(x: bar.x, y: 12 + bar.half))
+        }
+        return path
     }
 }
 
@@ -519,49 +750,14 @@ private final class GradientImageView: UIView {
     }
 }
 
-private final class CoMicLeaveBadgeView: UIView {
-    static let side: CGFloat = 11
-
-    private static let cutoutRadius: CGFloat = 4.8
-    private let cutoutLayer = CAShapeLayer()
-    private let ringGlyph = GradientImageView(imageName: "livekit_voicelounge_leave_badge")
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        setupViews()
-        setupConstraints()
-        setupStyles()
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    private func setupViews() {
-        layer.addSublayer(cutoutLayer)
-        addSubview(ringGlyph)
-    }
-
-    private func setupConstraints() { ringGlyph.snp.makeConstraints { make in make.edges.equalToSuperview() } }
-
-    private func setupStyles() {
-        isUserInteractionEnabled = false
-        cutoutLayer.fillColor = BottomBarStyle.badgeCutout.cgColor
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        cutoutLayer.frame = bounds
-        cutoutLayer.path =
-            UIBezierPath(arcCenter: center, radius: Self.cutoutRadius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
-            .cgPath
-    }
-}
-
 private enum BottomBarStyle {
+    static let horizontalInset: CGFloat = 12
+    static let buttonSize: CGFloat = 36
+    static let buttonSpacing: CGFloat = 8
+    static let inputGap: CGFloat = 10
     static let circleBackground = UIColor(red: 10 / 255, green: 10 / 255, blue: 15 / 255, alpha: 0.34)
     static let circleBorder = UIColor.white.withAlphaComponent(0.08)
     static let giftGlow = UIColor(red: 1, green: 20 / 255, blue: 139 / 255, alpha: 1)
-    static let badgeCutout = UIColor(red: 12 / 255, green: 13 / 255, blue: 18 / 255, alpha: 1)
     static let glyphGradient: [UIColor] = [
         UIColor(red: 1, green: 122 / 255, blue: 198 / 255, alpha: 1),
         UIColor(red: 192 / 255, green: 101 / 255, blue: 240 / 255, alpha: 1),
@@ -571,21 +767,13 @@ private enum BottomBarStyle {
 
 private extension String {
     static let coMicIcon = "livekit_voiceroom_comic"
-    static let audioEffectsIcon = "livekit_living_setting_audio"
-    static let micOn = "livekit_coguest_seat_mic"
-    static let micOff = "livekit_coguest_seat_muted"
+    static let micOn = "livekit_voicelounge_bar_mic"
+    static let micOff = "livekit_voicelounge_bar_muted"
 
     static var mute: String { LiveKitResources.localizedString("tuilivekit.voiceroom.living.mute") }
     static var unmute: String { LiveKitResources.localizedString("tuilivekit.voiceroom.living.unmute") }
-    static var backgroundMusic: String { LiveKitResources.localizedString("tuilivekit.voiceroom.living.bgm") }
-    static var hostAudioEffects: String {
-        LiveKitResources.localizedString("tuilivekit.voiceroom.living.host_audio_effects")
-    }
-
-    static var audioEffects: String { LiveKitResources.localizedString("tuilivekit.voiceroom.prepare.more_audio") }
+    static var voiceChanger: String { LiveKitResources.localizedString("tuilivekit.voiceroom.voice.title") }
     static var more: String { LiveKitResources.localizedString("tuilivekit.voiceroom.room.more") }
-    static var microphoneLocked: String { LiveKitResources.localizedString("tuilivekit.voiceroom.seat.muted_by_host") }
-    static var seatFull: String { LiveKitResources.localizedString("tuilivekit.player.coguest.error.seat_full") }
 
     static var inputPlaceholder: String {
         LiveKitResources.localizedString("tuilivekit.voiceroom.room.input_placeholder")

@@ -4,6 +4,121 @@ import Kingfisher
 import SnapKit
 import UIKit
 
+final class VoiceLoungeApplicationPanel: BottomSheetView {
+    var onConfirm: ((Int) -> Void)?
+    var onCancelApplication: (() -> Void)?
+    var isShowingCancellation: Bool { isPresented && seatIndex == nil }
+    private var seatIndex: Int?
+    private let avatars = UIView()
+    private let hostAvatar = UIImageView()
+    private let selfAvatar = UIImageView()
+    private let button = UIButton(type: .custom)
+    private let gradient = CAGradientLayer()
+
+    override var sheetHeight: CGFloat {
+        Style.top + Style.avatarSize + Style.buttonSpacing + Style.buttonHeight + Style.bottom + safeAreaInsets.bottom
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        accessibilityViewIsModal = true
+        contentView.addSubview(avatars)
+        avatars.addSubview(hostAvatar)
+        avatars.addSubview(selfAvatar)
+        contentView.addSubview(button)
+        avatars.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(Style.top)
+            make.centerX.equalToSuperview()
+            make.size.equalTo(CGSize(width: 2 * Style.avatarSize - Style.overlap, height: Style.avatarSize))
+        }
+        hostAvatar.snp.makeConstraints { make in
+            make.left.top.bottom.equalToSuperview()
+            make.width.equalTo(Style.avatarSize)
+        }
+        selfAvatar.snp.makeConstraints { make in
+            make.right.top.bottom.equalToSuperview()
+            make.width.equalTo(Style.avatarSize)
+        }
+        button.snp.makeConstraints { make in
+            make.top.equalTo(avatars.snp.bottom).offset(Style.buttonSpacing)
+            make.leading.trailing.equalTo(safeAreaLayoutGuide).inset(Style.inset)
+            make.height.equalTo(Style.buttonHeight)
+        }
+        for avatar in [hostAvatar, selfAvatar] {
+            avatar.contentMode = .scaleAspectFill
+            avatar.backgroundColor = LiveTheme.Color.canvasBackground
+            avatar.clipsToBounds = true
+            avatar.layer.cornerRadius = Style.avatarSize / 2
+            avatar.layer.borderWidth = Style.avatarBorderWidth
+        }
+        button.layer.cornerRadius = Style.buttonHeight / 2
+        button.clipsToBounds = true
+        button.titleLabel?.font = LiveText.voiceLounge(.action).font
+        button.setTitleColor(.white, for: .normal)
+        gradient.startPoint = CGPoint(x: 0, y: 0.5)
+        gradient.endPoint = CGPoint(x: 1, y: 0.5)
+        button.layer.insertSublayer(gradient, at: 0)
+        button.addTarget(self, action: #selector(confirm), for: .touchUpInside)
+    }
+
+    func show(seatIndex: Int?, hostAvatarURL: String, selfAvatarURL: String, skin: VoiceLoungeSkin) {
+        guard !isPresented else { return }
+        self.seatIndex = seatIndex
+        let isCancellation = seatIndex == nil
+        let titleKey =
+            isCancellation ? "tuilivekit.voiceroom.comic.cancel_apply" : "tuilivekit.voiceroom.comic.voice_apply"
+        button.setTitle(LiveKitResources.localizedString(titleKey), for: .normal)
+        button.setTitleColor(isCancellation ? LiveTheme.Color.text(.secondary) : .white, for: .normal)
+        button.layer.borderWidth = isCancellation ? 1 : 0
+        button.layer.borderColor = UIColor.white.withAlphaComponent(0.16).cgColor
+        gradient.colors = skin.applicationGradientColors.map(\.cgColor)
+        gradient.isHidden = isCancellation
+        for avatar in [hostAvatar, selfAvatar] { avatar.layer.borderColor = skin.mid.cgColor }
+        let placeholder = LiveKitResources.image(named: "livekit_livelist_default_avatar")
+        hostAvatar.kf.setImage(with: URL(string: hostAvatarURL), placeholder: placeholder)
+        selfAvatar.kf.setImage(with: URL(string: selfAvatarURL), placeholder: placeholder)
+        present()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.frame = button.bounds
+        CATransaction.commit()
+    }
+
+    override func sheetWillDismiss() {
+        seatIndex = nil
+        hostAvatar.kf.cancelDownloadTask()
+        selfAvatar.kf.cancelDownloadTask()
+    }
+
+    override func accessibilityPerformEscape() -> Bool {
+        guard isPresented else { return false }
+        dismiss()
+        return true
+    }
+
+    @objc private func confirm() {
+        guard isPresented else { return }
+        let selectedSeatIndex = seatIndex
+        dismiss()
+        if let selectedSeatIndex { onConfirm?(selectedSeatIndex) } else { onCancelApplication?() }
+    }
+
+    private enum Style {
+        static let avatarSize: CGFloat = 60
+        static let avatarBorderWidth: CGFloat = 1.5
+        static let overlap: CGFloat = 13
+        static let top: CGFloat = 34
+        static let buttonSpacing: CGFloat = 22
+        static let buttonHeight: CGFloat = 48
+        static let inset: CGFloat = 18
+        static let bottom: CGFloat = 12
+    }
+}
+
 final class VoiceLoungeCoGuestManagePanel: BottomSheetView {
     private enum Section: Int, CaseIterable { case connected, applicants }
 
@@ -18,7 +133,7 @@ final class VoiceLoungeCoGuestManagePanel: BottomSheetView {
         let selfID = LoginStore.shared.state.value.loginUserInfo?.userID ?? ""
         return coGuestState.connected.filter { $0.userID != selfID }
     }
-    private var applicants: [LiveUserInfo] { coGuestState.applicants }
+    private var hostReceivedApplications: [LiveUserInfo] { coGuestState.applicants }
     private var isSeatFull: Bool { store.hasNoFreeGuestSeat }
     private var skin: VoiceLoungeSkin { store.skin }
 
@@ -74,7 +189,7 @@ final class VoiceLoungeCoGuestManagePanel: BottomSheetView {
         if #available(iOS 15.0, *) { tableView.sectionHeaderTopPadding = 0 }
     }
 
-    private func hangUp(userID: String) {
+    private func kickUserOffSeat(userID: String) {
         LiveSeatStore.create(liveID: liveID).kickUserOutOfSeat(userID: userID) { result in
             Task { @MainActor in
                 if case .failure(let error) = result { LiveToast.show(VoiceLoungeErrorText.coGuest(error)) }
@@ -87,21 +202,21 @@ final class VoiceLoungeCoGuestManagePanel: BottomSheetView {
     private func bind(_ header: MicSectionHeader, for section: Section) {
         switch section {
         case .connected: header.bind(title: .connectedTitle, showsDivider: !connected.isEmpty)
-        case .applicants: header.bind(title: .appliedTitle("\(applicants.count)"), showsDivider: true)
+        case .applicants: header.bind(title: .appliedTitle("\(hostReceivedApplications.count)"), showsDivider: true)
         }
     }
 
     private func isEmpty(_ section: Section) -> Bool {
         switch section {
         case .connected: return connected.isEmpty
-        case .applicants: return applicants.isEmpty
+        case .applicants: return hostReceivedApplications.isEmpty
         }
     }
 
     private func rowCount(_ section: Section) -> Int {
         switch section {
         case .connected: return max(1, connected.count)
-        case .applicants: return max(1, applicants.count)
+        case .applicants: return max(1, hostReceivedApplications.count)
         }
     }
 }
@@ -150,22 +265,26 @@ extension VoiceLoungeCoGuestManagePanel: UITableViewDataSource, UITableViewDeleg
                 name: user.userName.isEmpty ? userID : user.userName, avatarURL: user.avatarURL,
                 actions: [.init(title: .hangUp, showsMic: false, style: .destructive, isEnabled: true)], isLast: isLast,
                 skin: skin)
-            cell.onAction = { [weak self] _ in self?.hangUp(userID: userID) }
+            cell.onAction = { [weak self] _ in self?.kickUserOffSeat(userID: userID) }
         case .applicants:
-            let user = applicants[indexPath.row]
+            let user = hostReceivedApplications[indexPath.row]
             let userID = user.userID
-            let isPending = coGuest.pendingUserIDs.contains(userID)
+            let isHostActionInFlight = coGuest.isHostActionInFlight(userID: userID)
             let accept = MicUserCell.ButtonSpec(
                 title: isSeatFull ? .full : .connect, showsMic: !isSeatFull, style: isSeatFull ? .disabled : .tinted,
-                isEnabled: !isSeatFull && !isPending)
+                isEnabled: !isSeatFull && !isHostActionInFlight)
             let reject = MicUserCell.ButtonSpec(
-                title: .rejectApply, showsMic: false, style: .destructive, isEnabled: !isPending)
+                title: .rejectApply, showsMic: false, style: .destructive, isEnabled: !isHostActionInFlight)
             cell.bind(
                 name: user.userName.isEmpty ? userID : user.userName, avatarURL: user.avatarURL,
                 actions: [accept, reject], isLast: isLast, skin: skin)
             cell.onAction = { [weak self] index in
                 guard let self else { return }
-                if index == 0 { self.coGuest.accept(userID: userID) } else { self.coGuest.reject(userID: userID) }
+                if index == 0 {
+                    self.coGuest.acceptApplication(userID: userID)
+                } else {
+                    self.coGuest.rejectApplication(userID: userID)
+                }
             }
         }
         return cell

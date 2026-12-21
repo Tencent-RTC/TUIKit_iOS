@@ -363,28 +363,18 @@ private final class PrepareToolButton: UIControl {
 }
 
 private final class StartLiveButton: UIControl {
-    private let borderGradientLayer = CAGradientLayer()
-    private let innerGradientLayer = CAGradientLayer()
+    private let fillGradientLayer = CAGradientLayer()
     private let dotView = UIView()
     private let titleLabel = LiveText.voiceLounge(.dialogTitle, alignment: .center)
     private let contentStack = UIStackView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        borderGradientLayer.colors = [VoiceLoungeColor.prepareDeep.cgColor, VoiceLoungeColor.prepareMid.cgColor]
-        borderGradientLayer.startPoint = CGPoint(x: 0, y: 1)
-        borderGradientLayer.endPoint = CGPoint(x: 1, y: 0)
-
-        innerGradientLayer.colors = [
-            VoiceLoungeColor.prepareDeep.cgColor, VoiceLoungeColor.prepareMid.cgColor,
-            VoiceLoungeColor.prepareLight.cgColor,
-        ]
-        innerGradientLayer.locations = [0, 0.55, 1]
-        innerGradientLayer.startPoint = CGPoint(x: 0, y: 1)
-        innerGradientLayer.endPoint = CGPoint(x: 1, y: 0)
-
-        layer.insertSublayer(borderGradientLayer, at: 0)
-        layer.insertSublayer(innerGradientLayer, above: borderGradientLayer)
+        fillGradientLayer.locations = [0, 0.55, 1]
+        fillGradientLayer.startPoint = CGPoint(x: 0, y: 1)
+        fillGradientLayer.endPoint = CGPoint(x: 1, y: 0)
+        layer.insertSublayer(fillGradientLayer, at: 0)
+        applySkin(.defaultSkin)
         layer.shadowColor = VoiceLoungeColor.prepareDeep.cgColor
         layer.shadowOpacity = 0.4
         layer.shadowOffset = CGSize(width: 0, height: 8)
@@ -418,18 +408,15 @@ private final class StartLiveButton: UIControl {
     func setTitle(_ title: String) { titleLabel.text = title }
 
     func applySkin(_ skin: VoiceLoungeSkin) {
-        borderGradientLayer.colors = [skin.deep.cgColor, skin.mid.cgColor]
-        innerGradientLayer.colors = [skin.deep.cgColor, skin.mid.cgColor, skin.light.cgColor]
+        fillGradientLayer.colors = [skin.deep.cgColor, skin.mid.cgColor, skin.light.cgColor]
         layer.shadowColor = skin.deep.cgColor
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let radius = bounds.height / 2
-        borderGradientLayer.frame = bounds
-        borderGradientLayer.cornerRadius = radius
-        innerGradientLayer.frame = bounds.insetBy(dx: 1, dy: 1)
-        innerGradientLayer.cornerRadius = max(0, (bounds.height - 2) / 2)
+        fillGradientLayer.frame = bounds
+        fillGradientLayer.cornerRadius = radius
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath
     }
 }

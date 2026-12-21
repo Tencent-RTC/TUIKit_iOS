@@ -21,6 +21,9 @@ import SnapKit
 final class GiftDisplayView: UIView {
     var onNoticeContentHeightChanged: ((CGFloat) -> Void)?
     var noticeContentHeight: CGFloat { noticeView.visibleContentHeight }
+    var showsNoticeAvatarBorder = true { didSet { noticeView.showsAvatarBorder = showsNoticeAvatarBorder } }
+    /// 可选过滤：返回 false 的礼物不弹提词条也不播特效动画。语聊房用它挡掉魔音卡，直播端不设置。
+    var giftNameFilter: ((String) -> Bool)?
 
     private enum Constants {
         static let horizontalInset: CGFloat = 12
@@ -33,6 +36,7 @@ final class GiftDisplayView: UIView {
         let comboKey: GiftDisplayItem.ComboKey
         let gift: GiftDisplayItem
         let presentationID: UUID?
+        let animationID: UUID?
         var remainingCount: UInt
         var isDisplayed: Bool
     }
@@ -68,9 +72,11 @@ final class GiftDisplayView: UIView {
     private var activatedLiveID: String?
     private var activationID = UUID()
     private let presentationGeneration = PresentationGeneration()
+    private let fullscreenAnimationGeneration = PresentationGeneration()
     private var isPresentationEnabled = true
     private var isLandscapeMode = false
-    private var isAnimationEnabled = true
+    private var isLandscapePresentationEnabled = true
+    private var isFullscreenGiftAnimationEnabled = true
     private var isInBackground = UIApplication.shared.applicationState == .background
     private var isActive = true
     private var localGiftReservations: [LocalGiftReservation] = []
@@ -142,8 +148,8 @@ final class GiftDisplayView: UIView {
         resetPresentation()
     }
 
-    private var canPresent: Bool {
-        isActive && activatedLiveID != nil && window != nil && isPresentationEnabled && isAnimationEnabled
+    private var canPresentNotices: Bool {
+        isActive && activatedLiveID != nil && window != nil && isPresentationEnabled && isLandscapePresentationEnabled
             && !isInBackground
     }
 
@@ -154,27 +160,38 @@ final class GiftDisplayView: UIView {
 
     @objc private func updateAnimationPresentation() {
         let enabled = !isLandscapeMode || GiftDisplayConfig.isLandscapeGiftAnimationEnabled
-        guard isAnimationEnabled != enabled else { return }
-        isAnimationEnabled = enabled
+        guard isLandscapePresentationEnabled != enabled else { return }
+        isLandscapePresentationEnabled = enabled
         noticeViewport.isHidden = !enabled
         resetPresentation()
     }
 
-    func show(_ gift: GiftDisplayItem) {
-        guard canPresent else { return }
+    /// The room preference only resets animations. Notices and local SDK echo reservations stay intact.
+    func setFullscreenGiftAnimationEnabled(_ enabled: Bool) {
+        guard isFullscreenGiftAnimationEnabled != enabled else { return }
+        isFullscreenGiftAnimationEnabled = enabled
+        fullscreenAnimationGeneration.reset()
+        if !enabled { animationView.reset() }
+    }
+
+    private func show(_ gift: GiftDisplayItem, animationID: UUID?) {
+        guard canPresentNotices, giftNameFilter?(gift.name) ?? true else { return }
         noticeView.enqueue(gift)
-        if gift.isAdvanced { animationView.enqueue(resourceURL: gift.resourceURL) }
+        if gift.isAdvanced, isFullscreenGiftAnimationEnabled, animationID == fullscreenAnimationGeneration.current {
+            animationView.enqueue(resourceURL: gift.resourceURL)
+        }
     }
 
     @discardableResult func reserveLocalGift(_ gift: GiftDisplayItem) -> UUID? {
-        guard isActive, activatedLiveID != nil, gift.count > 0 else { return nil }
+        guard isActive, activatedLiveID != nil, gift.count > 0, giftNameFilter?(gift.name) ?? true else { return nil }
         let id = UUID()
         localGiftReservations.append(
             LocalGiftReservation(
                 id: id, comboKey: gift.comboKey, gift: gift,
                 // Hidden sends still need an SDK echo reservation, but never a preview.
-                presentationID: canPresent ? presentationGeneration.current : nil, remainingCount: gift.count,
-                isDisplayed: false))
+                presentationID: canPresentNotices ? presentationGeneration.current : nil,
+                animationID: isFullscreenGiftAnimationEnabled ? fullscreenAnimationGeneration.current : nil,
+                remainingCount: gift.count, isDisplayed: false))
         return id
     }
 
@@ -184,7 +201,8 @@ final class GiftDisplayView: UIView {
         else { return }
         localGiftReservations[index].isDisplayed = true
         guard localGiftReservations[index].presentationID == presentationGeneration.current else { return }
-        show(Self.copy(localGiftReservations[index].gift, count: localGiftReservations[index].remainingCount))
+        let reservation = localGiftReservations[index]
+        show(Self.copy(reservation.gift, count: reservation.remainingCount), animationID: reservation.animationID)
     }
 
     func cancelLocalGift(id: UUID) { removeLocalGiftReservation(id: id) }
@@ -244,11 +262,12 @@ final class GiftDisplayView: UIView {
         giftStore.setLanguage(LiveKitResources.giftLanguageCode)
 
         let presentationGeneration = presentationGeneration
-        giftStore.giftEventPublisher.map { ($0, presentationGeneration.current) }.receive(on: DispatchQueue.main).sink {
-            [weak self] event, presentationID in
-            guard let self, self.activationID == activationID else { return }
-            self.receive(event, presentationID: presentationID)
-        }.store(in: &cancellables)
+        let fullscreenAnimationGeneration = fullscreenAnimationGeneration
+        giftStore.giftEventPublisher.map { ($0, presentationGeneration.current, fullscreenAnimationGeneration.current) }
+            .receive(on: DispatchQueue.main).sink { [weak self] event, presentationID, animationID in
+                guard let self, self.activationID == activationID else { return }
+                self.receive(event, presentationID: presentationID, animationID: animationID)
+            }.store(in: &cancellables)
     }
 
     private func deactivate() {
@@ -259,7 +278,7 @@ final class GiftDisplayView: UIView {
         resetSession()
     }
 
-    private func receive(_ event: GiftEvent, presentationID: UUID) {
+    private func receive(_ event: GiftEvent, presentationID: UUID, animationID: UUID) {
         let payload: (String, Gift, UInt, LiveUserInfo, LiveUserInfo?)
         switch event {
         case let .onReceiveGiftWithReceiver(liveID, gift, count, sender, receiver) where hostUserID != nil:
@@ -275,9 +294,12 @@ final class GiftDisplayView: UIView {
             giftID: gift.giftID, name: gift.name, iconURL: gift.iconURL, resourceURL: gift.resourceURL,
             coins: gift.coins, count: count, senderID: sender.userID, senderName: sender.userName,
             senderAvatarURL: sender.avatarURL, receiverID: receiverID, receiverName: receiver?.userName ?? "")
-        let visibleCounts = consumeLocalGiftReservations(comboKey: receivedGift.comboKey, count: receivedGift.count)
+        let visibleGifts = consumeLocalGiftReservations(
+            comboKey: receivedGift.comboKey, count: receivedGift.count, animationID: animationID)
         guard presentationID == presentationGeneration.current else { return }
-        for visibleCount in visibleCounts { show(Self.copy(receivedGift, count: visibleCount)) }
+        for (visibleCount, animationID) in visibleGifts {
+            show(Self.copy(receivedGift, count: visibleCount), animationID: animationID)
+        }
     }
 
     func noticeReceiverID(_ receiverID: String?) -> String {
@@ -285,9 +307,11 @@ final class GiftDisplayView: UIView {
         return receiverID
     }
 
-    private func consumeLocalGiftReservations(comboKey: GiftDisplayItem.ComboKey, count: UInt) -> [UInt] {
+    private func consumeLocalGiftReservations(comboKey: GiftDisplayItem.ComboKey, count: UInt, animationID: UUID) -> [(
+        UInt, UUID?
+    )] {
         var unconsumedCount = count
-        var visibleCounts: [UInt] = []
+        var visibleGifts: [(UInt, UUID?)] = []
         var index = 0
         while index < localGiftReservations.count, unconsumedCount > 0 {
             guard localGiftReservations[index].comboKey == comboKey else {
@@ -301,7 +325,8 @@ final class GiftDisplayView: UIView {
             if !localGiftReservations[index].isDisplayed,
                 localGiftReservations[index].presentationID == presentationGeneration.current, consumed > 0
             {
-                visibleCounts.append(consumed)
+                let reservedAnimationID = localGiftReservations[index].animationID
+                visibleGifts.append((consumed, reservedAnimationID == animationID ? animationID : nil))
             }
             unconsumedCount -= consumed
             localGiftReservations[index].remainingCount -= consumed
@@ -311,8 +336,8 @@ final class GiftDisplayView: UIView {
                 index += 1
             }
         }
-        if unconsumedCount > 0 { visibleCounts.append(unconsumedCount) }
-        return visibleCounts
+        if unconsumedCount > 0 { visibleGifts.append((unconsumedCount, animationID)) }
+        return visibleGifts
     }
 
     private func removeLocalGiftReservation(id: UUID) {

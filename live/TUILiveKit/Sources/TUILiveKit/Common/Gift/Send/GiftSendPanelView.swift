@@ -3,6 +3,22 @@ import Combine
 import SnapKit
 import UIKit
 
+/// 礼物面板扩展页：排在分类最前的自定义 tab（当前只给语聊房「魔音卡」用）。
+/// 语聊房的分类归组也由扩展页决定；直播与播放器不设置扩展页，面板行为完全不变。
+@MainActor protocol GiftPanelExtraPage: AnyObject {
+    var title: String { get }
+    var isVisible: Bool { get }
+    /// 用后台分类排一次其余 tab；即使扩展页隐藏也执行。
+    func arrange(_ categories: [GiftSendPanelView.GiftCategoryGroup]) -> [GiftSendPanelView.GiftCategoryGroup]
+    /// 创建本页视图；`onSend` 交由面板按普通礼物发送一次。
+    func makeView(onSend: @escaping (GiftSendPanelView.GiftItem) -> Void) -> UIView
+    func canSendGift() -> Bool
+    /// 面板收起时停止试听等资源。
+    func release()
+}
+
+extension GiftPanelExtraPage { func canSendGift() -> Bool { true } }
+
 @MainActor final class GiftSendPanelView: UIView {
     struct GiftItem: Equatable {
         let id: String
@@ -31,6 +47,18 @@ import UIKit
     var onSendGift: ((GiftItem, Int) -> Void)?
     var onAdvancedComboStart: ((GiftItem) -> Void)?
     var onPresentationChanged: ((Bool, CGFloat) -> Void)?
+    /// 可选扩展页，设置后在面板下次拉取礼物时生效。
+    var extraPage: GiftPanelExtraPage?
+    /// 可选分类 Tab 选中色：设置后选中 Tab 不画下划线、文字改用该色；为 nil 时保持默认白字 + 蓝色下划线。
+    var selectedTabColor: UIColor? {
+        get { categoryTabs.selectedColor }
+        set { categoryTabs.selectedColor = newValue }
+    }
+
+    private static let extraCategoryID = "livekit_gift_panel_extra_page"
+    private var extraView: UIView?
+    private var pageOffset: Int { extraView == nil ? 0 : 1 }
+    private var hideID: UUID?
 
     private let dimmingControl = UIControl()
     private let backgroundView = BottomSheetBackgroundView()
@@ -61,7 +89,6 @@ import UIKit
     private var giftStore: GiftStore?
     private var cancellables = Set<AnyCancellable>()
     private var activationID = UUID()
-    private var liveID = ""
     private var sendReceiverID = ""
     private weak var floatingCombo: GiftSendComboButton?
 
@@ -118,11 +145,22 @@ import UIKit
         self.isLoading = isLoading
         let changed = categories != self.categories
         if changed {
+            let hadExtra = self.categories.first?.id == Self.extraCategoryID
+            let hasExtra = categories.first?.id == Self.extraCategoryID
+            if hadExtra != hasExtra {
+                let selectedID =
+                    self.categories.indices.contains(selectedCategoryIndex)
+                    ? self.categories[selectedCategoryIndex].id : nil
+                selectedCategoryIndex = categories.firstIndex { $0.id == selectedID } ?? 0
+                if hadExtra { extraPage?.release() }
+            } else if selectedCategoryIndex >= categories.count {
+                selectedCategoryIndex = 0
+            }
+            let previousCategories = self.categories
             self.categories = categories
-            if selectedCategoryIndex >= categories.count { selectedCategoryIndex = 0 }
             categoryTabs.setCategories(categories.map { $0.name })
             categoryTabs.setSelectedIndex(selectedCategoryIndex, animated: false)
-            rebuildPages()
+            rebuildPages(previousCategories: hadExtra != hasExtra ? previousCategories : [])
             if let gid = selectedGiftID, !allGifts().contains(where: { $0.id == gid }) { selectedGiftID = nil }
             if let cid = comboGiftID, !allGifts().contains(where: { $0.id == cid }) { comboGiftID = nil }
             applySelectionToPages()
@@ -136,8 +174,8 @@ import UIKit
             loadingIndicator.stopAnimating()
         }
 
-        for (index, page) in pageViews.enumerated() where self.categories.indices.contains(index) {
-            page.update(gifts: self.categories[index].gifts)
+        for (index, page) in pageViews.enumerated() where self.categories.indices.contains(index + pageOffset) {
+            page.update(gifts: self.categories[index + pageOffset].gifts)
         }
         applySelectionToPages()
     }
@@ -148,7 +186,6 @@ import UIKit
             return
         }
         deactivate()
-        self.liveID = liveID
         self.sendReceiverID = receiverID
         let activationID = UUID()
         self.activationID = activationID
@@ -166,7 +203,7 @@ import UIKit
             DispatchQueue.main.async {
                 guard let self, self.activationID == activationID, self.state.liveID == liveID else { return }
                 self.state.isLoading = false
-                self.bind(categories: self.state.categories, isLoading: false)
+                self.refreshCategories()
             }
         }
     }
@@ -191,17 +228,30 @@ import UIKit
         }
         state.categories = categories
         if !giftState.usableGifts.isEmpty { state.isLoading = false }
-        bind(categories: state.categories, isLoading: state.isLoading)
+        refreshCategories()
     }
 
-    private func send(_ gift: GiftItem, count: Int) {
+    func refreshCategories() {
+        guard state.liveID != nil else { return }
+        bind(categories: makeDisplayedCategories(state.categories), isLoading: state.isLoading)
+    }
+
+    private func makeDisplayedCategories(_ categories: [GiftCategoryGroup]) -> [GiftCategoryGroup] {
+        guard let extraPage else { return categories }
+        let rest = extraPage.arrange(categories)
+        guard extraPage.isVisible else { return rest }
+        return [GiftCategoryGroup(id: Self.extraCategoryID, name: extraPage.title, gifts: [])] + rest
+    }
+
+    private func send(_ gift: GiftItem, count: Int, receiver: String? = nil) {
+        guard state.liveID != nil else { return }
         if let onSendGift {
             onSendGift(gift, count)
             return
         }
         guard let store = giftStore else { return }
         let activationID = self.activationID
-        let receiver = receiverID ?? sendReceiverID
+        let receiver = receiver ?? receiverID ?? sendReceiverID
         store.sendGift(giftID: gift.id, count: UInt(max(1, count)), receiver: receiver) { [weak self] result in
             DispatchQueue.main.async {
                 guard let self, self.activationID == activationID else { return }
@@ -220,8 +270,15 @@ import UIKit
         endFloatingCombo()
         guard let host = superview else { return }
         let combo = GiftSendComboButton()
-        combo.onSendOnce = { [weak self] in self?.send(gift, count: 1) }
-        combo.onExpired = { [weak combo] in combo?.removeFromSuperview() }
+        let receiver = receiverID ?? sendReceiverID
+        combo.onSendOnce = { [weak self, weak combo] in
+            guard let self, let combo, self.floatingCombo === combo else { return }
+            self.send(gift, count: 1, receiver: receiver)
+        }
+        combo.onExpired = { [weak self, weak combo] in
+            guard let self, let combo, self.floatingCombo === combo else { return }
+            self.dismiss()
+        }
         host.addSubview(combo)
         combo.snp.makeConstraints { make in
             make.trailing.equalTo(host.safeAreaLayoutGuide.snp.trailing).offset(-16)
@@ -253,9 +310,18 @@ import UIKit
     }
 
     func present(liveID: String, receiverID: String = "") {
+        endFloatingCombo()
+        if hideID != nil {
+            // Reopening takes ownership before the old completion can clear the new receiver.
+            hideID = nil
+            dimmingControl.layer.removeAllAnimations()
+            backgroundView.layer.removeAllAnimations()
+            isHidden = true
+        }
         activate(liveID: liveID, receiverID: receiverID)
         guard isHidden else { return }
         isHidden = false
+        isUserInteractionEnabled = true
         onPresentationChanged?(true, contentHeightAboveSafeArea)
         layoutIfNeeded()
         dimmingControl.alpha = 0
@@ -267,14 +333,25 @@ import UIKit
     }
 
     @objc func dismiss() {
+        guard state.liveID != nil else { return }
         endFloatingCombo()
-        hidePanel()
         deactivate()
-        onDismiss?()
+        hidePanel()
+        if isHidden, superview is UIWindow { removeFromSuperview() }
+        let callback = onDismiss
+        onDismiss = nil
+        callback?()
     }
 
     private func hidePanel() {
-        guard !isHidden else { return }
+        guard !isHidden, hideID == nil else { return }
+        let id = UUID()
+        hideID = id
+        isUserInteractionEnabled = false
+        extraPage?.release()
+        selectedGiftID = nil
+        endCombo()
+        applySelectionToPages()
         UIView.animate(
             withDuration: 0.2, delay: 0, options: [.curveEaseIn, .beginFromCurrentState],
             animations: {
@@ -282,14 +359,15 @@ import UIKit
                 self.backgroundView.transform = CGAffineTransform(translationX: 0, y: self.backgroundView.bounds.height)
             },
             completion: { [weak self] _ in
-                guard let self else { return }
+                // Reopening invalidates this completion; otherwise always normalize even if the animation was stopped.
+                guard let self, self.hideID == id else { return }
+                self.hideID = nil
                 self.backgroundView.transform = .identity
                 self.isHidden = true
-                self.selectedGiftID = nil
-                self.endCombo()
-                self.applySelectionToPages()
-                self.onPresentationChanged?(false, self.contentHeightAboveSafeArea)
+                let height = self.contentHeightAboveSafeArea
                 self.setReceiver(userID: nil, name: nil)
+                if self.state.liveID == nil, self.superview is UIWindow { self.removeFromSuperview() }
+                self.onPresentationChanged?(false, height)
             })
     }
 
@@ -439,11 +517,31 @@ import UIKit
         }
     }
 
-    private func rebuildPages() {
-        pageViews.forEach { $0.removeFromSuperview() }
+    private func rebuildPages(previousCategories: [GiftCategoryGroup]) {
+        let previousPages = Array(zip(previousCategories.filter { $0.id != Self.extraCategoryID }, pageViews))
+        for page in pageViews where !previousPages.contains(where: { $0.1 === page && categories.contains($0.0) }) {
+            page.removeFromSuperview()
+        }
         pageViews.removeAll()
+        extraView?.removeFromSuperview()
+        extraView = nil
 
         for category in categories {
+            if category.id == Self.extraCategoryID, let extraPage {
+                // 扩展页（语聊房魔音卡）送出即收起面板；普通礼物页仍保持连送交互。
+                let view = extraPage.makeView { [weak self, weak extraPage] gift in
+                    guard let self, extraPage?.canSendGift() == true else { return }
+                    self.send(gift, count: 1)
+                    self.dismiss()
+                }
+                contentPager.addSubview(view)
+                extraView = view
+                continue
+            }
+            if let previousPage = previousPages.first(where: { $0.0 == category })?.1 {
+                pageViews.append(previousPage)
+                continue
+            }
             let page = GiftGridPageView()
             page.onCellTapped = { [weak self] gift in self?.handleCellTapped(gift) }
             page.onComboSend = { [weak self] gift in self?.send(gift, count: 1) }
@@ -459,10 +557,11 @@ import UIKit
         let pageWidth = contentPager.bounds.width
         let pageHeight = contentPager.bounds.height
         guard pageWidth > 0, pageHeight > 0 else { return }
+        extraView?.frame = CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight)
         for (index, page) in pageViews.enumerated() {
-            page.frame = CGRect(x: pageWidth * CGFloat(index), y: 0, width: pageWidth, height: pageHeight)
+            page.frame = CGRect(x: pageWidth * CGFloat(index + pageOffset), y: 0, width: pageWidth, height: pageHeight)
         }
-        contentPager.contentSize = CGSize(width: pageWidth * CGFloat(pageViews.count), height: pageHeight)
+        contentPager.contentSize = CGSize(width: pageWidth * CGFloat(pageViews.count + pageOffset), height: pageHeight)
         let offsetX = pageWidth * CGFloat(selectedCategoryIndex)
         if abs(contentPager.contentOffset.x - offsetX) > 0.5 {
             contentPager.setContentOffset(CGPoint(x: offsetX, y: 0), animated: false)
@@ -478,6 +577,7 @@ import UIKit
     private func selectCategory(_ index: Int, animated: Bool) {
         guard categories.indices.contains(index) else { return }
         if index != selectedCategoryIndex {
+            if extraView != nil, selectedCategoryIndex == 0 { extraPage?.release() }
             selectedCategoryIndex = index
             endCombo()
             selectedGiftID = nil
@@ -541,11 +641,8 @@ extension GiftSendPanelView: UIScrollViewDelegate {
         guard scrollView === contentPager, contentPager.bounds.width > 0 else { return }
         let index = Int(round(contentPager.contentOffset.x / contentPager.bounds.width))
         if index != selectedCategoryIndex, categories.indices.contains(index) {
-            selectedCategoryIndex = index
+            selectCategory(index, animated: false)
             categoryTabs.setSelectedIndex(index, animated: true)
-            endCombo()
-            selectedGiftID = nil
-            applySelectionToPages()
         }
     }
 }
@@ -568,6 +665,7 @@ private enum GiftSendPanelTypography {
 
 private final class GiftCategoryTabsView: UIView {
     var onSelect: ((Int) -> Void)?
+    var selectedColor: UIColor? { didSet { applySelection() } }
 
     private let scrollView = UIScrollView()
     private let stackView = UIStackView()
@@ -680,9 +778,10 @@ private final class GiftCategoryTabsView: UIView {
     private func applySelection() {
         for (index, button) in buttons.enumerated() {
             let selected = index == selectedIndex
-            button.setTitleColor(selected ? UIColor.white : UIColor.white.withAlphaComponent(0.5), for: .normal)
+            let selectedTint = selectedColor ?? .white
+            button.setTitleColor(selected ? selectedTint : UIColor.white.withAlphaComponent(0.5), for: .normal)
             button.titleLabel?.font = .systemFont(ofSize: 14, weight: selected ? .bold : .regular)
-            underlineViews[index].isHidden = !selected
+            underlineViews[index].isHidden = !selected || selectedColor != nil
         }
         invalidateIntrinsicContentSize()
         setNeedsLayout()
