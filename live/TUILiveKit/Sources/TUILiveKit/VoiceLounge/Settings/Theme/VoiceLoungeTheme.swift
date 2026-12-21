@@ -15,14 +15,25 @@ struct VoiceLoungeSkin: Equatable {
     var textSoft: UIColor { mid.blendedWithWhite(0.75) }
 
     var textStrong: UIColor { mid.blendedWithWhite(0.4) }
+
+    var applicationGradientColors: [UIColor] {
+        let base = UIColor(hex: 0x39333F)
+        return [mid.blended(with: base, ratio: 0.59), light.blended(with: base, ratio: 0.68)]
+    }
 }
 
 private extension UIColor {
-    func blendedWithWhite(_ ratio: CGFloat) -> UIColor {
-        var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
-        getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+    func blendedWithWhite(_ ratio: CGFloat) -> UIColor { blended(with: .white, ratio: ratio) }
+
+    func blended(with color: UIColor, ratio: CGFloat) -> UIColor {
+        var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        var (otherRed, otherGreen, otherBlue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        getRed(&red, green: &green, blue: &blue, alpha: nil)
+        color.getRed(&otherRed, green: &otherGreen, blue: &otherBlue, alpha: nil)
         let keep = 1 - ratio
-        return UIColor(red: red * keep + ratio, green: green * keep + ratio, blue: blue * keep + ratio, alpha: 1)
+        return UIColor(
+            red: red * keep + otherRed * ratio, green: green * keep + otherGreen * ratio,
+            blue: blue * keep + otherBlue * ratio, alpha: 1)
     }
 }
 
@@ -35,7 +46,7 @@ extension VoiceLoungeSkin {
         make("gold", "tuilivekit.voiceroom.skin.gold", 0xA66A00, 0xF5C542, 0xFFE9A8),
     ]
 
-    static let defaultID = "blue"
+    static let defaultID = "purple"
 
     static var defaultSkin: VoiceLoungeSkin { all.first { $0.id == defaultID } ?? all[0] }
 
@@ -87,7 +98,7 @@ extension VoiceLoungeBackground {
         make("party", "tuilivekit.voiceroom.bg.party", animated: true),
     ]
 
-    static let defaultID = "moonlit"
+    static let defaultID = "cyberpunk"
 
     static var defaultBackground: VoiceLoungeBackground { all.first { $0.id == defaultID } ?? all[0] }
 

@@ -15,27 +15,20 @@ import UIKit
     private let commentComposerView = BarrageInputView()
     private let qualityPanel = QualityPanel(frame: .zero)
     private let messageListView = BarrageStreamView()
-    private let barrageStore = BarrageUIStore()
-    private let giftBarrageStore = GiftBarrageStore()
-    private var activatedLiveID: String?
-    private let likeStore = LiveUIStore()
+    private let giftSendPanel = GiftSendPanelView()
     private let likeAnimationView = LikeAnimationView()
     private weak var likeView: UIButton?
     /// Same member shape as PortraitLivingView; ready before landscape is entered.
     private var liveInfo: LiveInfo?
 
-    /// Panel host at the right side, occupying 40% of the landscape screen width.
-    let drawerContainer = UIView()
-
     private let topBar = UIStackView()
     private let bottomBar = UIStackView()
-    private let hostInfoView = HostInfoView(likeStore: LiveUIStore())
+    private let hostInfoView = HostInfoView(frame: .zero)
     private let topGradient = CAGradientLayer()
     private let bottomGradient = CAGradientLayer()
     private let topGradientView = UIView()
     private let bottomGradientView = UIView()
     private var giftPanelShown = false
-    private var danmakuEnabled = true
     private weak var danmakuToggleButton: UIButton?
     private weak var commentEntryView: UIView?
     private weak var danmakuSettingsButton: UIButton?
@@ -51,7 +44,6 @@ import UIKit
         configureTopBar()
         configureBottomBar()
         configureBarrageStream()
-        configureDrawer()
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleCanvasTap))
         tap.cancelsTouchesInView = false
         tap.delaysTouchesEnded = false
@@ -68,7 +60,7 @@ import UIKit
         let barsShown = topBar.alpha > 0
         var touchedView = touch.view
         while let current = touchedView, current !== self {
-            if current is UIControl || current === topBar || current === bottomBar || current === drawerContainer
+            if current is UIControl || current === topBar || current === bottomBar
                 || (barsShown && current === messageListView)
             {
                 return false
@@ -85,18 +77,22 @@ import UIKit
     }
 
     func bind(_ liveInfo: LiveInfo) {
-        if self.liveInfo?.liveID != liveInfo.liveID { likeAnimationView.removeAllAnimations() }
+        if self.liveInfo?.liveID != liveInfo.liveID {
+            giftSendPanel.dismiss()
+            likeAnimationView.unbind()
+        }
         self.liveInfo = liveInfo
         hostInfoView.bind(liveInfo)
-        barrageStore.activate(liveID: liveInfo.liveID, hostUserID: liveInfo.liveOwner.userID)
-        likeStore.activate(liveID: liveInfo.liveID)
+        hostInfoView.activateLikeCount(liveID: liveInfo.liveID)
+        likeAnimationView.bind(liveID: liveInfo.liveID)
+        messageListView.bind(liveID: liveInfo.liveID, hostUserID: liveInfo.liveOwner.userID, bindsGiftBarrage: nil)
         updateGiftBarrageCollection()
     }
 
     override var isHidden: Bool {
         didSet {
             guard isHidden != oldValue else { return }
-            if isHidden { likeAnimationView.removeAllAnimations() }
+            if isHidden { likeAnimationView.unbind() }
             updateGiftBarrageCollection()
         }
     }
@@ -104,12 +100,10 @@ import UIKit
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil {
-            likeAnimationView.removeAllAnimations()
-            activatedLiveID = nil
-            giftBarrageStore.deactivate()
-            giftBarrageStore.onGiftBarrageSettled = nil
-            barrageStore.deactivate()
-            likeStore.deactivate()
+            likeAnimationView.unbind()
+            hostInfoView.deactivateLikeCount()
+            giftSendPanel.dismiss()
+            messageListView.unbind()
         } else if let liveInfo = liveInfo {
             bind(liveInfo)
         }
@@ -117,19 +111,11 @@ import UIKit
 
     private func updateGiftBarrageCollection() {
         guard window != nil, !isHidden, let liveID = liveInfo?.liveID, !liveID.isEmpty else {
-            activatedLiveID = nil
-            giftBarrageStore.deactivate()
+            giftSendPanel.dismiss()
+            messageListView.unbindGiftBarrage()
             return
         }
-        guard activatedLiveID != liveID else { return }
-        activatedLiveID = nil
-        giftBarrageStore.deactivate()
-        giftBarrageStore.onGiftBarrageSettled = { [weak self] gift in
-            guard let self, self.activatedLiveID == liveID, self.liveInfo?.liveID == liveID else { return }
-            self.barrageStore.appendGiftBarrage(gift)
-        }
-        activatedLiveID = liveID
-        giftBarrageStore.activate(liveID: liveID)
+        messageListView.bindGiftBarrage()
     }
 
     func showControls() {
@@ -144,10 +130,8 @@ import UIKit
 
     func closePanel() {
         commentComposerView.dismiss()
-        GiftSendPanelView.dismissPanel()
+        giftSendPanel.dismiss()
         qualityPanel.dismiss()
-        commentComposerView.isHidden = true
-        drawerContainer.isHidden = true
     }
 
     private func openQualityPanel() {
@@ -163,9 +147,7 @@ import UIKit
 
     @objc private func handleCanvasTap() {
         if giftPanelShown {
-            giftPanelShown = false
-            GiftSendPanelView.dismissPanel()
-            showControls()
+            giftSendPanel.dismiss()
             return
         }
         if controlsVisible && topBar.alpha > 0 { hideControls() } else { showControls() }
@@ -194,17 +176,17 @@ import UIKit
     }
 
     private func openComment(emoji: Bool = false) {
-        GiftSendPanelView.dismissPanel()
-        commentComposerView.show(emoji: emoji, landscape: true)
+        giftSendPanel.dismiss()
+        commentComposerView.show(emoji: emoji)
     }
 
     private func openGift() {
         commentComposerView.dismiss()
-        commentComposerView.isHidden = true
-        drawerContainer.isHidden = true
-        GiftSendPanelView.show(
-            liveID: liveInfo?.liveID ?? "", landscape: true, onDismiss: { [weak self] in self?.onGiftPanelDismissed() })
-        // show() dismisses a previous presentation first, so set the state after it.
+        guard
+            giftSendPanel.show(
+                from: self, liveID: liveInfo?.liveID ?? "", landscape: true,
+                onDismiss: { [weak self] in self?.onGiftPanelDismissed() })
+        else { return }
         giftPanelShown = true
         idleGeneration += 1
         applyControlsVisibility(controlsVisible)
@@ -220,16 +202,15 @@ import UIKit
         guard let likeView else { return }
         let origin = likeView.convert(CGPoint(x: likeView.bounds.midX, y: likeView.bounds.minY), to: likeAnimationView)
         likeAnimationView.showButtonLike(from: origin)
-        likeStore.sendLike()
     }
 
     private func toggleBarrage() {
-        danmakuEnabled.toggle()
-        let name = danmakuEnabled ? "livekit_barrage_toggle_on" : "livekit_barrage_toggle_off"
+        messageListView.isBarrageEnabled.toggle()
+        let enabled = messageListView.isBarrageEnabled
+        let name = enabled ? "livekit_barrage_toggle_on" : "livekit_barrage_toggle_off"
         danmakuToggleButton?.setImage(LiveKitResources.image(named: name), for: .normal)
-        commentEntryView?.isHidden = !danmakuEnabled
-        danmakuSettingsButton?.isHidden = !danmakuEnabled
-        messageListView.isHidden = !danmakuEnabled
+        commentEntryView?.isHidden = !enabled
+        danmakuSettingsButton?.isHidden = !enabled
     }
 
     private func showStayTuned() { LiveToast.show(LiveKitResources.localizedString("tuilivekit.stay_tuned")) }
@@ -341,42 +322,17 @@ import UIKit
             make.height.equalTo(d(150))
             make.bottom.equalTo(bottomBar.snp.top).offset(-d(10))
         }
-        barrageStore.onStateChanged = { [weak self] state in self?.renderComments(state.comments) }
-    }
-
-    private func renderComments(_ comments: [BarrageUIStore.Comment]) {
-        let announcement = BarrageStreamView.Message(
-            id: "player-system-announcement", userName: "",
-            content: LiveKitResources.localizedString("tuilivekit.player.system_announcement"), level: 0,
-            isSystemAnnouncement: true)
-        messageListView.bind(
-            [announcement]
-                + comments.map {
-                    BarrageStreamView.Message(
-                        id: $0.id, userName: $0.senderName, content: $0.text, level: $0.level, role: $0.role,
-                        gift: $0.gift)
-                })
-        messageListView.isHidden = !danmakuEnabled
-    }
-
-    private func configureDrawer() {
-        drawerContainer.isHidden = true
-        drawerContainer.isUserInteractionEnabled = false
-        drawerContainer.layer.borderWidth = d(1)
-        drawerContainer.layer.borderColor = UIColor.white.withAlphaComponent(0.1).cgColor
-        addSubview(drawerContainer)
-        drawerContainer.snp.makeConstraints { make in
+        messageListView.bind(composer: commentComposerView, scene: .playerLandscape)
+        messageListView.onSendError = { [weak self] message in
+            guard let self, !self.isHidden, let scene = self.window?.windowScene else { return }
+            LiveToast.show(message, in: scene)
+        }
+        commentComposerView.layer.borderWidth = d(1)
+        commentComposerView.layer.borderColor = UIColor.white.withAlphaComponent(0.1).cgColor
+        addSubview(commentComposerView)
+        commentComposerView.snp.makeConstraints { make in
             make.top.bottom.trailing.equalToSuperview()
             make.width.equalTo(360)
-        }
-        drawerContainer.addSubview(commentComposerView)
-        commentComposerView.snp.makeConstraints { make in make.edges.equalToSuperview() }
-        commentComposerView.isHidden = true
-        commentComposerView.onSend = { [weak self] text in self?.barrageStore.sendComment(text) }
-        commentComposerView.onPresentationChanged = { [weak self] isPresented in
-            guard let self else { return }
-            self.drawerContainer.isHidden = !isPresented
-            self.drawerContainer.isUserInteractionEnabled = isPresented
         }
     }
 

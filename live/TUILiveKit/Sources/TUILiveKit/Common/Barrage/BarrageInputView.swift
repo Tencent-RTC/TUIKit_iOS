@@ -11,7 +11,7 @@ final class BarrageInputView: UIControl {
     var onPresentationChanged: ((Bool) -> Void)?
     var inputBarLayoutView: UIView { inputBar }
     private var inputMode = InputMode.keyboard
-    private var landscapeMode = false
+    private weak var banCheckStore: BarrageUIStore?
 
     private enum Constants {
         static let horizontalInset: CGFloat = 12
@@ -60,10 +60,18 @@ final class BarrageInputView: UIControl {
         emojiPanel.snp.updateConstraints { make in make.height.equalTo(emojiPanelHeight + safeAreaInsets.bottom) }
     }
 
-    /// `landscape` presents inside the right-side 360pt full-height drawer.
-    func show(emoji: Bool = false, landscape: Bool = false) {
-        landscapeMode = landscape
+    func bind(to store: BarrageUIStore, checkBanOnOpen: Bool) {
+        banCheckStore = checkBanOnOpen ? store : nil
+        onSend = { [weak store] in store?.sendComment($0) }
+    }
+
+    @discardableResult func show(emoji: Bool = false) -> Bool {
+        if banCheckStore?.isSelfMessageBanned() == true {
+            LiveToast.show(BarrageUIStore.sendErrorMessage(code: 10017))
+            return false
+        }
         present(mode: emoji ? .emoji : .keyboard)
+        return true
     }
 
     private func present(mode: InputMode) {
@@ -177,7 +185,7 @@ final class BarrageInputView: UIControl {
         updateTextState()
     }
 
-    func insertEmoji(_ emoji: BarrageEmoji) {
+    private func insertEmoji(_ emoji: BarrageEmoji) {
         guard textInput.markedTextRange == nil else { return }
         let currentText = textInput.text ?? ""
         let selection = textInput.selectedRange
@@ -201,7 +209,7 @@ final class BarrageInputView: UIControl {
         textInput.finishProgrammaticEdit()
     }
 
-    func deleteFromInput() {
+    private func deleteFromInput() {
         guard textInput.markedTextRange == nil else { return }
         let location = textInput.selectedRange.location
         if textInput.selectedRange.length == 0, location > 0,

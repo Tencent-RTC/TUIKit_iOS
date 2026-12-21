@@ -159,10 +159,25 @@ import UIKit
     }
 
     func startPlay() {
-        guard !isPlayerHandedOver, let liveID = liveInfo?.liveID, !liveID.isEmpty else { return }
+        guard !isPlayerHandedOver else {
+            LiveKitLog.info("startPlay skipped, player handed over")
+            return
+        }
+        guard let liveID = liveInfo?.liveID else {
+            LiveKitLog.error("startPlay failed, liveInfo is null")
+            return
+        }
+        guard !liveID.isEmpty else {
+            LiveKitLog.error("startPlay failed, roomId is empty")
+            return
+        }
         clearEndedState()
-        if playingLiveID == liveID { return }
+        if playingLiveID == liveID {
+            LiveKitLog.info("startPlay skipped, already playing, roomId:\(liveID)")
+            return
+        }
         stopPlay()
+        LiveKitLog.info("startPlay, roomId:\(liveID)")
         playingLiveID = liveID
         videoView.coreView.setLiveID(liveID)
         player.setView(videoView.coreView)

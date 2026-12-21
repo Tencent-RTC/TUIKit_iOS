@@ -15,27 +15,10 @@ import SnapKit
         "TUILiveKit.GiftDisplayConfig.animationConfigurationChanged")
 }
 
-/// Owns the "gift received -> gift rendered" loop by subscribing to
-/// `GiftStore.giftEventPublisher` itself. Hosts may reserve local successful-send
-/// previews, but never forward received gift events into the view.
+/// Plays advanced gift effects on its own canvas.
 final class GiftDisplayView: UIView {
-    var onNoticeContentHeightChanged: ((CGFloat) -> Void)?
-    var noticeContentHeight: CGFloat { noticeView.visibleContentHeight }
-
-    private enum Constants {
-        static let horizontalInset: CGFloat = 12
-        static let channelHeight: CGFloat = 44
-        static let channelSpacing: CGFloat = 4
-    }
-
-    private struct LocalGiftReservation {
-        let id: UUID
-        let comboKey: GiftDisplayItem.ComboKey
-        let gift: GiftDisplayItem
-        let presentationID: UUID?
-        var remainingCount: UInt
-        var isDisplayed: Bool
-    }
+    /// 语聊房用它挡掉魔音卡，视频直播不设置。
+    var giftNameFilter: ((String) -> Bool)?
 
     /// SDK events can arrive off the main thread, before Combine queues delivery.
     private final class PresentationGeneration {
@@ -55,30 +38,26 @@ final class GiftDisplayView: UIView {
         }
     }
 
-    private let noticeViewport = UIView()
-    private let noticeClipMask = CAShapeLayer()
-    private var noticeTopBoundary: CGFloat?
-    private let noticeView = GiftNoticeView()
-    private let animationView = GiftAnimationView()
-    private var noticeBottomConstraint: Constraint?
+    private var animationView: GiftAnimationView?
     private var giftStore: GiftStore?
     private var cancellables = Set<AnyCancellable>()
-    private var liveID = ""
+    private let liveID: String
     var hostUserID: String?
-    private var activatedLiveID: String?
+    private var boundLiveID: String?
     private var activationID = UUID()
     private let presentationGeneration = PresentationGeneration()
-    private var isPresentationEnabled = true
+    private let fullscreenAnimationGeneration = PresentationGeneration()
+    private var isSuspended = false
     private var isLandscapeMode = false
-    private var isAnimationEnabled = true
+    private var isLandscapePresentationEnabled = true
+    private var isFullscreenGiftAnimationEnabled = true
     private var isInBackground = UIApplication.shared.applicationState == .background
-    private var isActive = true
-    private var localGiftReservations: [LocalGiftReservation] = []
+    private var isBound = true
 
     init(liveID: String) {
         self.liveID = liveID
         super.init(frame: .zero)
-        configureUI()
+        isUserInteractionEnabled = false
         NotificationCenter.default.addObserver(
             self, selector: #selector(handleApplicationDidEnterBackground),
             name: UIApplication.didEnterBackgroundNotification, object: nil)
@@ -95,55 +74,32 @@ final class GiftDisplayView: UIView {
     deinit { NotificationCenter.default.removeObserver(self) }
 
     /// Window presence owns subscriptions; a retained, hidden stage can also
-    /// deactivate its gift presentation without removing the view hierarchy.
+    /// unbind its gift presentation without removing the view hierarchy.
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { deactivate() } else { activate() }
+        if window == nil { unbindGiftEvents() } else { bindGiftEvents() }
     }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        updateNoticeClip()
+    func bind() {
+        isBound = true
+        if window != nil { bindGiftEvents() }
     }
 
-    /// Final Y coordinates in this view; the full-screen effect keeps its own canvas.
-    func updateNoticeLayout(bottom: CGFloat, topBoundary: CGFloat?) {
-        noticeBottomConstraint?.update(offset: bottom)
-        if noticeTopBoundary != topBoundary {
-            noticeTopBoundary = topBoundary
-            updateNoticeClip()
-        }
-    }
-
-    private func updateNoticeClip() {
-        guard let noticeTopBoundary else {
-            noticeViewport.layer.mask = nil
-            return
-        }
-        let top = min(max(0, noticeTopBoundary), bounds.height)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        noticeClipMask.frame = noticeViewport.bounds
-        noticeClipMask.path =
-            UIBezierPath(rect: CGRect(x: 0, y: top, width: bounds.width, height: max(0, bounds.height - top))).cgPath
-        noticeViewport.layer.mask = noticeClipMask
-        CATransaction.commit()
-    }
-
-    func setActive(_ active: Bool) {
-        isActive = active
-        if active, window != nil { activate() } else { deactivate() }
+    func unbind() {
+        isBound = false
+        unbindGiftEvents()
     }
 
     /// Interruptions end the current presentation; enabling accepts only new gifts.
-    func setPresentationEnabled(_ enabled: Bool) {
-        guard isPresentationEnabled != enabled else { return }
-        isPresentationEnabled = enabled
+    func setSuspended(_ suspended: Bool) {
+        guard isSuspended != suspended else { return }
+        isSuspended = suspended
+        isHidden = suspended
         resetPresentation()
     }
 
     private var canPresent: Bool {
-        isActive && activatedLiveID != nil && window != nil && isPresentationEnabled && isAnimationEnabled
+        isBound && boundLiveID != nil && window != nil && !isSuspended && isLandscapePresentationEnabled
             && !isInBackground
     }
 
@@ -154,71 +110,35 @@ final class GiftDisplayView: UIView {
 
     @objc private func updateAnimationPresentation() {
         let enabled = !isLandscapeMode || GiftDisplayConfig.isLandscapeGiftAnimationEnabled
-        guard isAnimationEnabled != enabled else { return }
-        isAnimationEnabled = enabled
-        noticeViewport.isHidden = !enabled
+        guard isLandscapePresentationEnabled != enabled else { return }
+        isLandscapePresentationEnabled = enabled
         resetPresentation()
     }
 
-    func show(_ gift: GiftDisplayItem) {
-        guard canPresent else { return }
-        noticeView.enqueue(gift)
-        if gift.isAdvanced { animationView.enqueue(resourceURL: gift.resourceURL) }
+    /// 房间设置只重置当前高级特效，不影响 Barrage 横幅和评论。
+    func setFullscreenGiftAnimationEnabled(_ enabled: Bool) {
+        guard isFullscreenGiftAnimationEnabled != enabled else { return }
+        isFullscreenGiftAnimationEnabled = enabled
+        fullscreenAnimationGeneration.reset()
+        if !enabled { animationView?.reset() }
     }
 
-    @discardableResult func reserveLocalGift(_ gift: GiftDisplayItem) -> UUID? {
-        guard isActive, activatedLiveID != nil, gift.count > 0 else { return nil }
-        let id = UUID()
-        localGiftReservations.append(
-            LocalGiftReservation(
-                id: id, comboKey: gift.comboKey, gift: gift,
-                // Hidden sends still need an SDK echo reservation, but never a preview.
-                presentationID: canPresent ? presentationGeneration.current : nil, remainingCount: gift.count,
-                isDisplayed: false))
-        return id
-    }
-
-    func confirmLocalGift(id: UUID) {
-        guard let index = localGiftReservations.firstIndex(where: { $0.id == id }),
-            !localGiftReservations[index].isDisplayed, localGiftReservations[index].remainingCount > 0
+    private func show(_ gift: GiftDisplayItem, animationID: UUID?) {
+        guard canPresent, giftNameFilter?(gift.name) ?? true else { return }
+        guard gift.isAdvanced, isFullscreenGiftAnimationEnabled, animationID == fullscreenAnimationGeneration.current
         else { return }
-        localGiftReservations[index].isDisplayed = true
-        guard localGiftReservations[index].presentationID == presentationGeneration.current else { return }
-        show(Self.copy(localGiftReservations[index].gift, count: localGiftReservations[index].remainingCount))
-    }
-
-    func cancelLocalGift(id: UUID) { removeLocalGiftReservation(id: id) }
-
-    func resetNotices() { noticeView.reset() }
-
-    func resetPresentation() {
-        presentationGeneration.reset()
-        resetNotices()
-        animationView.reset()
-    }
-
-    private func resetSession() {
-        localGiftReservations.removeAll()
-        resetPresentation()
-    }
-
-    private func configureUI() {
-        isUserInteractionEnabled = false
-        clipsToBounds = false
-        addSubview(noticeViewport)
-        noticeViewport.addSubview(noticeView)
-        noticeView.onVisibleContentHeightChanged = { [weak self] height in self?.onNoticeContentHeightChanged?(height) }
-        addSubview(animationView)
-        // Keep overlapping capsules below the effect, including newly animated entries.
-        noticeView.layer.zPosition = 0
-        animationView.layer.zPosition = 1
-        noticeViewport.snp.makeConstraints { make in make.edges.equalToSuperview() }
-        noticeView.snp.makeConstraints { make in
-            make.leading.trailing.equalToSuperview().inset(Constants.horizontalInset)
-            make.height.equalTo(Constants.channelHeight * 2 + Constants.channelSpacing)
-            noticeBottomConstraint = make.bottom.equalTo(self.snp.top).constraint
+        if animationView == nil {
+            let canvas = GiftAnimationView()
+            addSubview(canvas)
+            canvas.snp.makeConstraints { $0.edges.equalToSuperview() }
+            animationView = canvas
         }
-        animationView.snp.makeConstraints { make in make.edges.equalToSuperview() }
+        animationView?.enqueue(resourceURL: gift.resourceURL)
+    }
+
+    private func resetPresentation() {
+        presentationGeneration.reset()
+        animationView?.reset()
     }
 
     @objc private func handleApplicationDidEnterBackground() {
@@ -232,34 +152,35 @@ final class GiftDisplayView: UIView {
         resetPresentation()
     }
 
-    private func activate() {
-        guard isActive, !liveID.isEmpty, activatedLiveID != liveID else { return }
-        deactivate()
+    private func bindGiftEvents() {
+        guard isBound, !liveID.isEmpty, boundLiveID != liveID else { return }
+        unbindGiftEvents()
 
         let activationID = UUID()
         self.activationID = activationID
-        activatedLiveID = liveID
+        boundLiveID = liveID
         let giftStore = GiftStore.create(liveID: liveID)
         self.giftStore = giftStore
         giftStore.setLanguage(LiveKitResources.giftLanguageCode)
 
         let presentationGeneration = presentationGeneration
-        giftStore.giftEventPublisher.map { ($0, presentationGeneration.current) }.receive(on: DispatchQueue.main).sink {
-            [weak self] event, presentationID in
-            guard let self, self.activationID == activationID else { return }
-            self.receive(event, presentationID: presentationID)
-        }.store(in: &cancellables)
+        let fullscreenAnimationGeneration = fullscreenAnimationGeneration
+        giftStore.giftEventPublisher.map { ($0, presentationGeneration.current, fullscreenAnimationGeneration.current) }
+            .receive(on: DispatchQueue.main).sink { [weak self] event, presentationID, animationID in
+                guard let self, self.activationID == activationID else { return }
+                self.receive(event, presentationID: presentationID, animationID: animationID)
+            }.store(in: &cancellables)
     }
 
-    private func deactivate() {
+    private func unbindGiftEvents() {
         activationID = UUID()
         cancellables.removeAll()
         giftStore = nil
-        activatedLiveID = nil
-        resetSession()
+        boundLiveID = nil
+        resetPresentation()
     }
 
-    private func receive(_ event: GiftEvent, presentationID: UUID) {
+    private func receive(_ event: GiftEvent, presentationID: UUID, animationID: UUID) {
         let payload: (String, Gift, UInt, LiveUserInfo, LiveUserInfo?)
         switch event {
         case let .onReceiveGiftWithReceiver(liveID, gift, count, sender, receiver) where hostUserID != nil:
@@ -269,62 +190,19 @@ final class GiftDisplayView: UIView {
         default: return
         }
         let (eventLiveID, gift, count, sender, receiver) = payload
-        guard eventLiveID == activatedLiveID, count > 0 else { return }
-        let receiverID = noticeReceiverID(receiver?.userID)
+        guard eventLiveID == boundLiveID, count > 0 else { return }
         let receivedGift = GiftDisplayItem(
             giftID: gift.giftID, name: gift.name, iconURL: gift.iconURL, resourceURL: gift.resourceURL,
             coins: gift.coins, count: count, senderID: sender.userID, senderName: sender.userName,
-            senderAvatarURL: sender.avatarURL, receiverID: receiverID, receiverName: receiver?.userName ?? "")
-        let visibleCounts = consumeLocalGiftReservations(comboKey: receivedGift.comboKey, count: receivedGift.count)
+            senderAvatarURL: sender.avatarURL, receiverID: noticeReceiverID(receiver?.userID),
+            receiverName: receiver?.userName ?? "")
         guard presentationID == presentationGeneration.current else { return }
-        for visibleCount in visibleCounts { show(Self.copy(receivedGift, count: visibleCount)) }
+        show(receivedGift, animationID: animationID)
     }
 
-    func noticeReceiverID(_ receiverID: String?) -> String {
+    private func noticeReceiverID(_ receiverID: String?) -> String {
         guard let hostUserID, !hostUserID.isEmpty, let receiverID, receiverID != hostUserID else { return "" }
         return receiverID
-    }
-
-    private func consumeLocalGiftReservations(comboKey: GiftDisplayItem.ComboKey, count: UInt) -> [UInt] {
-        var unconsumedCount = count
-        var visibleCounts: [UInt] = []
-        var index = 0
-        while index < localGiftReservations.count, unconsumedCount > 0 {
-            guard localGiftReservations[index].comboKey == comboKey else {
-                index += 1
-                continue
-            }
-            let consumed = min(unconsumedCount, localGiftReservations[index].remainingCount)
-            // Preserve each local send when an aggregated SDK event arrives
-            // before individual completions. Displayed or interrupted sends
-            // are only reconciled; they must not enqueue another animation.
-            if !localGiftReservations[index].isDisplayed,
-                localGiftReservations[index].presentationID == presentationGeneration.current, consumed > 0
-            {
-                visibleCounts.append(consumed)
-            }
-            unconsumedCount -= consumed
-            localGiftReservations[index].remainingCount -= consumed
-            if localGiftReservations[index].remainingCount == 0 {
-                localGiftReservations.remove(at: index)
-            } else {
-                index += 1
-            }
-        }
-        if unconsumedCount > 0 { visibleCounts.append(unconsumedCount) }
-        return visibleCounts
-    }
-
-    private func removeLocalGiftReservation(id: UUID) {
-        guard let index = localGiftReservations.firstIndex(where: { $0.id == id }) else { return }
-        localGiftReservations.remove(at: index)
-    }
-
-    private static func copy(_ gift: GiftDisplayItem, count: UInt) -> GiftDisplayItem {
-        GiftDisplayItem(
-            giftID: gift.giftID, name: gift.name, iconURL: gift.iconURL, resourceURL: gift.resourceURL,
-            coins: gift.coins, count: count, senderID: gift.senderID, senderName: gift.senderName,
-            senderAvatarURL: gift.senderAvatarURL, receiverID: gift.receiverID, receiverName: gift.receiverName)
     }
 }
 

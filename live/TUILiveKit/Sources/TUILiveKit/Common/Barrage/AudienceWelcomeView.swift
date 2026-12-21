@@ -1,14 +1,18 @@
+import AtomicXCore
+import Combine
 import UIKit
 import SnapKit
 
-struct AudienceWelcome: Equatable {
+private struct AudienceWelcome: Equatable {
     let userID: String
     let userName: String
     let level: Int
 }
 
-final class AudienceWelcomeView: UIView {
-    var onVisibilityChanged: ((Bool) -> Void)?
+final class AudienceWelcomeView: BarrageNoticeView {
+    func reservedHeight(gap: CGFloat = BarrageNoticeView.spacing) -> CGFloat {
+        isHidden ? 0 : Constants.bannerSize.height + gap
+    }
 
     private enum Constants {
         static let bannerSize = CGSize(width: 228, height: 28)
@@ -27,19 +31,57 @@ final class AudienceWelcomeView: UIView {
     private var queue: [AudienceWelcome] = []
     private var activeToken: UUID?
     private var slideAnimator: UIViewPropertyAnimator?
-    private var isWelcomeVisible = false
+    private var liveID = ""
+    private var activationID = UUID()
+    private var subscription: AnyCancellable?
+    private var canPresent: (() -> Bool)?
+    private var isSuspended = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         configureUI()
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func bind(liveID: String, canPresent: @escaping () -> Bool) {
+        guard !liveID.isEmpty else {
+            unbind()
+            return
+        }
+        if self.liveID == liveID {
+            self.canPresent = canPresent
+            return
+        }
+        unbind()
+        self.liveID = liveID
+        self.canPresent = canPresent
+        let activationID = self.activationID
+        subscription = LiveAudienceStore.create(liveID: liveID).liveAudienceEventPublisher.receive(
+            on: DispatchQueue.main
+        ).sink { [weak self] event in
+            guard let self, self.activationID == activationID, self.liveID == liveID, !self.isSuspended,
+                case let .onAudienceJoined(user) = event, !user.userID.isEmpty, self.canPresent?() == true
+            else { return }
+            self.enqueue(
+                AudienceWelcome(
+                    userID: user.userID, userName: user.userName.isEmpty ? user.userID : user.userName,
+                    level: max(0, user.level)))
+        }
     }
 
-    func enqueue(_ welcome: AudienceWelcome) {
+    func setSuspended(_ suspended: Bool) { isSuspended = suspended }
+
+    func unbind() {
+        activationID = UUID()
+        subscription = nil
+        liveID = ""
+        canPresent = nil
+        isSuspended = false
+        reset()
+    }
+
+    private func enqueue(_ welcome: AudienceWelcome) {
         queue.append(welcome)
         showNextIfNeeded()
     }
@@ -52,15 +94,10 @@ final class AudienceWelcomeView: UIView {
         queue.removeAll()
         bannerView.alpha = 0
         bannerView.transform = .identity
-        isHidden = true
-        updateWelcomeVisibility(false)
+        setVisible(false)
     }
 
     private func configureUI() {
-        isHidden = true
-        isUserInteractionEnabled = false
-        clipsToBounds = false
-
         bannerView.layer.cornerRadius = 12
         addSubview(bannerView)
 
@@ -83,12 +120,10 @@ final class AudienceWelcomeView: UIView {
 
         bannerView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(12)
-            make.top.equalToSuperview()
+            make.bottom.equalToSuperview()
             make.size.equalTo(Constants.bannerSize)
         }
-        backgroundView.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-        }
+        backgroundView.snp.makeConstraints { make in make.edges.equalToSuperview() }
         levelBadge.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(9)
             make.centerY.equalToSuperview()
@@ -112,32 +147,12 @@ final class AudienceWelcomeView: UIView {
         activeToken = token
 
         configureBanner(for: welcome)
-        isHidden = false
-        updateWelcomeVisibility(true)
+        setVisible(true)
         layoutIfNeeded()
-        bannerView.alpha = 0
-        bannerView.transform = CGAffineTransform(
-            translationX: -(Constants.bannerSize.width + 24),
-            y: 0
-        )
-
-        UIView.animate(
-            withDuration: Constants.fadeInDuration,
-            delay: 0,
-            options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]
-        ) { [weak self] in
-            self?.bannerView.alpha = 1
-        }
-
-        let animator = UIViewPropertyAnimator(
-            duration: Constants.slideInDuration,
-            controlPoint1: CGPoint(x: 0.18, y: 0.78),
-            controlPoint2: CGPoint(x: 0.22, y: 1)
-        ) { [weak self] in
-            self?.bannerView.transform = .identity
-        }
-        slideAnimator = animator
-        animator.startAnimation()
+        slideAnimator = makeSlideAnimator(
+            bannerView, distance: Constants.bannerSize.width + 24, fade: Constants.fadeInDuration,
+            duration: Constants.slideInDuration, controlPoint: CGPoint(x: 0.18, y: 0.78))
+        slideAnimator?.startAnimation()
 
         DispatchQueue.main.asyncAfter(deadline: .now() + Constants.displayDuration) { [weak self] in
             guard let self, self.activeToken == token else { return }
@@ -147,32 +162,14 @@ final class AudienceWelcomeView: UIView {
 
     private func dismissActiveWelcome(token: UUID) {
         slideAnimator = nil
-        UIView.animate(
-            withDuration: Constants.fadeOutDuration,
-            delay: 0,
-            options: [.curveEaseIn, .beginFromCurrentState, .allowUserInteraction]
-        ) { [weak self] in
-            self?.bannerView.alpha = 0
-            self?.bannerView.transform = CGAffineTransform(translationX: -30, y: 0)
-        }
+        slideOut(bannerView, distance: 30, duration: Constants.fadeOutDuration)
 
         DispatchQueue.main.asyncAfter(deadline: .now() + Constants.cleanupDelay) { [weak self] in
             guard let self, self.activeToken == token else { return }
             self.activeToken = nil
             self.bannerView.transform = .identity
-            if self.queue.isEmpty {
-                self.isHidden = true
-                self.updateWelcomeVisibility(false)
-            } else {
-                self.showNextIfNeeded()
-            }
+            if self.queue.isEmpty { self.setVisible(false) } else { self.showNextIfNeeded() }
         }
-    }
-
-    private func updateWelcomeVisibility(_ isVisible: Bool) {
-        guard isWelcomeVisible != isVisible else { return }
-        isWelcomeVisible = isVisible
-        onVisibilityChanged?(isVisible)
     }
 
     private func configureBanner(for welcome: AudienceWelcome) {
@@ -190,41 +187,24 @@ final class AudienceWelcomeView: UIView {
 }
 
 private final class AudienceWelcomeBackgroundView: UIView {
-    private let gradient = CAGradientLayer()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        layer.insertSublayer(gradient, at: 0)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        gradient.frame = bounds
-        gradient.cornerRadius = layer.cornerRadius
-    }
+    override class var layerClass: AnyClass { CAGradientLayer.self }
 
     func bind(tier: AudienceWelcomeTier) {
+        guard let gradient = layer as? CAGradientLayer else { return }
         layer.borderWidth = tier.borderWidth
         layer.borderColor = tier.borderColor.cgColor
 
         if tier == .basic {
             backgroundColor = tier.backgroundColors[0]
-            gradient.isHidden = true
+            gradient.colors = nil
             return
         }
 
         backgroundColor = .clear
-        gradient.isHidden = false
         gradient.colors = tier.backgroundColors.map(\.cgColor)
         gradient.locations = tier.backgroundLocations
         gradient.startPoint = CGPoint(x: 0, y: 0.37)
         gradient.endPoint = CGPoint(x: 1, y: 0.63)
-        setNeedsLayout()
     }
 }
 
@@ -244,11 +224,22 @@ private enum AudienceWelcomeTier: Equatable {
     var backgroundColors: [UIColor] {
         switch self {
         case .basic:
-            return [UIColor(red: 0.04, green: 0.04, blue: 0.06, alpha: 0.34), UIColor(red: 0.04, green: 0.04, blue: 0.06, alpha: 0.34)]
+            return [
+                UIColor(red: 0.04, green: 0.04, blue: 0.06, alpha: 0.34),
+                UIColor(red: 0.04, green: 0.04, blue: 0.06, alpha: 0.34),
+            ]
         case .premium:
-            return [UIColor(red: 0.31, green: 0.22, blue: 0.67, alpha: 0.82), UIColor(red: 0.5, green: 0.25, blue: 0.72, alpha: 0.7), UIColor(red: 0.12, green: 0.08, blue: 0.23, alpha: 0.54)]
+            return [
+                UIColor(red: 0.31, green: 0.22, blue: 0.67, alpha: 0.82),
+                UIColor(red: 0.5, green: 0.25, blue: 0.72, alpha: 0.7),
+                UIColor(red: 0.12, green: 0.08, blue: 0.23, alpha: 0.54),
+            ]
         case .elite:
-            return [UIColor(red: 0.59, green: 0.36, blue: 0.14, alpha: 0.82), UIColor(red: 0.53, green: 0.28, blue: 0.61, alpha: 0.72), UIColor(red: 0.15, green: 0.1, blue: 0.27, alpha: 0.56)]
+            return [
+                UIColor(red: 0.59, green: 0.36, blue: 0.14, alpha: 0.82),
+                UIColor(red: 0.53, green: 0.28, blue: 0.61, alpha: 0.72),
+                UIColor(red: 0.15, green: 0.1, blue: 0.27, alpha: 0.56),
+            ]
         }
     }
 
@@ -264,9 +255,7 @@ private enum AudienceWelcomeTier: Equatable {
         }
     }
 
-    var shadowColor: UIColor {
-        self == .elite ? UIColor(red: 0.86, green: 0.58, blue: 0.27, alpha: 1) : .clear
-    }
+    var shadowColor: UIColor { self == .elite ? UIColor(red: 0.86, green: 0.58, blue: 0.27, alpha: 1) : .clear }
 
     var shadowOpacity: Float { self == .elite ? 0.18 : 0 }
     var shadowRadius: CGFloat { self == .elite ? 8 : 0 }

@@ -1,14 +1,13 @@
 import AtomicXCore
+import Combine
 import ImSDK_Plus
 import SnapKit
 import UIKit
 import Kingfisher
 
-@MainActor
-final class HostInfoView: UIView {
+@MainActor final class HostInfoView: UIView {
     var onError: ((String) -> Void)?
 
-    private let likeStore: LiveUIStore
     private let avatarView = UIImageView()
     private let titleLabel = UILabel()
     private let likeLabel = UILabel()
@@ -18,21 +17,24 @@ final class HostInfoView: UIView {
     private var friendshipListenerBridge: FriendshipListenerBridge?
     private var lastFollowTapTime: TimeInterval = 0
     private let capsuleGradient = CAGradientLayer()
+    private var currentLiveID: String?
+    private var likeCancellable: AnyCancellable?
 
-    init(likeStore: LiveUIStore) {
-        self.likeStore = likeStore
-        super.init(frame: .zero)
+    override init(frame: CGRect) {
+        super.init(frame: frame)
         configureAppearance()
         configureSubviews()
-        bindLikeStore()
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil {
             registerFriendshipListener()
+            if let currentLiveID { subscribeLikeCount(currentLiveID) }
         } else {
             unregisterFriendshipListener()
+            likeCancellable?.cancel()
+            likeCancellable = nil
         }
     }
 
@@ -41,9 +43,7 @@ final class HostInfoView: UIView {
         capsuleGradient.frame = bounds
     }
 
-    override var intrinsicContentSize: CGSize {
-        CGSize(width: UIView.noIntrinsicMetric, height: 36)
-    }
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: 36) }
 
     private func configureAppearance() {
         layer.cornerRadius = 18
@@ -92,21 +92,15 @@ final class HostInfoView: UIView {
 
         let avatarContainer = UIView()
         avatarContainer.addSubview(avatarView)
-        avatarView.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-        }
-        avatarContainer.snp.makeConstraints { make in
-            make.width.height.equalTo(32)
-        }
+        avatarView.snp.makeConstraints { make in make.edges.equalToSuperview() }
+        avatarContainer.snp.makeConstraints { make in make.width.height.equalTo(32) }
 
         let textStack = UIStackView(arrangedSubviews: [titleLabel, likeLabel])
         textStack.axis = .vertical
         textStack.spacing = 0
         textStack.alignment = .leading
         textStack.distribution = .fillEqually
-        titleLabel.snp.makeConstraints { make in
-            make.width.lessThanOrEqualTo(80)
-        }
+        titleLabel.snp.makeConstraints { make in make.width.lessThanOrEqualTo(80) }
 
         followButton.snp.makeConstraints { make in
             make.height.equalTo(28)
@@ -120,21 +114,17 @@ final class HostInfoView: UIView {
         contentStack.isLayoutMarginsRelativeArrangement = true
         contentStack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2)
         addSubview(contentStack)
-        contentStack.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-        }
+        contentStack.snp.makeConstraints { make in make.edges.equalToSuperview() }
     }
 
     func bind(_ liveInfo: LiveInfo) {
-        let ownerName = liveInfo.liveOwner.userName.isEmpty
-            ? liveInfo.liveOwner.userID
-            : liveInfo.liveOwner.userName
+        let ownerName = liveInfo.liveOwner.userName.isEmpty ? liveInfo.liveOwner.userID : liveInfo.liveOwner.userName
         titleLabel.text = ownerName.count > 7 ? String(ownerName.prefix(7)) + "…" : ownerName
-        updateLikeCount(likeStore.state.likeCount)
         bindFollowState(ownerUserID: liveInfo.liveOwner.userID)
         let avatarURL = URL(string: liveInfo.liveOwner.avatarURL)
         avatarView.kf.cancelDownloadTask()
-        avatarView.kf.setImage(with: avatarURL, placeholder: LiveKitResources.image(named: "livekit_livelist_default_avatar"))
+        avatarView.kf.setImage(
+            with: avatarURL, placeholder: LiveKitResources.image(named: "livekit_livelist_default_avatar"))
     }
 
     func prepareForReuse() {
@@ -148,20 +138,36 @@ final class HostInfoView: UIView {
         applyFollowButtonStyle()
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    private func bindLikeStore() {
-        likeStore.onStateChanged = { [weak self] state in
-            self?.updateLikeCount(state.likeCount)
+    func activateLikeCount(liveID: String) {
+        guard !liveID.isEmpty else {
+            deactivateLikeCount()
+            return
+        }
+        currentLiveID = liveID
+        subscribeLikeCount(liveID)
+    }
+
+    func deactivateLikeCount() {
+        likeCancellable?.cancel()
+        likeCancellable = nil
+        currentLiveID = nil
+        updateLikeCount(0)
+    }
+
+    private func subscribeLikeCount(_ liveID: String) {
+        likeCancellable?.cancel()
+        let store = LikeStore.create(liveID: liveID)
+        likeCancellable = store.state.subscribe().receive(on: DispatchQueue.main).sink { [weak self] state in
+            guard let self, self.currentLiveID == liveID else { return }
+            self.updateLikeCount(state.totalLikeCount)
         }
     }
 
     private func updateLikeCount(_ count: UInt) {
         likeLabel.text = String.localizedStringWithFormat(
-            LiveKitResources.localizedString("tuilivekit.player.like_count"),
-            count
-        )
+            LiveKitResources.localizedString("tuilivekit.player.like_count"), count)
     }
 
     private func bindFollowState(ownerUserID: String) {
@@ -177,9 +183,7 @@ final class HostInfoView: UIView {
         checkFollowType(userID: ownerUserID)
     }
 
-    private func setFollowButtonHidden(_ hidden: Bool) {
-        followButton.isHidden = hidden
-    }
+    private func setFollowButtonHidden(_ hidden: Bool) { followButton.isHidden = hidden }
 
     @objc private func handleFollowTap() {
         guard !hostUserID.isEmpty else { return }
@@ -189,11 +193,7 @@ final class HostInfoView: UIView {
         let userID = hostUserID
         let isFollowing = followingHostUserIDs.contains(userID)
         updateFollowingSet(userID: userID, followed: !isFollowing)
-        if isFollowing {
-            unfollowUser(userID: userID)
-        } else {
-            followUser(userID: userID)
-        }
+        if isFollowing { unfollowUser(userID: userID) } else { followUser(userID: userID) }
     }
 
     private func checkFollowType(userID: String) {
@@ -211,34 +211,29 @@ final class HostInfoView: UIView {
                     guard let self, self.hostUserID == userID else { return }
                     self.reportError(message)
                 }
-            }
-        )
+            })
     }
 
     private func followUser(userID: String) {
         V2TIMManager.sharedInstance()?.followUser(
-            userIDList: [userID],
-            succ: nil,
+            userIDList: [userID], succ: nil,
             fail: { [weak self] _, message in
                 DispatchQueue.main.async {
                     guard let self, self.hostUserID == userID else { return }
                     self.reportError(message)
                 }
-            }
-        )
+            })
     }
 
     private func unfollowUser(userID: String) {
         V2TIMManager.sharedInstance()?.unfollowUser(
-            userIDList: [userID],
-            succ: nil,
+            userIDList: [userID], succ: nil,
             fail: { [weak self] _, message in
                 DispatchQueue.main.async {
                     guard let self, self.hostUserID == userID else { return }
                     self.reportError(message)
                 }
-            }
-        )
+            })
     }
 
     private func reportError(_ message: String?) {
@@ -254,9 +249,7 @@ final class HostInfoView: UIView {
         } else {
             changed = followingHostUserIDs.remove(userID) != nil
         }
-        if changed && userID == hostUserID {
-            applyFollowButtonStyle()
-        }
+        if changed && userID == hostUserID { applyFollowButtonStyle() }
     }
 
     fileprivate func handleFollowingListChanged(userIDs: [String]) {
@@ -271,18 +264,11 @@ final class HostInfoView: UIView {
                         self.updateFollowingSet(userID: result.userID, followed: followed)
                     }
                 }
-            },
-            fail: { [weak self] _, message in
-                DispatchQueue.main.async {
-                    self?.reportError(message)
-                }
-            }
-        )
+            }, fail: { [weak self] _, message in DispatchQueue.main.async { self?.reportError(message) } })
     }
 
     private static func isFollowed(followType: V2TIMFollowType) -> Bool {
-        return followType == .FOLLOW_TYPE_IN_MY_FOLLOWING_LIST
-            || followType == .FOLLOW_TYPE_IN_BOTH_FOLLOWERS_LIST
+        return followType == .FOLLOW_TYPE_IN_MY_FOLLOWING_LIST || followType == .FOLLOW_TYPE_IN_BOTH_FOLLOWERS_LIST
     }
 
     private func registerFriendshipListener() {
@@ -331,8 +317,6 @@ private final class FriendshipListenerBridge: NSObject, V2TIMFriendshipListener 
         }
         guard !userIDs.isEmpty else { return }
         let owner = self.owner
-        DispatchQueue.main.async {
-            owner?.handleFollowingListChanged(userIDs: userIDs)
-        }
+        DispatchQueue.main.async { owner?.handleFollowingListChanged(userIDs: userIDs) }
     }
 }

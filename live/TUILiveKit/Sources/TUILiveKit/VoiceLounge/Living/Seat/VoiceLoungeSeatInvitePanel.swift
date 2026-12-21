@@ -5,8 +5,9 @@ import SnapKit
 import UIKit
 
 final class VoiceLoungeSeatInvitePanel: BottomSheetView {
-    private let liveID: String
-    private let coGuest: VoiceLoungeCoGuestStore
+    private let store: VoiceLoungeSeatStore
+    private var liveID: String { store.liveID }
+    private var coGuest: VoiceLoungeCoGuestStore { store.coGuest }
 
     private let profileCard = UIView()
     private let profileIconBackground = UIView()
@@ -25,8 +26,10 @@ final class VoiceLoungeSeatInvitePanel: BottomSheetView {
 
     private var seatIndex = -1
     private var audienceList: [LiveUserInfo] = []
-    private var rows: [LiveUserInfo] = []
+    private var rows: [SeatActionRow] = []
     private var pendingLock: Bool?
+    private var moveInFlight = false
+    private var presentationID = 0
     private var tappedLocked = false
     private var skin = VoiceLoungeSkin.defaultSkin
     private var cancellables = Set<AnyCancellable>()
@@ -38,9 +41,8 @@ final class VoiceLoungeSeatInvitePanel: BottomSheetView {
             + InviteStyle.lockedBottomPadding + bottomInset
     }
 
-    init(liveID: String, coGuest: VoiceLoungeCoGuestStore) {
-        self.liveID = liveID
-        self.coGuest = coGuest
+    init(store: VoiceLoungeSeatStore) {
+        self.store = store
         super.init(frame: .zero)
         setupViews()
         setupConstraints()
@@ -170,6 +172,9 @@ final class VoiceLoungeSeatInvitePanel: BottomSheetView {
         self.skin = skin
         tappedLocked = isLocked
         pendingLock = nil
+        presentationID += 1
+        moveInFlight = false
+        tableView.setContentOffset(.zero, animated: false)
         lockSwitch.onTintColor = skin.mid
         renderProfile(locked: isLocked)
         card.isHidden = isLocked
@@ -261,21 +266,51 @@ final class VoiceLoungeSeatInvitePanel: BottomSheetView {
     }
 
     private func render() {
-        let audience = candidates
         let locked = isLocked
         lockSwitch.setOn(locked, animated: false)
-        lockSwitch.isEnabled = pendingLock == nil
-        let lockAlpha: CGFloat = coGuest.isSeatInviting(seatIndex) ? 0.4 : 1
+        lockSwitch.isEnabled = pendingLock == nil && !moveInFlight
+        let lockAlpha: CGFloat = coGuest.isSeatInviting(seatIndex) || !lockSwitch.isEnabled ? 0.4 : 1
         lockLabel.alpha = lockAlpha
         lockSwitch.alpha = lockAlpha
         renderProfile(locked: locked)
-        cardTitle.text = .invitable("\(audience.count)")
-        card.isHidden = locked
-        rows = locked ? [] : audience
-        emptyLabel.text = .inviteEmpty
-        emptyLabel.isHidden = locked || !audience.isEmpty
-        tableView.reloadData()
+        renderSeatActions(locked: locked)
         updateSheetHeight(animated: true)
+    }
+
+    private func renderSeatActions(locked: Bool) {
+        card.isHidden = locked
+        let audience = locked ? [] : candidates
+        let moves = locked || pendingLock != nil ? [] : store.moveCandidates(targetIndex: seatIndex)
+        let inviteTitle = String.invitable("\(audience.count)")
+        cardTitle.text = moves.isEmpty ? inviteTitle : .moveTitle(moves.count)
+        rows = moves.map(SeatActionRow.move)
+        if !moves.isEmpty, !audience.isEmpty { rows.append(.heading(inviteTitle)) }
+        rows.append(contentsOf: audience.map(SeatActionRow.invite))
+        emptyLabel.text = .inviteEmpty
+        emptyLabel.isHidden = locked || !rows.isEmpty
+        tableView.reloadData()
+    }
+
+    private func moveUser(_ seat: SeatInfo) {
+        guard isPresented, !moveInFlight, pendingLock == nil else { return }
+        moveInFlight = true
+        let presentation = presentationID
+        let started = store.moveUserToSeat(
+            userID: seat.userInfo.userID, sourceIndex: seat.index, targetIndex: seatIndex
+        ) { [weak self] result in
+            Task { @MainActor in
+                guard let self, self.isPresented, self.presentationID == presentation else { return }
+                switch result {
+                case .success: self.dismiss()
+                case .failure(let error):
+                    self.moveInFlight = false
+                    LiveToast.show(VoiceLoungeErrorText.coGuest(error))
+                    self.render()
+                }
+            }
+        }
+        if !started { moveInFlight = false }
+        render()
     }
 
     private func renderProfile(locked: Bool) {
@@ -286,24 +321,24 @@ final class VoiceLoungeSeatInvitePanel: BottomSheetView {
         profileMeta.text = .seatMeta(seatIndex, status)
     }
 
-    private func toggleInvite(_ user: LiveUserInfo) {
-        if isApplicant(user.userID) {
-            coGuest.accept(userID: user.userID)
+    private func handleCoGuestAction(_ user: LiveUserInfo) {
+        if hasReceivedApplication(user.userID) {
+            coGuest.acceptApplication(userID: user.userID)
             dismiss()
-        } else if isInvitee(user.userID) {
+        } else if hasSentInvitation(user.userID) {
             coGuest.cancelInvitation(userID: user.userID)
         } else {
             let text = String.invited(user.userName.isEmpty ? user.userID : user.userName)
             dismissWithCompletion { _ in LiveToast.show(text) }
-            coGuest.invite(userID: user.userID, seatIndex: seatIndex)
+            coGuest.inviteToSeat(userID: user.userID, seatIndex: seatIndex)
         }
     }
 
-    private func isApplicant(_ userID: String) -> Bool {
+    private func hasReceivedApplication(_ userID: String) -> Bool {
         CoGuestStore.create(liveID: liveID).state.value.applicants.contains { $0.userID == userID }
     }
 
-    private func isInvitee(_ userID: String) -> Bool {
+    private func hasSentInvitation(_ userID: String) -> Bool {
         CoGuestStore.create(liveID: liveID).state.value.invitees.contains { $0.userID == userID }
     }
 }
@@ -316,13 +351,34 @@ extension VoiceLoungeSeatInvitePanel: UITableViewDataSource {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: InviteCell.reuseIdentifier, for: indexPath)
         guard let cell = cell as? InviteCell, indexPath.row < rows.count else { return cell }
-        let user = rows[indexPath.row]
-        cell.bind(
-            user: user, isApplicant: isApplicant(user.userID), isInvited: isInvitee(user.userID),
-            isPending: coGuest.pendingUserIDs.contains(user.userID), skin: skin)
-        cell.onTap = { [weak self] in self?.toggleInvite(user) }
+        switch rows[indexPath.row] {
+        case .heading(let title):
+            let header = UITableViewCell(style: .default, reuseIdentifier: nil)
+            header.backgroundColor = .clear
+            header.selectionStyle = .none
+            header.textLabel?.text = title
+            header.textLabel?.textColor = .white
+            header.textLabel?.font = .systemFont(ofSize: VoiceLoungeFont.size(16), weight: .semibold)
+            header.textLabel?.accessibilityTraits.insert(.header)
+            return header
+        case .move(let seat):
+            cell.bindMove(seat, targetIndex: seatIndex, enabled: !moveInFlight)
+            cell.onTap = { [weak self] in self?.moveUser(seat) }
+        case .invite(let user):
+            cell.bind(
+                user: user, hasReceivedApplication: hasReceivedApplication(user.userID),
+                hasSentInvitation: hasSentInvitation(user.userID),
+                isHostActionInFlight: moveInFlight || coGuest.isHostActionInFlight(userID: user.userID), skin: skin)
+            cell.onTap = { [weak self] in self?.handleCoGuestAction(user) }
+        }
         return cell
     }
+}
+
+private enum SeatActionRow {
+    case heading(String)
+    case move(SeatInfo)
+    case invite(LiveUserInfo)
 }
 
 private final class InviteCell: UITableViewCell {
@@ -333,6 +389,8 @@ private final class InviteCell: UITableViewCell {
 
     private let avatarView = UIImageView()
     private let nameLabel = LiveText.voiceLounge(.body, tone: .secondary)
+    private let sourceBadge = UIView()
+    private let sourceLabel = LiveText.voiceLounge(.caption, tone: .tertiary, alignment: .center)
     private let button = UIButton(type: .custom)
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -347,7 +405,18 @@ private final class InviteCell: UITableViewCell {
         contentView.addSubview(avatarView)
 
         nameLabel.lineBreakMode = .byTruncatingTail
-        contentView.addSubview(nameLabel)
+        nameLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        sourceLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        sourceBadge.backgroundColor = VoiceLoungeColor.overlaySoft
+        sourceBadge.layer.cornerRadius = 10
+        sourceBadge.addSubview(sourceLabel)
+        sourceLabel.snp.makeConstraints { make in
+            make.edges.equalToSuperview().inset(UIEdgeInsets(top: 2, left: 6, bottom: 2, right: 6)).priority(999)
+        }
+        let identity = UIStackView(arrangedSubviews: [nameLabel, sourceBadge])
+        identity.spacing = 6
+        identity.alignment = .center
+        contentView.addSubview(identity)
 
         button.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
         button.layer.cornerRadius = 10
@@ -365,7 +434,7 @@ private final class InviteCell: UITableViewCell {
             make.centerY.equalToSuperview()
             make.size.equalTo(CGSize(width: 76, height: 40))
         }
-        nameLabel.snp.makeConstraints { make in
+        identity.snp.makeConstraints { make in
             make.leading.equalTo(avatarView.snp.trailing).offset(12)
             make.trailing.lessThanOrEqualTo(button.snp.leading).offset(-12)
             make.centerY.equalToSuperview()
@@ -374,19 +443,42 @@ private final class InviteCell: UITableViewCell {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func bind(user: LiveUserInfo, isApplicant: Bool, isInvited: Bool, isPending: Bool, skin: VoiceLoungeSkin) {
+    func bind(
+        user: LiveUserInfo, hasReceivedApplication: Bool, hasSentInvitation: Bool, isHostActionInFlight: Bool,
+        skin: VoiceLoungeSkin
+    ) {
+        bindIdentity(name: user.userName.isEmpty ? user.userID : user.userName, avatarURL: user.avatarURL)
+        sourceBadge.isHidden = true
+        button.accessibilityLabel = nil
+        let neutral = hasSentInvitation && !hasReceivedApplication
+        let title: String = hasReceivedApplication ? .connect : (hasSentInvitation ? .cancelInvite : .invite)
+        bindAction(title, accent: neutral ? nil : skin.mid, enabled: !isHostActionInFlight)
+    }
+
+    func bindMove(_ seat: SeatInfo, targetIndex: Int, enabled: Bool) {
+        let user = seat.userInfo
+        let name = user.userName.isEmpty ? user.userID : user.userName
+        bindIdentity(name: name, avatarURL: user.avatarURL)
+        sourceLabel.text = .moveSource(seat.index)
+        sourceBadge.isHidden = false
+        bindAction(.moveTitle, accent: nil, enabled: enabled)
+        button.accessibilityLabel = .moveAccessibility(name, targetIndex)
+    }
+
+    private func bindIdentity(name: String, avatarURL: String) {
         avatarView.kf.cancelDownloadTask()
         avatarView.kf.setImage(
-            with: URL(string: user.avatarURL),
-            placeholder: LiveKitResources.image(named: "livekit_livelist_default_avatar"))
-        nameLabel.text = user.userName.isEmpty ? user.userID : user.userName
-        let muted = isInvited && !isApplicant
-        button.setTitle(isApplicant ? .connect : (isInvited ? .cancelInvite : .invite), for: .normal)
-        button.setTitleColor(UIColor.white.withAlphaComponent(muted ? 0.7 : 0.9), for: .normal)
-        button.backgroundColor = muted ? VoiceLoungeColor.overlaySoft : skin.mid.withAlphaComponent(0.35)
-        button.layer.borderColor = (muted ? UIColor.white.withAlphaComponent(0.15) : skin.mid).cgColor
-        button.isEnabled = !isPending
-        button.alpha = isPending ? 0.5 : 1
+            with: URL(string: avatarURL), placeholder: LiveKitResources.image(named: "livekit_livelist_default_avatar"))
+        nameLabel.text = name
+    }
+
+    private func bindAction(_ title: String, accent: UIColor?, enabled: Bool) {
+        button.setTitle(title, for: .normal)
+        button.setTitleColor(UIColor.white.withAlphaComponent(accent == nil ? 0.7 : 0.9), for: .normal)
+        button.backgroundColor = accent?.withAlphaComponent(0.35) ?? VoiceLoungeColor.overlaySoft
+        button.layer.borderColor = (accent ?? UIColor.white.withAlphaComponent(0.15)).cgColor
+        button.isEnabled = enabled
+        button.alpha = enabled ? 1 : 0.5
     }
 }
 
@@ -401,6 +493,16 @@ private extension String {
     }
     static var connect: String { LiveKitResources.localizedString("tuilivekit.voiceroom.comic.connect") }
     static var inviteEmpty: String { LiveKitResources.localizedString("tuilivekit.voiceroom.comic.invite_empty") }
+    static var moveTitle: String { LiveKitResources.localizedString("tuilivekit.voiceroom.seat.move") }
+    static func moveTitle(_ count: Int) -> String {
+        LiveKitResources.localizedFormat("tuilivekit.voiceroom.seat.move_title", count)
+    }
+    static func moveSource(_ index: Int) -> String {
+        LiveKitResources.localizedFormat("tuilivekit.voiceroom.seat.move_source", index)
+    }
+    static func moveAccessibility(_ name: String, _ index: Int) -> String {
+        LiveKitResources.localizedFormat("tuilivekit.voiceroom.seat.move_accessibility", name, index)
+    }
     static var lockToggle: String { LiveKitResources.localizedString("tuilivekit.voiceroom.seat.lock_toggle") }
     static var lockInviteInProgress: String {
         LiveKitResources.localizedString("tuilivekit.voiceroom.seat.lock_invite_in_progress")

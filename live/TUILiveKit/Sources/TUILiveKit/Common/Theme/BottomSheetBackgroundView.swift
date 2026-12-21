@@ -165,6 +165,9 @@ final class BottomSheetBackgroundView: UIView {
         clippedContainer.addSublayer(handle)
     }
 
+    /// 顶部小横杠是否绘制。按需隐藏（变声面板、会员开通面板等）。
+    var handleVisible: Bool = true { didSet { handle.isHidden = !handleVisible } }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override func layoutSubviews() {
@@ -228,4 +231,75 @@ private enum SheetBackgroundStyle {
     static let top: UIColor = UIColor(red: 0.094, green: 0.086, blue: 0.125, alpha: 1)
     static let bottom: UIColor = UIColor(red: 0.039, green: 0.035, blue: 0.055, alpha: 1)
     static let handle: UIColor = UIColor.white.withAlphaComponent(0.2)
+}
+
+final class BidirectionalProgressOutline {
+    private let progressGradient = CAGradientLayer()
+    private let progressMask = CALayer()
+    private let progressTop = CAShapeLayer()
+    private let progressBottom = CAShapeLayer()
+
+    init(in layer: CALayer, lineWidth: CGFloat) {
+        for stroke in [progressTop, progressBottom] {
+            stroke.fillColor = nil
+            stroke.strokeColor = UIColor.white.cgColor
+            stroke.lineWidth = lineWidth
+            stroke.lineCap = .round
+            stroke.strokeEnd = 0
+            progressMask.addSublayer(stroke)
+        }
+        progressGradient.startPoint = CGPoint(x: 0, y: 0.5)
+        progressGradient.endPoint = CGPoint(x: 1, y: 0.5)
+        progressGradient.mask = progressMask
+        layer.addSublayer(progressGradient)
+    }
+
+    func setColors(_ colors: [UIColor]) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        progressGradient.colors = colors.map(\.cgColor)
+        CATransaction.commit()
+    }
+
+    func layout(in bounds: CGRect) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        progressGradient.frame = bounds
+        progressMask.frame = progressGradient.bounds
+        progressTop.frame = progressMask.bounds
+        progressBottom.frame = progressMask.bounds
+        let inset = progressTop.lineWidth / 2
+        let rect = progressMask.bounds.insetBy(dx: inset, dy: inset)
+        progressTop.path = halfOutline(rect, top: true)
+        progressBottom.path = halfOutline(rect, top: false)
+        CATransaction.commit()
+    }
+
+    private func halfOutline(_ rect: CGRect, top: Bool) -> CGPath? {
+        guard !rect.isEmpty else { return nil }
+        let radius = min(rect.width, rect.height) / 2
+        let edge = top ? rect.minY : rect.maxY
+        let centerY = edge + (top ? radius : -radius)
+        let edgeAngle: CGFloat = top ? -.pi / 2 : .pi / 2
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.minX, y: centerY))
+        path.addArc(
+            withCenter: CGPoint(x: rect.minX + radius, y: centerY), radius: radius, startAngle: .pi,
+            endAngle: edgeAngle, clockwise: top)
+        path.addArc(
+            withCenter: CGPoint(x: rect.maxX - radius, y: centerY), radius: radius, startAngle: edgeAngle, endAngle: 0,
+            clockwise: top)
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path.cgPath
+    }
+
+    func updateProgress(_ progress: CGFloat) {
+        let fraction = min(1, max(0, progress))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        progressTop.strokeEnd = fraction
+        progressBottom.strokeEnd = fraction
+        CATransaction.commit()
+    }
 }

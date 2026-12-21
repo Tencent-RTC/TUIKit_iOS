@@ -210,10 +210,10 @@ URL 与待处理事项，**不要直接重跑同版本号**。
 `YTCommonXMagic`）。按源组件 README，不引入也能运行，SVGA 礼物照常可用，MP4 请求
 通过事件 API 返回失败；本仓库未做去掉这些依赖后的编译实测。
 
-`TUILiveKit` 源码包、发布壳仓库与 `LiveKitAccess` 都通过 `from: "1.0.0"` /
+`TUILiveKit` 源码包、发布壳仓库与 `ios/application` 都通过 `from: "1.0.0"` /
 `upToNextMajorVersion` 解析到主壳仓库。主壳仓库只提供单一 product、不声明 MP4 依赖，才不会把
 `GfitAR_SwiftPM` 的 `TCEffectPlayer` / `libtcpag` / `TCMediaX` / `YTCommonXMagic`
-带进它们的依赖图、与 `LiveKitAccess` 本地同名包冲突（模块名重复的推断，未做解析实测）。
+带进它们的依赖图、与 `ios/application` 本地同名包冲突（模块名重复的推断，未做解析实测）。
 
 `TUILiveKit` 的 podspec 写 iOS 14.0、`Package.swift` 写 iOS 15（源仓库本来就不一致）。
 `TCGiftPlayerKit` 的 podspec 与壳仓库清单都写 iOS 13，对齐已发布的 1.0.0 基线；

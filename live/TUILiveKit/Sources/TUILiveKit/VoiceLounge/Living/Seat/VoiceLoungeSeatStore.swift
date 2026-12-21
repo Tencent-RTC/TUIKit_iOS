@@ -16,12 +16,7 @@ import UIKit
     var isHostMicOff = false { didSet { if oldValue != isHostMicOff { refresh() } } }
 
     var changes: AnyPublisher<Void, Never> { changeSubject.eraseToAnyPublisher() }
-    var cancelApplicationPrompts: AnyPublisher<Void, Never> { cancelApplicationSubject.eraseToAnyPublisher() }
-    var leavePrompts: AnyPublisher<Void, Never> { leaveSubject.eraseToAnyPublisher() }
-
     private let changeSubject = PassthroughSubject<Void, Never>()
-    private let cancelApplicationSubject = PassthroughSubject<Void, Never>()
-    private let leaveSubject = PassthroughSubject<Void, Never>()
 
     private var speakingUsers: [String: Int] = [:]
     private var localMicVolume = 0
@@ -100,26 +95,71 @@ extension VoiceLoungeSeatStore {
         refresh()
     }
 
-    func promptCancelApplication() { cancelApplicationSubject.send() }
+    func moveCandidates(targetIndex: Int) -> [SeatInfo] {
+        guard role == .host, let seatStore, !selfUserID.isEmpty else { return [] }
+        let guestIndices = Set(seats.lazy.filter { $0.role == .guest }.map(\.index))
+        return seatMoveCandidates(
+            seatStore.state.value.seatList, targetIndex: targetIndex, guestIndices: guestIndices, hostID: selfUserID)
+    }
 
-    func promptLeave() { leaveSubject.send() }
+    func moveUserToSeat(userID: String, sourceIndex: Int, targetIndex: Int, completion: @escaping CompletionClosure)
+        -> Bool
+    {
+        guard let seatStore,
+            moveCandidates(targetIndex: targetIndex).contains(where: {
+                $0.index == sourceIndex && $0.userInfo.userID == userID
+            })
+        else { return false }
+        seatStore.moveUserToSeat(
+            userID: userID, targetIndex: targetIndex, policy: .abortWhenOccupied, completion: completion)
+        return true
+    }
 
     var hasNoFreeGuestSeat: Bool { !seats.contains { $0.role != .host && $0.state == .empty } }
+
+    var selfSeat: SeatInfo? {
+        let selfID = selfUserID
+        guard !selfID.isEmpty else { return nil }
+        return seatStore?.state.value.seatList.first { $0.userInfo.userID == selfID }
+    }
+
+    func validateApplicationTarget(_ seatIndex: Int) -> Bool {
+        guard let seatStore else { return false }
+        let sdkSeats = seatStore.state.value.seatList
+        let guestIndices = Set(seats.lazy.filter { $0.role != .host }.map(\.index))
+        let sdkGuestSeats = sdkSeats.filter { guestIndices.contains($0.index) }
+        if seatIndex == -1 {
+            guard sdkGuestSeats.contains(where: { !$0.isLocked && $0.userInfo.userID.isEmpty }) else {
+                LiveToast.show(LiveKitResources.localizedString("tuilivekit.player.coguest.error.seat_full"))
+                return false
+            }
+        } else {
+            guard let seat = sdkGuestSeats.first(where: { $0.index == seatIndex }), seat.userInfo.userID.isEmpty else {
+                LiveToast.show(LiveKitResources.localizedString("tuilivekit.voiceroom.comic.seat_taken_reapply"))
+                return false
+            }
+            guard !seat.isLocked else {
+                LiveToast.show(LiveKitResources.localizedString("tuilivekit.player.coguest.error.seat_locked"))
+                return false
+            }
+        }
+        return true
+    }
 
     var isSelfMicOff: Bool {
         guard DeviceStore.shared.state.value.microphoneStatus == .on else { return true }
         return selfSeatUser?.isMicOff ?? true
     }
 
-    @discardableResult func toggleSelfMicrophone() -> Bool {
-        guard let user = selfSeatUser else { return true }
-        if user.microphoneStatus == .on {
+    func setSelfMicrophoneMuted(_ muted: Bool) {
+        guard coGuest.isOnSeat, let user = selfSeatUser, muted != isSelfMicOff else { return }
+        if muted {
             seatStore?.muteMicrophone()
-            return true
+        } else if user.allowOpenMicrophone {
+            unmuteSelfMicrophone()
+        } else {
+            LiveToast.show(LiveKitResources.localizedString("tuilivekit.voiceroom.seat.muted_by_host"))
         }
-        guard user.allowOpenMicrophone else { return false }
-        unmuteSelfMicrophone()
-        return true
     }
 
     func unmuteSelfMicrophone() {
@@ -137,11 +177,7 @@ private extension VoiceLoungeSeatStore {
 
     var selfUserID: String { LoginStore.shared.state.value.loginUserInfo?.userID ?? "" }
 
-    var selfSeatUser: SeatUserInfo? {
-        let selfID = selfUserID
-        guard !selfID.isEmpty else { return nil }
-        return seatStore?.state.value.seatList.first { $0.userInfo.userID == selfID }?.userInfo
-    }
+    var selfSeatUser: SeatUserInfo? { selfSeat?.userInfo }
 
     func applySeatState(speakingUsers: [String: Int]) {
         self.speakingUsers = speakingUsers
@@ -215,6 +251,17 @@ private extension VoiceLoungeSeatStore {
         return volume > Self.speakingVolumeThreshold
     }
 
+}
+
+private func seatMoveCandidates(_ seats: [SeatInfo], targetIndex: Int, guestIndices: Set<Int>, hostID: String)
+    -> [SeatInfo]
+{
+    guard guestIndices.contains(targetIndex), let target = seats.first(where: { $0.index == targetIndex }),
+        !target.isLocked, target.userInfo.userID.isEmpty
+    else { return [] }
+    return seats.filter {
+        guestIndices.contains($0.index) && !$0.userInfo.userID.isEmpty && $0.userInfo.userID != hostID
+    }.sorted { $0.index < $1.index }
 }
 
 struct VoiceLoungeSeat: Equatable {
