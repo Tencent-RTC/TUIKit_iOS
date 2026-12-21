@@ -137,8 +137,8 @@ import TXLiteAVSDK_Professional
     }
 
     // Existing LiteAV integration credentials.
-    static var licenceURL = "https://1252463788.trtcube-license.cn/license/v2/1252463788_1/v_cube.license"
-    static var licenceKey = "f5109b0ec0ba0027f809cb947d204c65"
+    static var licenceURL = ""
+    static var licenceKey = ""
 
     fileprivate static func onLicenceLoaded(result: Int32) {
         guard licencePending else { return }

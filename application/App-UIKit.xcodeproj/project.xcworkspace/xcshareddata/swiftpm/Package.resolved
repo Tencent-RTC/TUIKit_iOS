@@ -1,5 +1,5 @@
 {
-  "originHash" : "bdb94432c4fec3deb7b082d3abb26210f42a600a4c28deaa5a3faea41fa491c3",
+  "originHash" : "cbdc3e90ba300fdbc9be90469ffa719370c98794e7abe54f81b400e9b36e7ca9",
   "pins" : [
     {
       "identity" : "atomicxcore_swiftpm",
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Tencent-RTC/Professional_SwiftPM.git",
       "state" : {
-        "revision" : "795b39d268647c159864368622e782bd2f66d867",
-        "version" : "13.6.21648"
+        "revision" : "fc19045ae99c710dda9b0e952edb56ffc9026623",
+        "version" : "13.6.21602"
       }
     },
     {

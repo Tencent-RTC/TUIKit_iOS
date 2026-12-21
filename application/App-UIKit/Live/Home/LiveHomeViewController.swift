@@ -426,8 +426,16 @@ final class LiveHomeVoiceRoomViewController: UIViewController {
         navigationController?.interactivePopGestureRecognizer?.delegate = self
     }
 
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if parent == nil || isMovingFromParent || isBeingDismissed || navigationController?.isBeingDismissed == true {
+            voiceView.release()
+        }
+    }
+
     private func switchTo(_ info: LiveInfo) {
         guard let navigationController else { return }
+        voiceView.release()
         let next: UIViewController =
             info.isVoiceRoom
             ? LiveHomeVoiceRoomViewController(liveID: info.liveID)
