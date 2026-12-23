@@ -1,5 +1,5 @@
 {
-  "originHash" : "cbdc3e90ba300fdbc9be90469ffa719370c98794e7abe54f81b400e9b36e7ca9",
+  "originHash" : "0843fbf670690595f4f566c94a077d28ac83ee7718bbe5a138568356ce069727",
   "pins" : [
     {
       "identity" : "atomicxcore_swiftpm",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "d423c01181d0c2cd0bf0df56ab6f744c9b438982",
         "version" : "5.4.1"
+      }
+    },
+    {
+      "identity" : "callkit_swiftpm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent-RTC/CallKit_SwiftPM",
+      "state" : {
+        "revision" : "22926abf867b43b5cbe4bcccd57671dadc1bdc77",
+        "version" : "5.4.0"
       }
     },
     {

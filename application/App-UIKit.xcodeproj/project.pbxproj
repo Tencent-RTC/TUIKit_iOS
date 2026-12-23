@@ -278,9 +278,9 @@
 				9906A2002A170FD969080BA6 /* XCRemoteSwiftPackageReference "Kingfisher" */,
 				3A1F00B1C2D3E4F500000002 /* XCRemoteSwiftPackageReference "Chat_SDK_SwiftPM" */,
 				3A1F00B1C2D3E4F500000003 /* XCRemoteSwiftPackageReference "Professional_SwiftPM" */,
-				CA1100000000000000000001 /* XCLocalSwiftPackageReference "../call/TUICallKit_Swift" */,
 				CA1100000000000000000002 /* XCLocalSwiftPackageReference "../room" */,
 				CA1100000000000000000010 /* XCLocalSwiftPackageReference "../chat/uikit" */,
+				063084BC30DB740200306ED7 /* XCRemoteSwiftPackageReference "CallKit_SwiftPM" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B3C8DDA12E44C02400F7FE10 /* Products */;
@@ -365,7 +365,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tencent.liveadapter.demo.upload;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "All-In-One-APP";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "All-In-One-App-Group-Upload";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -450,7 +450,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.tencent.liveadapter.demo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "All-In-One-APP";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "All-In-One-App-Group";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -672,10 +672,6 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../live/TUILiveKit;
 		};
-		CA1100000000000000000001 /* XCLocalSwiftPackageReference "../call/TUICallKit_Swift" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../call/TUICallKit_Swift;
-		};
 		CA1100000000000000000002 /* XCLocalSwiftPackageReference "../room" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../room;
@@ -687,6 +683,14 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		063084BC30DB740200306ED7 /* XCRemoteSwiftPackageReference "CallKit_SwiftPM" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Tencent-RTC/CallKit_SwiftPM";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.4.0;
+			};
+		};
 		2FA47DEC66ABE67D81C913F5 /* XCRemoteSwiftPackageReference "TCGiftPlayerKit_SwiftPM" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/Tencent-RTC/TCGiftPlayerKit_SwiftPM.git";
@@ -752,7 +756,7 @@
 		};
 		CA1100000000000000000003 /* TUICallKit_Swift */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = CA1100000000000000000001 /* XCLocalSwiftPackageReference "../call/TUICallKit_Swift" */;
+			package = 063084BC30DB740200306ED7 /* XCRemoteSwiftPackageReference "CallKit_SwiftPM" */;
 			productName = TUICallKit_Swift;
 		};
 		CA1100000000000000000004 /* TUIRoomKit */ = {
