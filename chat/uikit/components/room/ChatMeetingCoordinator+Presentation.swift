@@ -122,6 +122,7 @@ extension ChatMeetingCoordinator {
         guard session === current, let navigation = current.navigation, !navigation.isClosing else { return false }
         if navigation.presentingViewController != nil { return true }
         guard let source = current.sourceWindow, let presenter = meetingPresenter(in: source) else { return false }
+        navigation.prepareMeetingPage()
         presenter.present(navigation, animated: false)
         return true
     }

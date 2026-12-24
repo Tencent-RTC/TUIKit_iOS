@@ -1,6 +1,6 @@
 import UIKit
 
-internal enum ChatRoomBehavior: String {
+public enum ChatRoomBehavior: String {
     case createAndJoin = "createAndJoin"
     case join = "join"
     case attachToJoinedRoom = "attachToJoinedRoom"
@@ -17,6 +17,17 @@ public enum ChatRoomEventPublisher {
     public static let titleKey = "title"
     public static let behaviorKey = "behavior"
     public static let provideViewKey = "provideView"
+
+    private static var meetingControllerFactory: ((String, String, ChatRoomBehavior) -> UIViewController)?
+
+    public static func registerMeetingController(_ factory: @escaping (String, String, ChatRoomBehavior) -> UIViewController) {
+        precondition(Thread.isMainThread)
+        meetingControllerFactory = factory
+    }
+
+    internal static func makeMeetingController(roomID: String, title: String, behavior: ChatRoomBehavior) -> UIViewController? {
+        meetingControllerFactory?(roomID, title, behavior)
+    }
 
     internal static func requestMeetingView(roomID: String, title: String, behavior: ChatRoomBehavior,
                                             host: UIViewController) -> UIView? {

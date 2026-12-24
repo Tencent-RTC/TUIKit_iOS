@@ -20,7 +20,6 @@
 		16CF01AA000000000000DD0C /* HomeTabBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000DD0B /* HomeTabBarView.swift */; };
 		16CF01AA000000000000EF01 /* DemoLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000EF02 /* DemoLocalization.swift */; };
 		16CF01AA000000000000EF03 /* DemoLocalizable.bundle in Resources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000EF04 /* DemoLocalizable.bundle */; };
-		16CF01AA0000000000E30101 /* ChatRoomEventSubscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA0000000000E30102 /* ChatRoomEventSubscriber.swift */; };
 		4AE6172335A14D917199DD62 /* Pods_ChatDemo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F2341E1490CCF32C4F01AF72 /* Pods_ChatDemo.framework */; };
 		A32424E72E6EC0050075F614 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32424DB2E6EC0050075F614 /* SettingsPage.swift */; };
 		A32424EB2E6EC0050075F614 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32424DE2E6EC0050075F614 /* AppDelegate.swift */; };
@@ -54,7 +53,6 @@
 		16CF01AA000000000000DD0B /* HomeTabBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTabBarView.swift; sourceTree = "<group>"; };
 		16CF01AA000000000000EF02 /* DemoLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoLocalization.swift; sourceTree = "<group>"; };
 		16CF01AA000000000000EF04 /* DemoLocalizable.bundle */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = DemoLocalizable.bundle; sourceTree = "<group>"; };
-		16CF01AA0000000000E30102 /* ChatRoomEventSubscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatRoomEventSubscriber.swift; sourceTree = "<group>"; };
 		8D7295459315C15E4DEB5CB1 /* Pods-ChatDemo.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ChatDemo.debug.xcconfig"; path = "Target Support Files/Pods-ChatDemo/Pods-ChatDemo.debug.xcconfig"; sourceTree = "<group>"; };
 		A30527642E6EC1B700276146 /* ChatDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChatDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A32424D92E6EC0050075F614 /* HomePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomePage.swift; sourceTree = "<group>"; };
@@ -195,7 +193,6 @@
 			isa = PBXGroup;
 			children = (
 				A32424DE2E6EC0050075F614 /* AppDelegate.swift */,
-				16CF01AA0000000000E30102 /* ChatRoomEventSubscriber.swift */,
 				AB00000000000000000000C2 /* SceneDelegate.swift */,
 				A32424F42E6EC0050075F614 /* RootViewController.swift */,
 			);
@@ -391,7 +388,6 @@
 				A32424E72E6EC0050075F614 /* SettingsPage.swift in Sources */,
 				16CF01AA000000000000BB03 /* VoiceMessageSettingPages.swift in Sources */,
 				A32424EB2E6EC0050075F614 /* AppDelegate.swift in Sources */,
-				16CF01AA0000000000E30101 /* ChatRoomEventSubscriber.swift in Sources */,
 				A32424F52E6EC0050075F614 /* RootViewController.swift in Sources */,
 				A32424EC2E6EC0050075F614 /* HomePage.swift in Sources */,
 				16CF01AA000000000000DD01 /* HomeTabBarController+Tabs.swift in Sources */,

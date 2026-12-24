@@ -15,7 +15,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         setupAppConfiguration()
         CustomLinkMessageManager.register()
-        ChatRoomEventSubscriber.shared.ensureSubscribed()
+        registerChatRoomKit()
         setupLoginObserver()
         if application.applicationState == .background && AutoLoginViewController.hasSavedCredentials {
             DemoLoginManager.shared.autoLoginIfNeeded()
@@ -26,6 +26,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         return UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
+    }
+
+    @MainActor
+    private func registerChatRoomKit() {
+        ChatRoomEventPublisher.registerMeetingController { roomID, title, behavior in
+            var options = CreateRoomOptions()
+            options.roomName = title
+            return MeetingViewController(
+                roomID: roomID,
+                behavior: behavior == .createAndJoin ? .createAndJoinRoom(options: options) : .join,
+                config: RoomConnectConfig(autoEnableMicrophone: true, autoEnableCamera: false, autoEnableSpeaker: true)
+            )
+        }
     }
 
 
