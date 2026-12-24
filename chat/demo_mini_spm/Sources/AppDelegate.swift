@@ -35,7 +35,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         CustomLinkMessageRegistrar.register()
-        ChatRoomEventSubscriber.shared.ensureSubscribed()
+        registerChatRoomKit()
         return true
     }
 
@@ -43,6 +43,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
         return configuration
+    }
+
+    @MainActor
+    private func registerChatRoomKit() {
+        ChatRoomEventPublisher.registerMeetingController { roomID, title, behavior in
+            var options = CreateRoomOptions()
+            options.roomName = title
+            return MeetingViewController(
+                roomID: roomID,
+                behavior: behavior == .createAndJoin ? .createAndJoinRoom(options: options) : .join,
+                config: RoomConnectConfig(autoEnableMicrophone: true, autoEnableCamera: false, autoEnableSpeaker: true)
+            )
+        }
     }
 
     fileprivate func loginIfNeeded() {

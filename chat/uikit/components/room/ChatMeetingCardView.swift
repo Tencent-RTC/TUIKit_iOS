@@ -312,12 +312,13 @@ internal final class ChatMeetingCardView: UIView, MessageContentView, UIGestureR
         }
         let snapshot = ChatMeetingCoordinator.shared.snapshot(for: meeting)
         let finished = snapshot.status == .ended
-        let running = !finished && (snapshot.status == .running || snapshot.joined)
+        let running = snapshot.isRunning
         let starting = snapshot.status == .starting || (messageIsSending && !running)
         let loading = !finished && !messageSendFailed && (starting || snapshot.busy)
+        let canOpen = snapshot.canOpenCard(invitationFailed: messageSendFailed)
         header.backgroundColor = running ? Appearance.accent.withAlphaComponent(0.1) : Appearance.activeHeader
-        statusLabel.textColor = finished ? Appearance.secondary
-            : running ? Appearance.runningForeground : Appearance.accent
+        statusLabel.textColor = running ? Appearance.runningForeground
+            : starting && !finished ? Appearance.accent : Appearance.secondary
         meetingIcon.tintColor = statusLabel.textColor
         statusLabel.text = meetingText("Meeting") + (running ? " · " + meetingText("Running") : "")
         titleLabel.textColor = Appearance.title
@@ -335,14 +336,13 @@ internal final class ChatMeetingCardView: UIView, MessageContentView, UIGestureR
             joinButton.isHidden = false
             if messageSendFailed {
                 detailLabel.text = meetingText("InvitationFailed")
-            } else if snapshot.status == .unavailable {
-                detailLabel.text = nil
+            } else if !running {
+                detailLabel.text = snapshot.status == .unavailable ? nil : meetingText("Checking")
             } else if let count = snapshot.participantCount, count > 0 {
                 detailLabel.text = snapshot.joined && count == 1
                     ? meetingText("Waiting") : String(format: meetingText("CountFormat"), count)
             } else {
-                detailLabel.text = meetingText(snapshot.joined ? "Waiting"
-                    : snapshot.status == .running ? "CountUnavailable" : "Checking")
+                detailLabel.text = meetingText(snapshot.joined ? "Waiting" : "CountUnavailable")
             }
             detailLabel.isHidden = detailLabel.text == nil
             joinButton.setTitle(
@@ -350,12 +350,13 @@ internal final class ChatMeetingCardView: UIView, MessageContentView, UIGestureR
                 for: .normal
             )
             joinButton.setTitleColor(snapshot.joined ? Appearance.secondary : colors.textColorButton, for: .normal)
-            if snapshot.joined {
+            joinButton.setTitleColor(colors.textColorTertiary, for: .disabled)
+            if snapshot.joined || !canOpen {
                 joinButton.backgroundColor = Appearance.joinedBackground
             } else {
                 joinButton.backgroundColor = messageSendFailed ? colors.buttonColorPrimaryDefault : Appearance.accent
             }
-            joinButton.isEnabled = allowsActions
+            joinButton.isEnabled = allowsActions && canOpen
         }
         renderAvatars(for: meeting, snapshot: snapshot, showsInvite: snapshot.joined && !finished)
         inviteButton.tintColor = Appearance.inviteForeground
@@ -452,6 +453,7 @@ internal final class ChatMeetingCardView: UIView, MessageContentView, UIGestureR
             WindowToastManager.shared.error(meetingText("Ended"), duration: 1.5)
             return
         }
+        guard snapshot.canOpenCard(invitationFailed: messageSendFailed) else { return }
         ChatMeetingCoordinator.shared.join(meeting, from: presenter)
     }
 

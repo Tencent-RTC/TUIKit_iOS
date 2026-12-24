@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		16CF01AA0000000000E30101 /* ChatRoomEventSubscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA0000000000E30102 /* ChatRoomEventSubscriber.swift */; };
 		D2CC39C3B973239BAC1A0839 /* TUIRoomKit in Frameworks */ = {isa = PBXBuildFile; productRef = FCBD6D86929D9C5086422EBA /* TUIRoomKit */; };
 		16CF01AA000000000000EF01 /* DemoLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000EF02 /* DemoLocalization.swift */; };
 		16CF01AA000000000000EF03 /* DemoLocalizable.bundle in Resources */ = {isa = PBXBuildFile; fileRef = 16CF01AA000000000000EF04 /* DemoLocalizable.bundle */; };
@@ -19,7 +18,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		16CF01AA0000000000E30102 /* ChatRoomEventSubscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatRoomEventSubscriber.swift; sourceTree = "<group>"; };
 		16CF01AA000000000000EF02 /* DemoLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoLocalization.swift; sourceTree = "<group>"; };
 		16CF01AA000000000000EF04 /* DemoLocalizable.bundle */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = DemoLocalizable.bundle; sourceTree = "<group>"; };
 		27858E2100273919A2457E8B /* ChatDemoMini.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChatDemoMini.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -66,7 +64,6 @@
 				74FF265C1BDC6A40DB05DDFD /* CustomLinkMessage.swift */,
 				D48B8C0C6E8A68F93FAD048F /* GenerateTestUserSig.swift */,
 				16CF01AA000000000000EF02 /* DemoLocalization.swift */,
-				16CF01AA0000000000E30102 /* ChatRoomEventSubscriber.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -137,7 +134,7 @@
 			packageReferences = (
 				AD1EC1F64E0845F06584E3B2 /* XCLocalSwiftPackageReference "TUIRoomKit" */,
 				B77FA33E30D38AB000F9C9E2 /* XCLocalSwiftPackageReference "uikit" */,
-				B77FA34130D38AD100F9C9E2 /* XCLocalSwiftPackageReference "TUICallKit_Swift" */,
+				B77FA34130D38AD100F9C9E2 /* XCRemoteSwiftPackageReference "CallKit_SwiftPM" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8D75BE6BDC3A3F86AFBA892C /* Products */;
@@ -169,7 +166,6 @@
 				16CF01AA000000000000EF01 /* DemoLocalization.swift in Sources */,
 				6298ABB418F6BD781160144B /* CustomLinkMessage.swift in Sources */,
 				E51E3228C7A247ACB88C60A3 /* GenerateTestUserSig.swift in Sources */,
-				16CF01AA0000000000E30101 /* ChatRoomEventSubscriber.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -389,11 +385,18 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../uikit;
 		};
-		B77FA34130D38AD100F9C9E2 /* XCLocalSwiftPackageReference "TUICallKit_Swift" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../../call/TUICallKit_Swift;
-		};
 /* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B77FA34130D38AD100F9C9E2 /* XCRemoteSwiftPackageReference "CallKit_SwiftPM" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Tencent-RTC/CallKit_SwiftPM";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.4.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		FCBD6D86929D9C5086422EBA /* TUIRoomKit */ = {
@@ -407,6 +410,7 @@
 		};
 		B77FA34230D38AD100F9C9E2 /* TUICallKit_Swift */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = B77FA34130D38AD100F9C9E2;
 			productName = TUICallKit_Swift;
 		};
 /* End XCSwiftPackageProductDependency section */

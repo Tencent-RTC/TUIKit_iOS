@@ -117,7 +117,8 @@ extension ChatMeetingCoordinator {
         observeLocalMembership(current, store: participantStore)
         scheduleGroupHeartbeat(current)
         if current.createsRoom {
-            container.loadViewIfNeeded()
+            navigation.prepareMeetingPage()
+            navigation.topViewController?.loadViewIfNeeded()
         } else if !showMeetingPage(current) {
             failToOpenMeetingPage(current)
             return

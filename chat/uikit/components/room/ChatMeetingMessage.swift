@@ -340,4 +340,10 @@ internal struct ChatMeetingSnapshot {
     var participantCount: Int?
     var joined = false
     var busy = false
+
+    var isRunning: Bool { status != .ended && (status == .running || joined) }
+
+    func canOpenCard(invitationFailed: Bool) -> Bool {
+        status != .ended && !busy && (isRunning || invitationFailed)
+    }
 }

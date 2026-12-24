@@ -26,16 +26,17 @@ let package = Package(
                 .process("resources/assets/chat/chat.xcassets"), .copy("resources/strings/ChatLocalizable.bundle"),
                 .copy("resources/strings/EmojiFace.bundle"),
             ], linkerSettings: [.linkedLibrary("c++")]),
-        // These are the same published artifacts used by the CocoaPods dependencies.
         // AlbumPicker's dynamic frameworks include their own resource bundles.
         .binaryTarget(
             name: "AlbumPicker",
-            url: "https://sdk-im-1252463788.cos.ap-hongkong.myqcloud.com/album-picker/1.0.8/AlbumPicker_1.0.8.zip",
-            checksum: "826c89c2329dd2ec886ee7a8614a1b8099ea834117a973531b4fdfb7aeab54de"),
+            url:
+                "https://sdk-im-1252463788.cos.ap-hongkong.myqcloud.com/album-picker/1.0.81/AlbumPicker_1.0.0.81.zip?artifact=1.0.0.81",
+            checksum: "00ef89b142436d948db11b7bd0cf1c9286a9525c8892f35da3c4c6ee8c866760"),
         .binaryTarget(
             name: "AlbumPickerCore",
-            url: "https://sdk-im-1252463788.cos.ap-hongkong.myqcloud.com/album-picker/1.0.8/AlbumPickerCore_1.0.8.zip",
-            checksum: "efc6df223819804e128d7bb3483e9e7560331ab9fddbe7e7307776af780b9c96"),
+            url:
+                "https://sdk-im-1252463788.cos.ap-hongkong.myqcloud.com/album-picker/1.0.81/AlbumPickerCore_1.0.0.81.zip?artifact=1.0.0.81",
+            checksum: "71f368ed8cca7bb73622bf0da182195a219ae51b2d6d9c07ae2d7476cc94072f"),
         .binaryTarget(
             name: "tui_cmark_gfm",
             url:

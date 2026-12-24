@@ -9,6 +9,11 @@ internal final class ChatMeetingContainer: UIViewController, UIGestureRecognizer
     private let meetingTitle: String
     private let behavior: ChatRoomBehavior
     private var previousIdleTimer = false
+    private weak var gestureHost: UIViewController?
+
+    func makeMeetingController() -> UIViewController? {
+        ChatRoomEventPublisher.makeMeetingController(roomID: roomID, title: meetingTitle, behavior: behavior)
+    }
 
     init(roomID: String, title: String = "", behavior: ChatRoomBehavior) {
         self.roomID = roomID
@@ -32,15 +37,21 @@ internal final class ChatMeetingContainer: UIViewController, UIGestureRecognizer
         }
         view.addSubview(meeting)
         meeting.snp.makeConstraints { $0.edges.equalToSuperview() }
+        installMinimizeGesture(on: self)
+    }
+
+    func installMinimizeGesture(on host: UIViewController) {
+        gestureHost = host
         let edgePan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleEdgePan(_:)))
         edgePan.edges = .left
         edgePan.delegate = self
-        view.addGestureRecognizer(edgePan)
+        host.view.addGestureRecognizer(edgePan)
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        navigationController?.topViewController === self && navigationController?.transitionCoordinator == nil
-            && presentedViewController == nil && view.window != nil && canMinimize?() == true
+        guard let host = gestureHost, let navigation = host.navigationController else { return false }
+        return navigation.topViewController === host && navigation.transitionCoordinator == nil
+            && host.presentedViewController == nil && host.viewIfLoaded?.window != nil && canMinimize?() == true
     }
 
     static func shouldMinimize(translation: CGPoint, velocity: CGPoint, width: CGFloat) -> Bool {
@@ -52,11 +63,11 @@ internal final class ChatMeetingContainer: UIViewController, UIGestureRecognizer
     }
 
     @objc private func handleEdgePan(_ gesture: UIScreenEdgePanGestureRecognizer) {
-        guard gesture.state == .ended, gestureRecognizerShouldBegin(gesture),
+        guard gesture.state == .ended, gestureRecognizerShouldBegin(gesture), let hostView = gesture.view,
               Self.shouldMinimize(
-                  translation: gesture.translation(in: view),
-                  velocity: gesture.velocity(in: view),
-                  width: view.bounds.width
+                  translation: gesture.translation(in: hostView),
+                  velocity: gesture.velocity(in: hostView),
+                  width: hostView.bounds.width
               ) else {
             return
         }
@@ -82,13 +93,21 @@ internal final class ChatMeetingNavigationController: UINavigationController, UI
     var onMeetingClosed: (() -> Void)?
     private let landing = UIViewController()
     private let meeting: ChatMeetingContainer
+    private var roomController: UIViewController?
     private var closeRequested = false
     private var dismissalRequested = false
 
     var isClosing: Bool { dismissalRequested || isBeingDismissed }
 
+    func prepareMeetingPage() {
+        guard roomController == nil, let controller = meeting.makeMeetingController() else { return }
+        roomController = controller
+        restoreMeeting()
+        meeting.installMinimizeGesture(on: controller)
+    }
+
     func restoreMeeting() {
-        setViewControllers([landing, meeting], animated: false)
+        setViewControllers([landing, roomController ?? meeting], animated: false)
     }
 
     init(meeting: ChatMeetingContainer) {

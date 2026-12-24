@@ -133,7 +133,6 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		B77FA36B30D39A7C00F9C9E2 /* Room */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Room; sourceTree = "<group>"; };
 
 /* End PBXFileSystemSynchronizedRootGroup section */
 
@@ -212,7 +211,6 @@
 		AB00000000000000000000E0 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
-				B77FA36B30D39A7C00F9C9E2 /* Room */,
 				AB00000000000000000000E3 /* App */,
 				A32424DC2E6EC0050075F614 /* Pages */,
 				AB00000000000000000000E4 /* Navigation */,
@@ -335,9 +333,6 @@
 			dependencies = (
 
 			);
-			fileSystemSynchronizedGroups = (
-				B77FA36B30D39A7C00F9C9E2 /* Room */,
-			);
 			name = ChatDemo;
 			packageProductDependencies = (
 				FCBD6D86929D9C5086422EBA /* TUIRoomKit */,
@@ -380,7 +375,7 @@
 				AD1EC1F64E0845F06584E3B2 /* XCLocalSwiftPackageReference "../../room" */,
 
 				B77FA35230D38E6900F9C9E2 /* XCLocalSwiftPackageReference "../uikit" */,
-				B77FA35530D38E9000F9C9E2 /* XCLocalSwiftPackageReference "../../call/TUICallKit_Swift" */,
+				B77FA35530D38E9000F9C9E2 /* XCRemoteSwiftPackageReference "CallKit_SwiftPM" */,
 
 			);
 			productRefGroup = 93794F2383C516BE71859D82 /* Products */;
@@ -697,13 +692,17 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../uikit;
 		};
-		B77FA35530D38E9000F9C9E2 /* XCLocalSwiftPackageReference "../../call/TUICallKit_Swift" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../../call/TUICallKit_Swift;
-		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		B77FA35530D38E9000F9C9E2 /* XCRemoteSwiftPackageReference "CallKit_SwiftPM" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Tencent-RTC/CallKit_SwiftPM";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.4.0;
+			};
+		};
 
 
 /* End XCRemoteSwiftPackageReference section */
@@ -724,6 +723,7 @@
 		};
 		B77FA35630D38E9000F9C9E2 /* TUICallKit_Swift */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = B77FA35530D38E9000F9C9E2;
 			productName = TUICallKit_Swift;
 		};
 

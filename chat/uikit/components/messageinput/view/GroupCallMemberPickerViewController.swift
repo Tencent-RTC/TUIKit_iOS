@@ -9,7 +9,7 @@ final class GroupCallMemberPickerViewController: UIViewController {
     private static let navButtonHorizontalInset: CGFloat = CGFloat(SpacingScheme.bubbleSpacing)
 
     /// 与 Android CALL_MEMBER_LIMIT 对齐
-    private static let maxSelectableCount = 9
+    private static let maxSelectableCount = 8
 
     private let groupID: String
 
